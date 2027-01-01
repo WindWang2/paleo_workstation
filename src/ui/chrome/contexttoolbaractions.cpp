@@ -111,6 +111,7 @@ void PaleoMainWindow::setupContextToolbar(DataPage *data, PredictPage *predict,
     if (!tab || !bottomTabs) return nullptr;
     return commandAction(placed(commandId), commandId,
                          [this, bottomTabs, tab, after](const QVariantMap &) {
+      if (const int idx = bottomTabs->indexOf(tab); idx >= 0) bottomTabs->setTabVisible(idx, true);
       bottomTabs->setCurrentWidget(tab);
       if (m_impl->m_workbenchShell)
         m_impl->m_workbenchShell->setBottomVisible(true);

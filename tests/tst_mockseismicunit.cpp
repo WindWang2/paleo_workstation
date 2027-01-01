@@ -11,6 +11,8 @@
 #include <QScopeGuard>
 #include <QTimer>
 #include "ui/dialogs/seismicclusterinterpretation.h"
+#include <QDockWidget>
+#include "ui/paleodockwidget.h"
 #include "ui/paleomainwindow.h"
 #include "ui/workbench/clusterpatchinspector.h"
 #include "linkage/selectioncontext.h"

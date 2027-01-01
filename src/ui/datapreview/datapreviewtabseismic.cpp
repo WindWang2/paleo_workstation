@@ -75,6 +75,7 @@ using namespace paleo::datapreview_detail;
 #include <QTableWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 #include <QWheelEvent>
 #include <cmath>
 #include <limits>
@@ -121,13 +122,58 @@ QWidget *makeSeismic2DTab(QWidget *parent, SectionPanel *panel, QWidget *bar, QL
   page->setObjectName(QStringLiteral("seismic2DContainer"));
   auto *layout = new QVBoxLayout(page);
   const auto &theme = PaleoTheme::tokens();
-  layout->setContentsMargins(theme.spacingSm, theme.spacingSm, theme.spacingSm, theme.spacingSm);
+  layout->setContentsMargins(theme.spacingXs, theme.spacingXs, theme.spacingXs, theme.spacingXs);
   layout->setSpacing(theme.spacingXs);
-  layout->addWidget(caption8(QObject::tr("选择一条测线解码"), page));
+  bar->setToolTip(QObject::tr("选择测线方向与线号解码二维地震剖面"));
   layout->addWidget(new PaleoToolRow(bar, page));
+  tieCaption->setVisible(!tieCaption->text().isEmpty());
   layout->addWidget(tieCaption);
   layout->addWidget(panel, 1);
   return page;
+}
+
+struct TimeSliceSettingsPopup {
+  QToolButton *button = nullptr;
+  QWidget *panel = nullptr;
+  QHBoxLayout *readRow = nullptr;
+  QHBoxLayout *transcodeRow = nullptr;
+  QVBoxLayout *panelLay = nullptr;
+};
+
+TimeSliceSettingsPopup makeTimeSliceSettingsPopup(QWidget *timeBar)
+{
+  TimeSliceSettingsPopup out;
+  const auto &theme = PaleoTheme::tokens();
+  out.button = new QToolButton(timeBar);
+  out.button->setObjectName(QStringLiteral("btnTimeSliceSettings"));
+  out.button->setText(QObject::tr("设置"));
+  out.button->setToolTip(QObject::tr("预览分辨率、读取线程数、工作区转码与后端状态"));
+  out.button->setPopupMode(QToolButton::InstantPopup);
+
+  auto *menu = new QMenu(timeBar);
+  out.panel = new QWidget(menu);
+  PaleoTheme::styleSurfaceContainer(out.panel, PaleoTheme::SurfaceRole::Surface);
+  out.panelLay = new QVBoxLayout(out.panel);
+  out.panelLay->setContentsMargins(theme.spacingSm, theme.spacingSm, theme.spacingSm, theme.spacingSm);
+  out.panelLay->setSpacing(theme.spacingXs);
+
+  out.panelLay->addWidget(caption8(QObject::tr("读取与预览"), out.panel));
+  out.readRow = new QHBoxLayout();
+  out.readRow->setContentsMargins(0, 0, 0, 0);
+  out.readRow->setSpacing(theme.spacingXs);
+  out.panelLay->addLayout(out.readRow);
+
+  out.panelLay->addWidget(caption8(QObject::tr("工作区转码"), out.panel));
+  out.transcodeRow = new QHBoxLayout();
+  out.transcodeRow->setContentsMargins(0, 0, 0, 0);
+  out.transcodeRow->setSpacing(theme.spacingXs);
+  out.panelLay->addLayout(out.transcodeRow);
+
+  auto *wa = new QWidgetAction(menu);
+  wa->setDefaultWidget(out.panel);
+  menu->addAction(wa);
+  out.button->setMenu(menu);
+  return out;
 }
 
 // 测线号范围：按当前模式取 survey 冻结几何；两轴都缺（无 survey 元数据，
@@ -244,6 +290,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *bar = new QWidget(host);
   auto *barLay = new QHBoxLayout(bar);
   barLay->setContentsMargins(0, 0, 0, 0);
+  barLay->setSpacing(PaleoTheme::tokens().spacingXs);
   auto *mode = new QComboBox(bar);
   mode->setObjectName(QStringLiteral("lineMode"));
   mode->setAccessibleName(tr("测线"));
@@ -360,18 +407,15 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *wTime = new QWidget(modeTabs);
   wTime->setObjectName(QStringLiteral("seismicTimeSliceContainer"));
   auto *layTime = new QVBoxLayout(wTime);
-  layTime->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
+  layTime->setContentsMargins(PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs);
   layTime->setSpacing(PaleoTheme::tokens().spacingXs);
 
   auto *timeBar = new QWidget(wTime);
   auto *timeBarLay = new QHBoxLayout(timeBar);
   timeBarLay->setContentsMargins(0, 0, 0, 0);
-  timeBarLay->setSpacing(PaleoTheme::tokens().spacingSm);
+  timeBarLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  auto *lblTimeTitle = caption8(tr("水平时间切片 (TWT)"), timeBar);
-  timeBarLay->addWidget(lblTimeTitle);
-
-  auto *lblTimeIndex = new QLabel(tr("时间采样:"), timeBar);
+  auto *lblTimeIndex = new QLabel(tr("时间:"), timeBar);
   {
     QFont f = lblTimeIndex->font();
     f.setPointSize(PaleoTheme::tokens().labelPt);
@@ -383,7 +427,8 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *sliderTime = new QSlider(Qt::Horizontal, timeBar);
   sliderTime->setObjectName(QStringLiteral("timeSliceSlider"));
   paleo::ui::fitWidthAtLeast(sliderTime, 160);
-  timeBarLay->addWidget(sliderTime);
+  sliderTime->setMaximumWidth(360);
+  timeBarLay->addWidget(sliderTime, 1);
 
   QFont mono8 = PaleoTheme::monoFont();
   mono8.setPointSize(PaleoTheme::tokens().labelPt);
@@ -398,12 +443,12 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *lblTimeMs = new QLabel(QStringLiteral("0.0 ms"), timeBar);
   lblTimeMs->setObjectName(QStringLiteral("timeSliceMsLabel"));
   lblTimeMs->setFont(mono8);
-  PaleoTheme::applyThemedStyleSheet(lblTimeMs, [] {
-    return QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().text));
-  });
+  PaleoTheme::styleTextRole(lblTimeMs, PaleoTheme::TextRole::Normal);
   lblTimeMs->setFixedWidth(lblTimeMs->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + lblTimeMs->fontMetrics().averageCharWidth()); // #881
   timeBarLay->addWidget(lblTimeMs);
-  const auto timeControls=paleo::ui::makeTimeSliceReadControls(timeBar,timeBarLay);
+
+  const TimeSliceSettingsPopup timeSettings = makeTimeSliceSettingsPopup(timeBar);
+  const auto timeControls = paleo::ui::makeTimeSliceReadControls(timeSettings.panel, timeSettings.readRow);
 
   // 时间片/转码区按钮统一走一份活体样式（原 8.5pt + 浅色字面量收口）。
   PaleoTheme::applyThemedStyleSheet(timeBar, [] {
@@ -420,11 +465,10 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *btnFitTime = new QToolButton(timeBar);
   btnFitTime->setText(tr("适应窗口"));
   timeBarLay->addWidget(btnFitTime);
+  timeBarLay->addWidget(timeSettings.button);
 
-  // ---- 转码区（主线6）：.sf3c（Auto 自动升级）与 .sf3p（显式 paged/LOD 通道）
-  // 双通道并存；进度条非 spinner（有总量即百分比）、可取消、完成后热切换
-  // 后端并把状态写在 backendLabel 上。取消后两条通道都可续跑。 ----
-  auto *btnTranscode = new QToolButton(timeBar);
+  // 转码区（.sf3c/.sf3p）收进「设置 ▾」弹出面板，进度与取消仅在运行时显示于主栏。
+  auto *btnTranscode = new QToolButton(timeSettings.panel);
   btnTranscode->setText(tr("转码工作区 (.sf3c)"));
   btnTranscode->setToolTip(transcodeButtonTip(false, canTranscode, !workspace.readyChunk.isEmpty(), cat->refusesWrites()));
   btnTranscode->setEnabled(canTranscode && workspace.readyChunk.isEmpty());
@@ -448,9 +492,9 @@ QWidget *DataPreviewTabs::buildSeismicContent(
               .arg(wp.error.isEmpty() ? tr("格式不支持") : wp.error).arg(wp.formatVersion)));
     }
   }
-  timeBarLay->addWidget(btnTranscode);
+  timeSettings.transcodeRow->addWidget(btnTranscode);
 
-  auto *btnPagedTranscode = new QToolButton(timeBar);
+  auto *btnPagedTranscode = new QToolButton(timeSettings.panel);
   btnPagedTranscode->setObjectName(QStringLiteral("btnPagedTranscode"));
   btnPagedTranscode->setText(tr("转码分页工作区 (.sf3p)"));
   btnPagedTranscode->setToolTip(transcodeButtonTip(true, canTranscode, !workspace.readyPaged.isEmpty(),
@@ -468,7 +512,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
           tr("检测到未完成的 .sf3p 分页工作区（%1）。点击继续，已完成页自动跳过").arg(pp.stateText())));
     }
   }
-  timeBarLay->addWidget(btnPagedTranscode);
+  timeSettings.transcodeRow->addWidget(btnPagedTranscode);
 
   auto *transcodeProgress = new QProgressBar(timeBar);
   transcodeProgress->setObjectName(QStringLiteral("transcodeProgress"));
@@ -483,11 +527,11 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   btnCancelTranscode->setVisible(false);
   timeBarLay->addWidget(btnCancelTranscode);
 
-  auto *backendLabel = new QLabel(timeBar);
+  auto *backendLabel = new QLabel(timeSettings.panel);
   backendLabel->setObjectName(QStringLiteral("seismicBackendLabel"));
   backendLabel->setFont(mono8);
   PaleoTheme::styleMutedCaption(backendLabel);
-  timeBarLay->addWidget(backendLabel);
+  timeSettings.panelLay->addWidget(backendLabel);
 
   // 后端状态探测（转码完成后的「热切换」提示；Auto 只认 .sf3c 伴生）
   const auto refreshBackendStatus = [this, abs, backendLabel, sharedChunk, sharedPaged](const QString &suffix = QString()) {
@@ -517,10 +561,10 @@ QWidget *DataPreviewTabs::buildSeismicContent(
     bindTranscodeTaskUi(transcodeProgress, btnCancelTranscode, task, activeTasks, boundTask);
   };
 
-  connect(btnTranscode, &QToolButton::clicked, host, [this, abs, workspace, sharedChunk, panel3d, btnTranscode, bindTranscodeTask, refreshBackendStatus]() {
+  connect(btnTranscode, &QToolButton::clicked, host, [this, host, abs, workspace, sharedChunk, panel3d, btnTranscode, bindTranscodeTask, refreshBackendStatus]() {
+    if (auto *m = qobject_cast<QMenu *>(btnTranscode->window())) m->close();
     auto *svc = (m_doc ? m_doc->seismicTaskService() : nullptr);
-    if (!svc)
-      return;
+    if (!svc) return;
     // D1.2：点击时重新探测——续跑/新建/重建三种话术
     const seismic::SeismicWorkspaceProbe wp = svc->probeWorkspace(workspace.chunkBase);
     QString questionText;
@@ -534,9 +578,9 @@ QWidget *DataPreviewTabs::buildSeismicContent(
       questionText = tr("将 %1 转码为 .sf3c 分片工作区（体积与源文件同量级）。\n"
                         "过程可取消并续跑；完成后切片与任意剖面走随机访问后端。")
                          .arg(QFileInfo(abs).fileName());
-    if (!PaleoNotify::ask(btnTranscode, tr("转码地震工作区"), questionText))
+    if (!PaleoNotify::ask(host, tr("转码地震工作区"), questionText))
       return;
-    if (!workspace.prepareOutput()) { PaleoNotify::warning(btnTranscode, tr("地震转码"), tr("无法创建工程工作区")); return; }
+    if (!workspace.prepareOutput()) { PaleoNotify::warning(host, tr("地震转码"), tr("无法创建工程工作区")); return; }
     btnTranscode->setEnabled(false);
     btnTranscode->setText(tr("转码中…（可取消）"));
     const QPointer<QToolButton> guard(btnTranscode);
@@ -579,11 +623,11 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   });
 
   connect(btnPagedTranscode, &QToolButton::clicked, host,
-          [this, abs, workspace, pagedPathForButtons, btnPagedTranscode, bindTranscodeTask, refreshBackendStatus,
+          [this, host, abs, workspace, pagedPathForButtons, btnPagedTranscode, bindTranscodeTask, refreshBackendStatus,
            sharedPaged, panel3d, sharedVol]() {
+    if (auto *m = qobject_cast<QMenu *>(btnPagedTranscode->window())) m->close();
     auto *svc = (m_doc ? m_doc->seismicTaskService() : nullptr);
-    if (!svc)
-      return;
+    if (!svc) return;
     // D1.2：点击时重新探测（.partial 半成品 → 续跑话术）
     const seismic::SeismicWorkspaceProbe pp = svc->probePagedWorkspace(pagedPathForButtons);
     QString pagedQuestion;
@@ -595,9 +639,9 @@ QWidget *DataPreviewTabs::buildSeismicContent(
                          "（含瓦片渐进时间片与渐进 LOD；体积与源文件同量级）。\n"
                          "过程可取消并续跑。")
                           .arg(QFileInfo(abs).fileName());
-    if (!PaleoNotify::ask(btnPagedTranscode, tr("转码分页工作区"), pagedQuestion))
+    if (!PaleoNotify::ask(host, tr("转码分页工作区"), pagedQuestion))
       return;
-    if (!workspace.prepareOutput()) { PaleoNotify::warning(btnPagedTranscode, tr("地震转码"), tr("无法创建工程工作区")); return; }
+    if (!workspace.prepareOutput()) { PaleoNotify::warning(host, tr("地震转码"), tr("无法创建工程工作区")); return; }
     btnPagedTranscode->setEnabled(false);
     btnPagedTranscode->setText(tr("转码中…（可取消）"));
     const QPointer<QToolButton> guard(btnPagedTranscode);

@@ -183,7 +183,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   expandBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionExpandTree.svg")));
   if (expandBtn->icon().isNull())
     expandBtn->setText(QStringLiteral("▼"));
-  expandBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.xs}px;")));
+  expandBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   hl->addWidget(expandBtn);
 
   auto *collapseBtn = new QToolButton(header);
@@ -193,7 +193,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   collapseBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCollapseTree.svg")));
   if (collapseBtn->icon().isNull())
     collapseBtn->setText(QStringLiteral("▶"));
-  collapseBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.xs}px;")));
+  collapseBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   hl->addWidget(collapseBtn);
 
   auto *btnGroup = new QButtonGroup(header);
@@ -202,12 +202,12 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   treeBtn->setText(tr("树形"));
   treeBtn->setCheckable(true);
   treeBtn->setChecked(true);
-  treeBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  treeBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   auto *tableBtn = new QToolButton(header);
   tableBtn->setObjectName(QStringLiteral("listViewButton"));
   tableBtn->setText(tr("列表"));
   tableBtn->setCheckable(true);
-  tableBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  tableBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   btnGroup->addButton(treeBtn, 0);
   btnGroup->addButton(tableBtn, 1);
   hl->addWidget(treeBtn);
@@ -219,7 +219,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   pendingBtn->setText(tr("未决归位"));
   pendingBtn->setToolTip(tr("按文件名/备注把能唯一命中一口井的未决链接批量挂接"));
   pendingBtn->setAccessibleName(tr("未决归位"));
-  pendingBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  pendingBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   connect(pendingBtn, &QToolButton::clicked, this, &DataListPanel::resolvePendingLinks);
   hl->addWidget(pendingBtn);
   listLay->addWidget(header);
@@ -665,11 +665,11 @@ void DataListPanel::buildDataOpsUi()
   m_undoBtn = new QPushButton(tr("撤销"), toolbar);
   m_undoBtn->setObjectName(QStringLiteral("dataUndoButton"));
   m_undoBtn->setEnabled(false);
-  m_undoBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  m_undoBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   m_redoBtn = new QPushButton(tr("重做"), toolbar);
   m_redoBtn->setObjectName(QStringLiteral("dataRedoButton"));
   m_redoBtn->setEnabled(false);
-  m_redoBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  m_redoBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   m_undoBtn->setMaximumWidth(paleo::ui_detail::charColumns(m_undoBtn, 20)); // R6 #845 // 长操作名截断（tooltip 全文）
   m_redoBtn->setMaximumWidth(paleo::ui_detail::charColumns(m_redoBtn, 20));
   connect(m_undoBtn, &QPushButton::clicked, this, &DataListPanel::undoOp);
@@ -685,7 +685,7 @@ void DataListPanel::buildDataOpsUi()
   sortBox->addItem(tr("按类型"), int(TreeSortKind::Type));
   sortBox->addItem(tr("按大小"), int(TreeSortKind::Size));
   sortBox->setCurrentIndex(qMax(0, sortBox->findData(int(m_treeSort))));
-  sortBox->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt;")));
+  sortBox->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   sortBox->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   sortBox->setMinimumContentsLength(2);
   sortBox->setMinimumWidth(0);
@@ -698,7 +698,7 @@ void DataListPanel::buildDataOpsUi()
   colBtn->setText(tr("列"));
   colBtn->setObjectName(QStringLiteral("columnConfigButton"));
   colBtn->setToolTip(tr("配置列（显隐/顺序）"));
-  colBtn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+  colBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   connect(colBtn, &QToolButton::clicked, this, &DataListPanel::openColumnConfig);
   tl->addWidget(colBtn);
   tl->addStretch(1);
@@ -738,7 +738,7 @@ void DataListPanel::buildDataOpsUi()
       btn->setObjectName(QLatin1String(m.name));
       btn->setText(tr(m.text));
       btn->setCheckable(true);
-      btn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+      btn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
       btnGroup->addButton(btn, m.id);
       ml->addWidget(btn);
     }

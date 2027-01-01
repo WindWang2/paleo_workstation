@@ -52,13 +52,38 @@ void DataPreviewTabs::openProjectDashboard()
 {
   const QString key = QStringLiteral("project_dashboard");
   if (auto *existing = m_pageOfAsset.value(key)) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setCatalog(m_doc ? m_doc->catalogQuery() : CatalogQuery());
+      dash->onViewActivated();
+    }
     focusPage(key, existing); return;
   }
   auto *page = new ProjectStatisticsPage(m_doc ? m_doc->catalogQuery() : CatalogQuery(), m_doc, this);
+  page->setHostContext(m_dashboardHost);
   connect(page, &ProjectStatisticsPage::surveyMapRequested, this, &DataPreviewTabs::openSurveyArea);
   m_pageOfAsset.insert(key, page);
   showPageAsDocument(key, page, tr("工区看板"), true,
                     PaleoIcons::qgisTheme(QStringLiteral("mLayoutItemChart.svg")));
+}
+
+void DataPreviewTabs::setDashboardHostContext(paleo::dashboard::WorkspaceDashboardHostContext host)
+{
+  m_dashboardHost = std::move(host);
+  if (auto *existing = m_pageOfAsset.value(QStringLiteral("project_dashboard"))) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setHostContext(m_dashboardHost);
+    }
+  }
+}
+
+void DataPreviewTabs::notifyDashboardDataChanged()
+{
+  if (auto *existing = m_pageOfAsset.value(QStringLiteral("project_dashboard"))) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setCatalog(m_doc ? m_doc->catalogQuery() : CatalogQuery());
+      dash->notifyDataChanged();
+    }
+  }
 }
 
 namespace {
@@ -103,10 +128,12 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   stylePreviewToolBar(topBar);
 
   auto *lblTitle = new QLabel(tr("测区全景地图 (QGIS 画布)"), topBar);
-  PaleoTheme::applyThemedStyleSheet(lblTitle, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("font-weight: 600; color: %1; font-size: {typography.body}pt;"))
-        .arg(qssHex(PaleoTheme::tokens().text));
-  });
+  {
+    QFont tf = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
+    tf.setWeight(QFont::DemiBold);
+    lblTitle->setFont(tf);
+  }
+  PaleoTheme::styleTextRole(lblTitle, PaleoTheme::TextRole::Normal);
   tbLay->addWidget(lblTitle);
 
   tbLay->addSpacing(PaleoTheme::tokens().spacingSm);
@@ -230,7 +257,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   // 坐标系标签；完整工区范围由数据服务异步恢复，状态写入工具提示。
   const QString crsText = canvas->mapSettings().destinationCrs().type() == Qgis::CrsType::Engineering
                               ? tr("局部工程坐标 (米)")
-                              : canvas->mapSettings().destinationCrs().userFriendlyIdentifier();
+                              : tr("工程基准: %1").arg(canvas->mapSettings().destinationCrs().userFriendlyIdentifier());
   auto *crsLabel = new QLabel(crsText, topBar);
   crsLabel->setObjectName(QStringLiteral("surveyAreaExtentLabel"));
   QFont crsFont = PaleoTheme::monoFont();

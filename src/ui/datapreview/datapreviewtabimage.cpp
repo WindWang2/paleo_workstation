@@ -87,6 +87,8 @@ using namespace paleo::datapreview_detail;
 #include <QScreen>
 #include <QtMath>
 #include "../common/fittedimageview.h"
+#include "../common/layouthelpers.h"
+#include "../paleotheme.h"
 #include <QPushButton>
 #include <QProgressBar>
 #include <QScrollArea>
@@ -165,17 +167,38 @@ QWidget *DataPreviewTabs::buildImageReferenceContent(
     lay->addWidget(failureState(assetId, tr("无法解析图片"), host), 1);
     return host;
   }
-  auto *view = new paleo::ui::FittedImageView(paleo::ui::FittedImageView::Mode::FitOnly, host);
-  view->setObjectName(QStringLiteral("unregisteredMapImageView"));
-  view->setAccessibleName(asset.displayName);
-  view->setPhoto(QPixmap::fromImage(img.thumbnail));
-  if (img.fullSize.isValid() && img.thumbnail.size() != img.fullSize)
-    view->setToolTip(tr("原图 %1×%2 像素，预览已降采样显示")
-                         .arg(img.fullSize.width()).arg(img.fullSize.height()));
-  lay->addWidget(view, 1);
-  auto *regGuideBtn = new QPushButton(tr("去配准…"), host);
+  // 紧凑单行顶栏（32~36px）：收敛文件名/尺寸、未配准提示与「去配准…」入口，
+  // 消除原底部约 75px 空白页脚，让沉积相图占据最大主视口。
+  lay->setSpacing(0);
+  const auto &tok = PaleoTheme::tokens();
+  auto *topBar = new QWidget(host);
+  topBar->setObjectName(QStringLiteral("imageRefToolbar"));
+  PaleoTheme::styleSurfaceContainer(topBar, PaleoTheme::SurfaceRole::SurfaceAlt);
+  topBar->setFixedHeight(qMax(32, host->fontMetrics().height() + 12));
+  auto *barLay = new QHBoxLayout(topBar);
+  barLay->setContentsMargins(tok.spacingSm, 2, tok.spacingSm, 2);
+  barLay->setSpacing(tok.spacingSm);
+  const QString dimText = img.fullSize.isValid()
+      ? tr("%1 · %2×%3").arg(asset.displayName).arg(img.fullSize.width()).arg(img.fullSize.height())
+      : asset.displayName;
+  auto *titleLbl = new QLabel(dimText, topBar);
+  titleLbl->setObjectName(QStringLiteral("imageRefTitleLabel"));
+  PaleoTheme::styleMutedCaption(titleLbl);
+  titleLbl->setMinimumWidth(0);
+  titleLbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  titleLbl->setToolTip(dimText);
+  barLay->addWidget(titleLbl, 1);
+  auto *warn = warnLabel(tr("未配准，不加入地图"), topBar); // §4
+  // 32px 固定高顶栏内不折行，窄窗格下省略显示，全文经 tooltip 可读。
+  warn->setWordWrap(false);
+  warn->setMinimumWidth(0);
+  warn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  warn->setToolTip(warn->text());
+  barLay->addWidget(warn);
+  auto *regGuideBtn = new QPushButton(tr("去配准…"), topBar);
   regGuideBtn->setObjectName(QStringLiteral("goRegisterGuideBtn"));
   regGuideBtn->setToolTip(tr("把这张平面相图配准到工程测网"));
+  paleo::ui::compactButton(regGuideBtn);
   connect(regGuideBtn, &QPushButton::clicked, host, [this, host]() {
     PaleoNotify::report(
         host, tr("去配准"),
@@ -185,7 +208,17 @@ QWidget *DataPreviewTabs::buildImageReferenceContent(
            "· 或把相图界线转为 GeoJSON，用 D11「临时配准（手工仿射）」"
            "登记为 DERIVED 版本。"));
   });
-  lay->addWidget(regGuideBtn, 0, Qt::AlignLeft);
-  lay->addWidget(warnLabel(tr("未配准，不加入地图"), host)); // §4
+  barLay->addWidget(regGuideBtn);
+  lay->addWidget(topBar);
+  lay->addWidget(paleo::ui::createDivider(host));
+
+  auto *view = new paleo::ui::FittedImageView(paleo::ui::FittedImageView::Mode::FitOnly, host);
+  view->setObjectName(QStringLiteral("unregisteredMapImageView"));
+  view->setAccessibleName(asset.displayName);
+  view->setPhoto(QPixmap::fromImage(img.thumbnail));
+  if (img.fullSize.isValid() && img.thumbnail.size() != img.fullSize)
+    view->setToolTip(tr("原图 %1×%2 像素，预览已降采样显示")
+                         .arg(img.fullSize.width()).arg(img.fullSize.height()));
+  lay->addWidget(view, 1);
   return host;
 }

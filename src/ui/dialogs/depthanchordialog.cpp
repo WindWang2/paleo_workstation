@@ -3,9 +3,9 @@
 
 #include "../../services/imagelod.h"
 #include "../../workflow/wellattachmentops.h"
+#include "../paleodialog.h"
 #include "../paleotheme.h"
 
-#include <QDialog>
 #include <QDialogButtonBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -56,22 +56,18 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
 {
   if (out)
     *out = Result{};
-  QDialog dlg(parent);
+  PaleoDialog dlg(parent);
   dlg.setObjectName(QStringLiteral("depthAnchorDialog"));
   const QString subject = ctx.wellName.isEmpty()
                                ? ctx.fileName
                                : QStringLiteral("%1 · %2").arg(ctx.wellName, ctx.fileName);
-  dlg.setWindowTitle(ctx.hasAnchor
+  dlg.setHeaderTitle(ctx.hasAnchor
                          ? QObject::tr("编辑锚深 — %1").arg(subject)
                          : QObject::tr("补锚深度 — %1").arg(subject));
-  dlg.setModal(true);
+  dlg.setModeBadge(ctx.hasAnchor ? QObject::tr("编辑模式") : QObject::tr("新建"),
+                   PaleoDialog::NoticeKind::Info);
 
-  auto *lay = new QVBoxLayout(&dlg);
-  lay->setContentsMargins(PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd);
-  lay->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *lay = dlg.contentLayout();
 
   auto *body = new QGridLayout;
   body->setHorizontalSpacing(PaleoTheme::tokens().spacingMd);
@@ -158,9 +154,7 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
   auto *errLbl = new QLabel(&dlg);
   errLbl->setObjectName(QStringLiteral("depthAnchorError"));
   errLbl->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(errLbl, [] {
-    return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().errorText.name());
-  });
+  PaleoTheme::styleTextRole(errLbl, PaleoTheme::TextRole::Error);
   lay->addWidget(errLbl);
 
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok |
@@ -173,7 +167,9 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
                   "可随时再补"));
   clearBtn->setEnabled(ctx.hasAnchor);
   buttons->addButton(clearBtn, QDialogButtonBox::DestructiveRole);
-  lay->addWidget(buttons);
+  dlg.setAcceptButton(QString());
+  dlg.setRejectButton(QString());
+  dlg.addFooterWidget(buttons);
 
   const auto showReason = [errLbl](paleo::DepthInputStatus st) {
     errLbl->setText(paleo::WellAttachmentOps::reasonText(st));

@@ -11,9 +11,11 @@
 #include <QtNumeric>
 #include <cmath>
 #include <QComboBox>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QGridLayout>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -74,18 +76,17 @@ PlanarVertexParse parsePlanarVertices(const QString &text) {
 
 SectionStratumEditDialog::SectionStratumEditDialog(const SectionStratumAttribute &initial,
                                                    QWidget *parent)
-    : QDialog(parent), m_seed(initial) {
-  setWindowTitle(initial.id.isEmpty() ? tr("新增剖面地层属性") : tr("编辑剖面地层属性"));
+    : PaleoDialog(parent), m_seed(initial) {
+  setHeaderTitle(initial.id.isEmpty() ? tr("新增剖面地层属性") : tr("编辑剖面地层属性"));
+  if (!initial.id.isEmpty())
+    setModeBadge(tr("编辑模式"), NoticeKind::Info);
   const auto &tok = PaleoTheme::tokens();
   m_colorHex = initial.colorHex.trimmed();
   if (m_colorHex.isEmpty()) m_colorHex = tok.success.name();
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
-  root->setSpacing(tok.spacingSm);
-
+  auto *root = contentLayout();
   auto *form = new QFormLayout();
-  form->setSpacing(tok.spacingXs);
+  paleo::ui::configureFormLayout(form, true);
 
   m_editName = new QLineEdit(initial.name, this);
   m_editName->setPlaceholderText(tr("例如：K1s1 砂砾岩段"));
@@ -139,14 +140,13 @@ SectionStratumEditDialog::SectionStratumEditDialog(const SectionStratumAttribute
   form->addRow(tr("平均 TWT"), m_spinAvgTwt);
   form->addRow(tr("时间厚度"), m_spinThicknessMs);
   form->addRow(tr("地层厚度"), m_spinThicknessM);
+  paleo::ui::compactButton(m_btnColor);
   form->addRow(tr("显示颜色"), m_btnColor);
   form->addRow(tr("扩展属性"), m_editProperties);
   root->addLayout(form);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void SectionStratumEditDialog::updateColorPreview() {
@@ -189,18 +189,27 @@ void SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider(FrameworkUnitC
 SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMarker &initial,
                                                            const QStringList &stratumChoices,
                                                            QWidget *parent)
-    : QDialog(parent), m_seed(initial) {
-  setWindowTitle(initial.id.isEmpty() ? tr("新增特殊点位标注") : tr("编辑特殊点位标注"));
+    : PaleoDialog(parent), m_seed(initial) {
+  setHeaderTitle(initial.id.isEmpty() ? tr("新增特殊点位标注") : tr("编辑特殊点位标注"));
+  if (!initial.id.isEmpty())
+    setModeBadge(tr("编辑模式"), NoticeKind::Info);
   const auto &tok = PaleoTheme::tokens();
   m_colorHex = initial.colorHex.trimmed();
   if (m_colorHex.isEmpty()) m_colorHex = tok.error.name();
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
-  root->setSpacing(tok.spacingSm);
-
-  auto *form = new QFormLayout();
-  form->setSpacing(tok.spacingXs);
+  auto *root = contentLayout();
+  setMaximumHeight(640);
+  resize(580, 520);
+  auto *scroll = new QScrollArea(this);
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  auto *formHost = new QWidget(scroll);
+  auto *grid = new QGridLayout(formHost);
+  grid->setContentsMargins(0, 0, tok.spacingSm, 0);
+  grid->setHorizontalSpacing(tok.spacingMd);
+  grid->setVerticalSpacing(tok.spacingSm);
+  grid->setColumnStretch(1, 1);
+  grid->setColumnStretch(3, 1);
 
   m_editName = new QLineEdit(initial.name, this);
   m_editName->setPlaceholderText(tr("例如：F1 断层断点 / 亮点 A"));
@@ -268,6 +277,7 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
 
   m_editNote = new QPlainTextEdit(this);
   m_editNote->setPlainText(initial.note);
+  m_editNote->setFixedHeight(68);
 
   m_chkVisible = new QCheckBox(tr("在剖面与平面图同步显示该点位"), this);
   m_chkVisible->setChecked(initial.visible);
@@ -282,14 +292,18 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
     }
   });
 
-  form->addRow(tr("点位名称*"), m_editName);
-  form->addRow(tr("点位类别"), m_cboCategory);
-  form->addRow(tr("剖面位置比例 (0-1)"), m_spinTraceFrac);
-  form->addRow(tr("双程走时 TWT"), m_spinTwtMs);
-  form->addRow(tr("估算深度"), m_spinDepthM);
-  form->addRow(tr("平面坐标 X"), m_spinMapX);
-  form->addRow(tr("平面坐标 Y"), m_spinMapY);
-  form->addRow(tr("所属地层"), m_cboStratum);
+  auto addPair = [grid, formHost](int row, const QString &l1, QWidget *w1, const QString &l2, QWidget *w2) {
+    grid->addWidget(new QLabel(l1, formHost), row, 0);
+    grid->addWidget(w1, row, 1);
+    if (w2) {
+      grid->addWidget(new QLabel(l2, formHost), row, 2);
+      grid->addWidget(w2, row, 3);
+    }
+  };
+  addPair(0, tr("点位名称*"), m_editName, tr("点位类别"), m_cboCategory);
+  addPair(1, tr("剖面位置比例 (0-1)"), m_spinTraceFrac, tr("双程走时 TWT"), m_spinTwtMs);
+  addPair(2, tr("估算深度"), m_spinDepthM, tr("所属地层"), m_cboStratum);
+  addPair(3, tr("平面坐标 X"), m_spinMapX, tr("平面坐标 Y"), m_spinMapY);
 
   m_lblStratStatus = new QLabel(this);
   // 手动指定格架单元：下拉列出格架叶子单元（显示 unitPath）。
@@ -329,21 +343,18 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
       status = initial.strat.stale ? tr("手动 · 待复核") : tr("手动");
     m_lblStratStatus->setText(status);
   }
-  form->addRow(tr("格架绑定状态"), m_lblStratStatus);
-  form->addRow(tr("格架单元"), m_cboStratUnit);
-  form->addRow(tr("上界面"), m_editStratTop);
-  form->addRow(tr("下界面"), m_editStratBottom);
-  form->addRow(tr("相对位置 (0顶-1底)"), m_spinStratRel);
+  addPair(4, tr("格架绑定状态"), m_lblStratStatus, tr("格架单元"), m_cboStratUnit);
+  addPair(5, tr("上界面"), m_editStratTop, tr("下界面"), m_editStratBottom);
+  paleo::ui::compactButton(m_btnColor);
+  addPair(6, tr("相对位置 (0顶-1底)"), m_spinStratRel, tr("标注颜色"), m_btnColor);
+  grid->addWidget(new QLabel(tr("地质备注"), formHost), 7, 0, Qt::AlignTop);
+  grid->addWidget(m_editNote, 7, 1, 1, 3);
+  scroll->setWidget(formHost);
+  root->addWidget(scroll, 1);
 
-  form->addRow(tr("标注颜色"), m_btnColor);
-  form->addRow(tr("地质备注"), m_editNote);
-  form->addRow(QString(), m_chkVisible);
-  root->addLayout(form);
-
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  addFooterLeadingWidget(m_chkVisible);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void SectionPointMarkerEditDialog::addFrameworkUnitChoice(const QString &unitId, const QString &unitPath) {
@@ -413,16 +424,14 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
 
 SectionPlanarEditDialog::SectionPlanarEditDialog(const SeismicSectionObject &initial,
                                                  QWidget *parent)
-    : QDialog(parent), m_seed(initial) {
-  setWindowTitle(initial.id.isEmpty() ? tr("新建地震剖面对象") : tr("编辑地震剖面对象与平面测线"));
-  const auto &tok = PaleoTheme::tokens();
+    : PaleoDialog(parent), m_seed(initial) {
+  setHeaderTitle(initial.id.isEmpty() ? tr("新建地震剖面对象") : tr("编辑地震剖面对象与平面测线"));
+  if (!initial.id.isEmpty())
+    setModeBadge(tr("编辑模式"), NoticeKind::Info);
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
-  root->setSpacing(tok.spacingSm);
-
+  auto *root = contentLayout();
   auto *form = new QFormLayout();
-  form->setSpacing(tok.spacingXs);
+  paleo::ui::configureFormLayout(form, true);
 
   m_editName = new QLineEdit(initial.name, this);
   m_editName->setPlaceholderText(tr("例如：Inline 108 关键剖面"));
@@ -466,19 +475,23 @@ SectionPlanarEditDialog::SectionPlanarEditDialog(const SeismicSectionObject &ini
   form->addRow(tr("平面测线坐标点"), m_editVertices);
   root->addLayout(form);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+  auto *okBtn = setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
+  disconnect(okBtn, &QPushButton::clicked, this, &QDialog::accept);
+  connect(okBtn, &QPushButton::clicked, this, [this] {
     const QStringList bad = parsePlanarVertices(m_editVertices->toPlainText()).badLines;
     if (!bad.isEmpty()) {
-      PaleoNotify::warning(this, tr("平面测线坐标"),
-                           tr("以下行无法解析为 X, Y，请改正后再确定：%1")
+      setValidationMessage(tr("以下行无法解析为 X, Y，请改正后再确定：%1")
                                .arg(bad.join(QStringLiteral(", "))));
       return;
     }
+    setValidationMessage(QString());
     accept();
   });
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  connect(m_editVertices, &QPlainTextEdit::textChanged, this, [this] {
+    if (!validationMessage().isEmpty())
+      setValidationMessage(QString());
+  });
 }
 
 SeismicSectionObject SectionPlanarEditDialog::result() const {
@@ -501,16 +514,13 @@ SeismicSectionObject SectionPlanarEditDialog::result() const {
 
 SectionQuickCreateDialog::SectionQuickCreateDialog(const SeismicSectionObject &seed,
                                                    QWidget *parent)
-    : QDialog(parent), m_seed(seed) {
-  setWindowTitle(tr("新建地震剖面"));
+    : PaleoDialog(parent), m_seed(seed) {
+  setHeaderTitle(tr("新建地震剖面"));
   setObjectName(QStringLiteral("sectionQuickCreateDialog"));
   const auto &tok = PaleoTheme::tokens();
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
-  root->setSpacing(tok.spacingSm);
-
+  auto *root = contentLayout();
   auto *form = new QFormLayout();
-  form->setSpacing(tok.spacingXs);
+  paleo::ui::configureFormLayout(form, true);
 
   m_editName = new QLineEdit(seed.name, this);
   m_editName->setObjectName(QStringLiteral("quickSectionNameEdit"));
@@ -531,23 +541,15 @@ SectionQuickCreateDialog::SectionQuickCreateDialog(const SeismicSectionObject &s
           .arg(QString::number(seed.planar.azimuthDeg, 'f', 0))
           .arg(seed.planar.polyline.size())
           .arg(seed.profile.wellIds.size());
-  auto *summary = new QLabel(summaryText, this);
-  PaleoTheme::styleMutedCaption(summary);
-  root->addWidget(summary);
+  setSubtitle(summaryText);
 
   m_chkSplitView = new QCheckBox(tr("创建后以「左地图 + 右剖面」分屏打开"), this);
   m_chkSplitView->setObjectName(QStringLiteral("quickSectionSplitCheck"));
   m_chkSplitView->setChecked(true);
-  root->addWidget(m_chkSplitView);
+  addFooterLeadingWidget(m_chkSplitView);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  if (auto *ok = buttons->button(QDialogButtonBox::Ok)) {
-    ok->setText(tr("创建剖面"));
-    ok->setDefault(true);
-  }
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("创建剖面"));
+  setRejectButton(tr("取消"));
 
   setMinimumWidth(tok.spacingLg * 15);
   m_editName->setFocus();

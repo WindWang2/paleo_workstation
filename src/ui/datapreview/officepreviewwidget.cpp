@@ -2,6 +2,7 @@
 #include "officepreviewwidget.h"
 
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QDesktopServices>
@@ -107,8 +108,9 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   auto *toolbar = new QWidget(this);
   toolbar->setObjectName(QStringLiteral("officeToolbar"));
   toolbar->setAttribute(Qt::WA_StyledBackground, true);
+  toolbar->setFixedHeight(qMax(32, fontMetrics().height() + 12));
   auto *bl = new QHBoxLayout(toolbar);
-  bl->setContentsMargins(t.spacingSm, t.spacingXs, t.spacingSm, t.spacingXs);
+  bl->setContentsMargins(t.spacingSm, 2, t.spacingSm, 2);
   bl->setSpacing(t.spacingXs);
 
   m_kindBadge = new QLabel(QFileInfo(path).suffix().toUpper(), toolbar);
@@ -124,7 +126,8 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   m_searchEdit->setObjectName(QStringLiteral("officeSearchEdit"));
   m_searchEdit->setPlaceholderText(tr("查找…"));
   m_searchEdit->setClearButtonEnabled(true);
-  m_searchEdit->setMaximumWidth(200);
+  m_searchEdit->setMaximumWidth(180);
+  m_searchEdit->setMaximumHeight(qMax(24, fontMetrics().height() + 8));
   m_searchEdit->addAction(PaleoIcons::shellIcon(QStringLiteral("navigation/search"), 14),
                           QLineEdit::LeadingPosition);
   connect(m_searchEdit, &QLineEdit::textChanged, this, &OfficePreviewWidget::applySearchFilter);
@@ -200,6 +203,7 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   connect(emptyOpenBtn, &QPushButton::clicked, this, [this] {
     QDesktopServices::openUrl(QUrl::fromLocalFile(m_path));
   });
+  paleo::ui::compactButton(emptyOpenBtn);
   el->addWidget(emptyOpenBtn, 0, Qt::AlignCenter);
   m_stack->addWidget(emptyPage);
 
@@ -243,9 +247,7 @@ OfficePreviewWidget::~OfficePreviewWidget() {
 
 void OfficePreviewWidget::showMessage(const QString &text, bool error) {
   m_status->setText(text);
-  const auto &tk = PaleoTheme::tokens();
-  m_status->setStyleSheet(error ? QStringLiteral("color: %1;").arg(tk.errorText.name())
-                                : PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleTextRole(m_status, error ? PaleoTheme::TextRole::Error : PaleoTheme::TextRole::Muted);
   m_status->setVisible(!text.isEmpty());
 }
 

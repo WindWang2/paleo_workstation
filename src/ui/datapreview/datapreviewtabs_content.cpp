@@ -1,6 +1,7 @@
 // 层：视图
 #include "datapreviewtabs.h"
 #include "datapreviewtabs_internal.h"
+#include "../common/layouthelpers.h"
 
 #include "officepreviewwidget.h"
 #include "ui/workspace/documentpreviewfactory.h"
@@ -137,6 +138,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
         if (!picked.isEmpty())
           relocateMissingSourceWith(assetId, versionId, picked);
       });
+      paleo::ui::compactButton(btn);
       lay->addWidget(btn, 0, Qt::AlignHCenter);
     }
     return host;

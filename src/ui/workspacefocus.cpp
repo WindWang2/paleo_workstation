@@ -4,9 +4,11 @@
 #include <QDockWidget>
 #include "paleodockwidget.h"
 #include "workspacedockdocuments.h"
+#include "workspace/compositeviewtab.h"
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
 #include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"
 #include "paleoicons.h"
@@ -34,6 +36,8 @@ QToolButton *button(QWidget *parent, const char *name, const QString &text)
   control->setAutoRaise(true);
   control->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   control->setIconSize(PaleoIcons::toolbarSize());
+  control->setFixedHeight(PaleoTheme::tokens().spacingLg);
+  control->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
   control->setFocusPolicy(Qt::TabFocus);
   return control;
 }
@@ -55,14 +59,16 @@ public:
     : QObject(window), m_window(window), m_tabs(tabs)
   {
     setObjectName(QStringLiteral("workspaceFocusController"));
-    auto *strip = new QWidget(tabs->parentWidget());
-    strip->setObjectName(QStringLiteral("workspaceDocumentStrip"));
-    auto *row = new QHBoxLayout(strip);
-    const int gap = PaleoTheme::tokens().spacingXs;
-    row->setContentsMargins(0, 0, gap, 0);
-    row->setSpacing(gap);
     tabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    row->addWidget(tabs, 1);
+    layout->addWidget(tabs);
+    m_controls = new QWidget(tabs->parentWidget());
+    QWidget *strip = m_controls.data();
+    strip->setObjectName(QStringLiteral("workspaceDocumentStrip"));
+    strip->setAutoFillBackground(false);
+    strip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    auto *row = new QHBoxLayout(strip);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *composite = button(strip, "workspaceCompositeButton", tr("组合"));
     composite->setIcon(PaleoIcons::qgisTheme(QStringLiteral("grid.svg")));
     composite->setPopupMode(QToolButton::InstantPopup);
@@ -81,15 +87,22 @@ public:
     QAction *splitRight = compMenu->addAction(tr("当前视图向右分屏"));
     splitRight->setObjectName(QStringLiteral("splitCurrentTabRightAction"));
     connect(splitRight, &QAction::triggered, this, [this] {
-      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
-        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Right);
+      if (auto *docs = m_window->workspaceDocuments()) {
+        const QString id = docs->isNativeDockMode() ? docs->activeViewId() : docs->currentDocumentId();
+        if (!id.isEmpty()) (void)docs->splitView(id, paleo::docking::DockSide::Right);
+      }
     });
     QAction *splitDown = compMenu->addAction(tr("当前视图向下分屏"));
     splitDown->setObjectName(QStringLiteral("splitCurrentTabBottomAction"));
     connect(splitDown, &QAction::triggered, this, [this] {
-      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
-        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Bottom);
+      if (auto *docs = m_window->workspaceDocuments()) {
+        const QString id = docs->isNativeDockMode() ? docs->activeViewId() : docs->currentDocumentId();
+        if (!id.isEmpty()) (void)docs->splitView(id, paleo::docking::DockSide::Bottom);
+      }
     });
+    QAction *expandComp = compMenu->addAction(tr("展开当前复合视图为自由分屏"));
+    expandComp->setObjectName(QStringLiteral("expandCompositeTabAction"));
+    connect(expandComp, &QAction::triggered, this, [this] { m_window->expandCurrentCompositeToNativeDock(); });
     QAction *tearOff = compMenu->addAction(tr("移至独立窗口"));
     tearOff->setObjectName(QStringLiteral("tearOffCurrentTabAction"));
     connect(tearOff, &QAction::triggered, this, [this] { m_window->tearOffCurrentTab(); });
@@ -99,13 +112,17 @@ public:
       if (auto *docs = m_window->workspaceDocuments())
         docs->redockAllDocuments();
     });
-    connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, tearOff, redockAll] {
+    connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, expandComp, tearOff, redockAll] {
       auto *docs = m_window->workspaceDocuments();
-      const bool hasDoc = docs && !docs->currentDocumentId().isEmpty();
+      const bool hasTarget = docs && (docs->isNativeDockMode() ? !docs->activeViewId().isEmpty() : !docs->currentDocumentId().isEmpty());
+      const bool canSplit = docs && (docs->isNativeDockMode() ? docs->count() > 1 : hasTarget);
       const bool anyDocked = docs && docs->hasAnyDockedDocuments();
-      splitRight->setEnabled(hasDoc);
-      splitDown->setEnabled(hasDoc);
-      tearOff->setEnabled(hasDoc);
+      const bool hasComp = docs && docs->isNativeDockMode() &&
+                           qobject_cast<CompositeViewTab *>(docs->currentDocumentContent()) != nullptr;
+      splitRight->setEnabled(canSplit);
+      splitDown->setEnabled(canSplit);
+      expandComp->setEnabled(hasComp);
+      tearOff->setEnabled(hasTarget);
       redockAll->setEnabled(anyDocked);
     });
     composite->setMenu(compMenu);
@@ -149,12 +166,16 @@ public:
     connect(m_toggle, &QToolButton::toggled, this, &WorkspaceFocus::setFocused);
     auto *shortcut = paleo::shortcuts::bindShortcut(QStringLiteral("main.workspace.focus"), window);
     connect(shortcut, &QShortcut::activated, this, [this] {
-      if (m_tabs->isVisible()) m_toggle->toggle();
+      const bool toolbarVisible = m_window && m_window->workbenchShell() &&
+                                  m_window->workbenchShell()->contextToolbar() &&
+                                  m_window->workbenchShell()->contextToolbar()->isVisible();
+      if (m_toggle->isVisible() || toolbarVisible) m_toggle->toggle();
     });
     qApp->installEventFilter(this);
   }
 
   void exit() { m_toggle->setChecked(false); }
+  QWidget *controlsWidget() const { return m_controls.data(); }
 
   bool suspendWorkspaceLayout() override
   {
@@ -258,8 +279,18 @@ private:
       m_previousFocus = QApplication::focusWidget();
       m_window->setProperty("workspaceFocused", true);
       mask();
-      if (!QApplication::focusWidget() || !QApplication::focusWidget()->isVisible())
-        m_tabs->setFocus(Qt::ShortcutFocusReason);
+      if (!QApplication::focusWidget() || !QApplication::focusWidget()->isVisible()) {
+        auto *docs = m_window->workspaceDocuments();
+        if (docs && docs->isNativeDockMode() && docs->dockHost()) {
+          // 原生模式下旧 m_tabs 已隐藏，改为聚焦当前活跃视图内容或 DockHost。
+          const QString id = docs->activeViewId();
+          QWidget *target = id.isEmpty() ? nullptr : docs->dockHost()->viewContent(id);
+          if (!target || !target->isVisible()) target = docs->dockHost();
+          target->setFocus(Qt::ShortcutFocusReason);
+        } else if (m_tabs && m_tabs->isVisible()) {
+          m_tabs->setFocus(Qt::ShortcutFocusReason);
+        }
+      }
     } else {
       unmask();
       m_window->setProperty("workspaceFocused", false);
@@ -290,6 +321,7 @@ private:
 
   PaleoMainWindow *m_window;
   QTabBar *m_tabs;
+  QPointer<QWidget> m_controls;
   QToolButton *m_toggle = nullptr;
   QToolButton *m_navigation = nullptr;
   QPointer<QWidget> m_previousFocus;
@@ -310,6 +342,12 @@ void installWorkspaceFocus(QMainWindow *window, QTabBar *tabs, QBoxLayout *layou
 {
   if (auto *shell = qobject_cast<PaleoMainWindow *>(window))
     new WorkspaceFocus(shell, tabs, layout);
+}
+
+QWidget *workspaceFocusControls(QMainWindow *window)
+{
+  auto *focus = controller(window);
+  return focus ? focus->controlsWidget() : nullptr;
 }
 
 void exitWorkspaceFocus(QMainWindow *window)

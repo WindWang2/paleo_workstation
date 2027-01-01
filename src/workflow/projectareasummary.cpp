@@ -58,10 +58,14 @@ QVariantMap snapshot(const DataCatalog *cat) {
   paleo::data::StratigraphicScheme scheme;
   const bool nativeScheme=paleo::strat::loadProjectSchemeFromDir(cat->projectDir(),{},{},scheme);
   QSet<QString> retired;
+  QHash<QString, QString> horizonLabels;
   if (nativeScheme) {
     horizonOrder.clear();
-    for (const auto &option : paleo::strat::selectorOptions(scheme))
-      horizonOrder << paleo::strat::layerToken(paleo::strat::makeSelection(scheme, option.intervalId));
+    for (const auto &option : paleo::strat::selectorOptions(scheme)) {
+      const QString token = paleo::strat::layerToken(paleo::strat::makeSelection(scheme, option.intervalId));
+      horizonOrder << token;
+      horizonLabels.insert(token, option.label);
+    }
     for (const auto &sub : scheme.subIntervals) retired.insert(QString::fromStdString(sub.id.value));
     for (const auto &boundary : scheme.boundaries) {
       retired.remove(QString::fromStdString(boundary.id.value));
@@ -74,7 +78,7 @@ QVariantMap snapshot(const DataCatalog *cat) {
         !paleo::strat::isRetiredLayerHorizon(h)) horizonOrder << h;
   for (const auto &h : horizonOrder) {
     if (!nativeScheme && !configured && !seen.contains(h)) continue;
-    QVariantMap row{{"horizon", h}, {"existing_maps", maps.value(h)}};
+    QVariantMap row{{"horizon", h}, {"label", horizonLabels.value(h)}, {"existing_maps", maps.value(h)}};
     for (const auto &stage : {"well", "seismic", "factor", "map", "output"}) {
       const bool present = stages[h].contains(stage); row.insert(stage, present);
       counts.insert(stage, counts.value(stage).toInt() + int(present));

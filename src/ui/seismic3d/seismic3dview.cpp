@@ -4,6 +4,7 @@
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "linkage/viewlinkagehub.h"
 #include "services/seismictaskservice.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 
@@ -150,6 +151,7 @@ QWidget *Seismic3DView::createContextToolWidget(QWidget *parent) {
     b->setChecked(checked);
     b->setFixedHeight(24);
     b->setFocusPolicy(Qt::TabFocus);
+    paleo::ui::compactButton(b);
     lay->addWidget(b);
     return b;
   };
@@ -383,6 +385,20 @@ void Seismic3DView::publishSliceReadout() {
     m_statusReadout.primaryMetrics = m_panel->isFallbackActive() ? tr("2D 回退") : tr("三维地震");
   }
   emit statusReadoutChanged(m_statusReadout);
+}
+
+void Seismic3DView::prepareForReparent(bool toFloating) {
+  Q_UNUSED(toFloating);
+  if (m_panel && m_panel->viewport()) {
+    m_panel->viewport()->prepareForReparent();
+  }
+}
+
+void Seismic3DView::finishReparent(bool isFloating) {
+  Q_UNUSED(isFloating);
+  if (m_panel && m_panel->viewport()) {
+    m_panel->viewport()->finishReparent();
+  }
 }
 
 std::shared_ptr<IPaleoViewFactory> createSeismic3DViewFactory(Seismic3DViewHooks hooks) {

@@ -1,6 +1,7 @@
 // 层：视图
 #include "mappingeditbasis.h"
 #include "../../workflow/mappingworkbench.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../windowsizing_internal.h"
 #include <QCheckBox>
@@ -92,14 +93,11 @@ void MappingEditBasis::buildAutoSection(QWidget *parent, QVBoxLayout *layout) {
     emit commandRequested(QStringLiteral("setAutoExplain"), {{QStringLiteral("enabled"), checked}});
   });
 
-  auto *autoActions = new QHBoxLayout;
   m_generateBtn = new QPushButton(tr("立即后台生成说明"), parent);
   m_generateBtn->setObjectName(QStringLiteral("workbench.generateEditExplanation"));
   m_cancelBtn = new QPushButton(tr("取消生成"), parent);
   m_cancelBtn->setObjectName(QStringLiteral("workbench.cancelEditExplanation"));
-  autoActions->addWidget(m_generateBtn, 1);
-  autoActions->addWidget(m_cancelBtn);
-  layout->addLayout(autoActions);
+  layout->addLayout(paleo::ui::makeCompactActionRow({m_generateBtn, m_cancelBtn}));
 
   connect(m_generateBtn, &QPushButton::clicked, this, [this] {
     QStringList versions;
@@ -124,7 +122,7 @@ void MappingEditBasis::buildAutoSection(QWidget *parent, QVBoxLayout *layout) {
   m_adoptBtn = new QPushButton(tr("将后台草稿填入下方表单"), parent);
   m_adoptBtn->setObjectName(QStringLiteral("editBasisAdoptDraft"));
   m_adoptBtn->hide();
-  layout->addWidget(m_adoptBtn);
+  layout->addLayout(paleo::ui::makeCompactActionRow({m_adoptBtn}));
   connect(m_adoptBtn, &QPushButton::clicked, this, [this] {
     const auto draft = m_latestDraft;
     emit commandRequested(QStringLiteral("adoptEditExplanation"),
@@ -137,20 +135,18 @@ void MappingEditBasis::buildAutoSection(QWidget *parent, QVBoxLayout *layout) {
 void MappingEditBasis::buildManualSection(QWidget *parent, QVBoxLayout *layout) {
   auto *capture = new QPushButton(tr("选取当前显示的参考证据"), parent);
   capture->setObjectName(QStringLiteral("workbench.captureEditEvidence"));
-  layout->addWidget(capture);
   connect(capture, &QPushButton::clicked, this, [this] {
     emit commandRequested(QStringLiteral("captureEditEvidence"), {{QStringLiteral("horizon"), m_horizon}});
   });
+  auto *remove = new QPushButton(tr("移除选中参考"), parent);
+  remove->setObjectName(QStringLiteral("editBasisRemoveSource"));
+  layout->addLayout(paleo::ui::makeCompactActionRow({capture, remove}));
 
   m_sources = new QListWidget(parent);
   m_sources->setObjectName(QStringLiteral("editBasisSources"));
   m_sources->setAccessibleName(tr("本次解释引用的已保存版本"));
   m_sources->setMinimumHeight(paleo::ui_detail::lineRows(m_sources, 3));
   layout->addWidget(m_sources, 1);
-
-  auto *remove = new QPushButton(tr("移除选中参考"), parent);
-  remove->setObjectName(QStringLiteral("editBasisRemoveSource"));
-  layout->addWidget(remove);
   connect(remove, &QPushButton::clicked, this, [this] {
     delete m_sources->takeItem(m_sources->currentRow());
     updateState();
@@ -164,6 +160,7 @@ void MappingEditBasis::buildManualSection(QWidget *parent, QVBoxLayout *layout) 
   m_text->setMinimumHeight(paleo::ui_detail::lineRows(m_text, 3));
 
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, true);
   form->setRowWrapPolicy(QFormLayout::WrapLongRows);
   form->addRow(tr("解释说明"), m_text);
 
@@ -174,18 +171,14 @@ void MappingEditBasis::buildManualSection(QWidget *parent, QVBoxLayout *layout) 
   form->addRow(tr("修改目的"), m_reason);
   layout->addLayout(form, 2);
 
-  auto *manualActions = new QHBoxLayout;
   auto *feature = new QPushButton(tr("给当前图斑加备注"), parent);
   feature->setObjectName(QStringLiteral("editBasisFeatureNote"));
-  layout->addWidget(feature);
   connect(feature, &QPushButton::clicked, this, [this] { sendManualNote(true); });
   auto *apply = new QPushButton(tr("后续编辑沿用这条说明"), parent);
   apply->setObjectName(QStringLiteral("workbench.setEditEvidence"));
   auto *clear = new QPushButton(tr("清空手动依据"), parent);
   clear->setObjectName(QStringLiteral("workbench.clearEditEvidence"));
-  manualActions->addWidget(apply, 1);
-  manualActions->addWidget(clear);
-  layout->addLayout(manualActions);
+  layout->addLayout(paleo::ui::makeCompactActionRow({feature, apply, clear}));
 
   connect(apply, &QPushButton::clicked, this, [this] { sendManualNote(false); });
   connect(clear, &QPushButton::clicked, this, [this] {

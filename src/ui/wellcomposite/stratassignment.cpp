@@ -5,7 +5,6 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLabel>
 #include <QTableWidget>
@@ -75,10 +74,12 @@ QVector<StratigraphyInterval> applyAssignments(const QVector<StratigraphyInterva
 // ----------------------------------------------------------------------------
 StratAssignmentDialog::StratAssignmentDialog(const QStringList &layerNames,
                                              const QList<StratAssignment> &existing, QWidget *parent)
-  : QDialog(parent), m_layerNames(layerNames)
+  : PaleoDialog(parent), m_layerNames(layerNames)
 {
   setObjectName(QStringLiteral("wellCompositeStratAssignDialog"));
-  setWindowTitle(tr("地层单元指派"));
+  setHeaderTitle(tr("地层单元指派"));
+  setSubtitle(tr("未识别层名需显式指派系/统/组/段（程序不自动猜测）。指派保存到 sidecar，不改源数据。"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
   setMinimumSize(paleo::ui_detail::boundedToAvailable(
       QSize(fontMetrics().averageCharWidth() * 68, fontMetrics().lineSpacing() * 16),
       paleo::ui_detail::availableSizeFor(this))); // #881：字体推导 + 屏幕夹取
@@ -95,13 +96,7 @@ StratAssignmentDialog::StratAssignmentDialog(const QStringList &layerNames,
     m_assignments << found;
   }
 
-  auto *root = new QVBoxLayout(this);
-  auto *hint = new QLabel(tr("未识别层名需显式指派系/统/组/段（程序不自动猜测）。指派保存到 sidecar，不改源数据。"), this);
-  hint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(hint, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt;"));
-  });
-  root->addWidget(hint);
+  auto *root = contentLayout();
 
   m_table = new QTableWidget(layerNames.size(), 5, this);
   m_table->setHorizontalHeaderLabels({tr("层名"), tr("系"), tr("统"), tr("组"), tr("段")});
@@ -149,10 +144,8 @@ StratAssignmentDialog::StratAssignmentDialog(const QStringList &layerNames,
   }
   root->addWidget(m_table, 1);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void StratAssignmentDialog::refillSeriesForSystem(QComboBox *sysCombo, QComboBox *serCombo)

@@ -2,6 +2,7 @@
 #include "workspacedockdocuments.h"
 
 #include "ui/docking/shellwidgetregistry.h"
+#include "ui/host/activeviewtracker.h"
 
 #include <QApplication>
 #include <QDataStream>
@@ -20,6 +21,7 @@
 namespace {
 constexpr quint32 kDockLayoutMagic = 0x50444C33u; // "PDL3"
 constexpr quint32 kDockLayoutVersion = 1u;
+constexpr quint32 kNativeDockLayoutVersion = 2u;
 
 struct DropZone {
   enum class Kind { None, Left, Right, Top, Bottom, Center, Float };
@@ -187,11 +189,26 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
   });
   connect(m_dockHost, &paleo::docking::DockHost::viewCloseRequested, this,
           [this](const QString &id) {
+            if (m_nativeDockMode) {
+              handleNativeViewCloseRequested(id);
+              return;
+            }
             if (m_documents.contains(id))
               closeDocument(id, false);
           });
+  connect(m_dockHost, &paleo::docking::DockHost::viewClosed, this,
+          [this](const QString &id) {
+            if (m_nativeDockMode)
+              handleNativeViewClosed(id);
+          });
   connect(m_dockHost, &paleo::docking::DockHost::focusedViewChanged, this,
           [this](const QString &id) {
+            if (m_nativeDockMode) {
+              handleNativeFocusedViewChanged(id);
+              return;
+            }
+            if (m_activeViewTracker && m_activeViewTracker->contains(id))
+              m_activeViewTracker->setActiveView(id);
             if (!m_documents.contains(id))
               return;
             const int idx = indexOf(id);
@@ -206,7 +223,17 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
           });
   connect(m_dockHost, &paleo::docking::DockHost::viewFloatingChanged, this,
           [this](const QString &, bool) { emit openViewsChanged(); });
-  installTabDragHandler();
+  connect(m_dockHost, &paleo::docking::DockHost::tabContextMenuRequested, this,
+          [this](const QString &id, const QPoint &globalPos) {
+            if (m_nativeDockMode)
+              handleNativeTabContextMenu(id, globalPos);
+          });
+  if (m_nativeDockMode) {
+    removeTabDragHandler();
+    if (m_tabs) m_tabs->setVisible(false);
+  } else {
+    installTabDragHandler();
+  }
 }
 
 void WorkspaceDockDocuments::installTabDragHandler()
@@ -245,6 +272,8 @@ bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &glo
 {
   if (!m_dockHost)
     return false;
+  if (m_nativeDockMode)
+    return floatView(name, globalGeometry);
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -276,6 +305,8 @@ bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::
 {
   if (!m_dockHost)
     return false;
+  if (m_nativeDockMode)
+    return splitView(name, side);
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -314,6 +345,12 @@ bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::
 
 bool WorkspaceDockDocuments::redockDocument(const QString &name)
 {
+  if (m_nativeDockMode && m_dockHost) {
+    if (!m_dockHost->hasView(name)) return false;
+    const bool ok = m_dockHost->dockViewToCenter(name);
+    if (ok) emit openViewsChanged();
+    return ok;
+  }
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -337,12 +374,19 @@ bool WorkspaceDockDocuments::redockDocument(const QString &name)
 
 void WorkspaceDockDocuments::redockAllDocuments()
 {
+  if (m_nativeDockMode && m_dockHost) {
+    m_dockHost->resetLayoutToTabs();
+    emit openViewsChanged();
+    return;
+  }
   redockAllFromHost();
   emit openViewsChanged();
 }
 
 bool WorkspaceDockDocuments::hasAnyDockedDocuments() const
 {
+  if (m_nativeDockMode && m_dockHost)
+    return m_dockHost->viewIds().size() > 1;
   for (auto it = m_documents.cbegin(); it != m_documents.cend(); ++it) {
     if (it->inDockHost)
       return true;
@@ -476,6 +520,16 @@ QByteArray WorkspaceDockDocuments::saveDockLayout() const
 {
   if (!m_dockHost)
     return {};
+  if (m_nativeDockMode) {
+    // 工程关闭后宿主无任何视图，ADS 仍返回合法但空的 XML；返回空载荷以免覆盖已保存布局。
+    if (m_dockHost->viewIds().isEmpty()) return {};
+    const QByteArray adsState = m_dockHost->saveLayout();
+    if (adsState.isEmpty()) return {};
+    QByteArray payload;
+    QDataStream out(&payload, QIODevice::WriteOnly);
+    out << kDockLayoutMagic << kNativeDockLayoutVersion << adsState << effectiveNativeFocusedId();
+    return payload;
+  }
   QStringList floatingIds;
   QStringList splitIds;
   for (auto it = m_documents.cbegin(); it != m_documents.cend(); ++it) {
@@ -502,12 +556,87 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
   QDataStream in(state);
   quint32 magic = 0;
   quint32 version = 0;
+  in >> magic >> version;
+  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic)
+    return false;
+  if (m_nativeDockMode) {
+    auto finalizeNativeRestore = [this](const QString &preferredFocus) {
+      // 主画布保护：若已登记 surface:compose，恢复后确保主地图未丢失或被隐藏。
+      const QString composeId = QStringLiteral("surface:compose");
+      if (const auto sit = m_surfaces.constFind(QStringLiteral("compose"));
+          sit != m_surfaces.cend() && sit->content) {
+        if (!m_dockHost->hasView(composeId))
+          ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
+        else if (!m_dockHost->viewState(composeId).open)  // 同组非当前标签不算缺失，避免抢走焦点
+          m_dockHost->activateView(composeId);
+      }
+      const QString hostFocus = m_dockHost->focusedViewId();
+      if (!preferredFocus.isEmpty() && m_dockHost->hasView(preferredFocus)) {
+        m_dockHost->activateView(preferredFocus);
+        m_nativeFocusedViewId = preferredFocus;
+      } else if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) {
+        m_nativeFocusedViewId = hostFocus;
+      } else if (m_nativeFocusedViewId.isEmpty() || !m_dockHost->hasView(m_nativeFocusedViewId)) {
+        m_nativeFocusedViewId.clear();
+      }
+      const QString fid = effectiveNativeFocusedId();
+      m_nativeFocusedViewId = fid;
+      if (m_activeViewTracker && !fid.isEmpty() && m_activeViewTracker->contains(fid))
+        m_activeViewTracker->setActiveView(fid);
+      emit openViewsChanged();
+    };
+    if (version == kNativeDockLayoutVersion) {
+      QByteArray adsState;
+      in >> adsState;
+      if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
+      QString savedFocus;
+      if (!in.atEnd()) {
+        in >> savedFocus;
+        if (in.status() != QDataStream::Ok) savedFocus.clear();
+      }
+      if (!m_dockHost->restoreLayout(adsState)) return false;
+      finalizeNativeRestore(savedFocus);
+      return true;
+    }
+    if (version == kDockLayoutVersion) {
+      // v1 布局向原生 DockHost v2 兼容迁移：优先还原 ADS 状态，失败时按 splitIds/floatingIds 重建。
+      QStringList floatingIds;
+      QStringList splitIds;
+      QByteArray adsState;
+      in >> floatingIds >> splitIds >> adsState;
+      if (in.status() != QDataStream::Ok) return false;
+      bool restored = !adsState.isEmpty() && m_dockHost->restoreLayout(adsState);
+      if (!restored) {
+        bool anyKnown = false;
+        for (const QString &id : std::as_const(splitIds)) anyKnown |= m_dockHost->hasView(id);
+        for (const QString &id : std::as_const(floatingIds)) anyKnown |= m_dockHost->hasView(id);
+        if (!anyKnown) return false;
+        m_dockHost->resetLayoutToTabs();
+        const QString anchor = m_dockHost->hasView(QStringLiteral("surface:compose"))
+                                   ? QStringLiteral("surface:compose")
+                                   : m_dockHost->viewIds().value(0);
+        for (const QString &id : std::as_const(splitIds)) {
+          if (m_dockHost->hasView(id) && id != anchor)
+            m_dockHost->splitView(id, anchor, paleo::docking::DockSide::Right);
+        }
+        for (const QString &id : std::as_const(floatingIds)) {
+          if (m_dockHost->hasView(id)) m_dockHost->floatView(id);
+        }
+      }
+      finalizeNativeRestore({});
+      return true;
+    }
+    return false;
+  }
+  if (version != kDockLayoutVersion) {
+    redockAllFromHost();
+    return false;
+  }
   QStringList floatingIds;
   QStringList splitIds;
   QByteArray adsState;
-  in >> magic >> version >> floatingIds >> splitIds >> adsState;
-  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic ||
-      version != kDockLayoutVersion || adsState.isEmpty()) {
+  in >> floatingIds >> splitIds >> adsState;
+  if (in.status() != QDataStream::Ok || version != kDockLayoutVersion || adsState.isEmpty()) {
     redockAllFromHost();
     return false;
   }
@@ -524,4 +653,38 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
     return false;
   }
   return true;
+}
+
+bool WorkspaceDockDocuments::restoreDockLayoutWithFallback(const QList<QByteArray> &candidates)
+{
+  if (!m_dockHost) return false;
+  bool triedAny = false;
+  for (const QByteArray &state : candidates) {
+    if (state.isEmpty()) continue;
+    triedAny = true;
+    if (restoreDockLayout(state)) return true;
+  }
+  if (!triedAny) return false;
+  // 所有候选布局均版本不匹配或损坏：静默安全回退到默认标签布局，绝不丢主画布。
+  if (m_nativeDockMode) {
+    m_dockHost->resetLayoutToTabs();
+    const QString composeId = QStringLiteral("surface:compose");
+    if (const auto sit = m_surfaces.constFind(QStringLiteral("compose"));
+        sit != m_surfaces.cend() && sit->content) {
+      if (!m_dockHost->hasView(composeId))
+        ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
+      m_dockHost->activateView(composeId);
+      m_nativeFocusedViewId = composeId;
+    } else {
+      m_nativeFocusedViewId = effectiveNativeFocusedId();
+    }
+    if (m_activeViewTracker && !m_nativeFocusedViewId.isEmpty() &&
+        m_activeViewTracker->contains(m_nativeFocusedViewId)) {
+      m_activeViewTracker->setActiveView(m_nativeFocusedViewId);
+    }
+    emit openViewsChanged();
+  } else {
+    redockAllFromHost();
+  }
+  return false;
 }

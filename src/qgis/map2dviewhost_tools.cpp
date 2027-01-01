@@ -206,6 +206,8 @@ void Map2DViewHost::presentIdentifyResults(const QString &summary) {
     dlg->setWindowTitle(tr("要素识别结果"));
     dlg->resize(420, 320);
     auto *lay = new QVBoxLayout(dlg);
+    lay->setContentsMargins(16, 16, 16, 16);
+    lay->setSpacing(8);
     auto *edit = new QPlainTextEdit(dlg);
     edit->setObjectName(QStringLiteral("map2dIdentifyResultText"));
     edit->setReadOnly(true);

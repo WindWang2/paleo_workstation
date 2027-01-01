@@ -35,7 +35,13 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
                       QgisCanvasController *canvasCtl,
                       QgisLayerService *layerSvc = nullptr,
                       QgisEditingService *editingSvc = nullptr );
+    enum class DirtyUnitSwitchChoice { Stay, SaveAndSwitch, DiscardAndSwitch };
     void setEditingService( QgisEditingService *editingSvc );
+    void setManagedEditStarter( std::function<bool( const QString &layerId )> starter );
+    void setLayerSelector( std::function<void( const QString &paleoLayerId )> selector );
+    void setDirtyUnitSwitchPrompter(
+        std::function<DirtyUnitSwitchChoice( const QString &currentTitle, const QString &nextUnitLabel )> prompter );
+    bool createOrOpenLayersFromTree( QWidget *parent, const QString &kind );
     paleo::VoidResult setReadOnly( bool readOnly );
     bool isReadOnly() const;
 
@@ -113,6 +119,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     SourceSinkWorkflow *m_wf = nullptr;
     SourceSinkCanvasToolHost *m_toolHost = nullptr;
     QPointer<QgisCanvasController> m_canvasCtl;
+    std::function<void( const QString & )> m_layerSelector;
+    std::function<DirtyUnitSwitchChoice( const QString &, const QString & )> m_dirtySwitchPrompter;
+    bool m_hasManagedToolbar = false;
     std::function<paleo::strat::UnitSelection()> m_stratUnitProvider;
     std::function<QString()> m_unitProvider;
     std::function<QVector<SeismicMarkerSeed>()> m_markerProvider;

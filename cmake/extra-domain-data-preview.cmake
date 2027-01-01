@@ -9,6 +9,9 @@ add_library(paleo_ui_preview_obj OBJECT)
 target_sources(paleo_ui_preview_obj PRIVATE
   # ---- 原 paleo-modules-ui.cmake ----
   src/ui/datapreview/projectstatisticspage.cpp
+  src/ui/datapreview/projectstatisticspage_sections.cpp
+  src/ui/datapreview/workspacedashboardsnapshot.cpp
+  src/ui/datapreview/workspacedashboardvisuals.cpp
   src/ui/datapreview/datapreviewtabdocument.cpp
   src/ui/datapreview/officepreviewwidget.cpp
   src/ui/datapreview/datapreviewtabxml.cpp
@@ -55,6 +58,8 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/previewtocpanel.h
   src/ui/datapreview/previewprofilepanel.h
   src/ui/datapreview/projectstatisticspage.h
+  src/ui/datapreview/workspacedashboardsnapshot.h
+  src/ui/datapreview/workspacedashboardvisuals.h
   src/ui/datapreview/previewmappage.h
   src/ui/workspace/officedocumentview.h
   src/ui/workspace/documentpreviewfactory.h
@@ -146,6 +151,7 @@ target_sources(paleo_ui_data_obj PRIVATE
   src/ui/pages/datalist_indexops.cpp
   src/ui/pages/datalist_logsummary.cpp
   src/ui/pages/datalist_modelnav.cpp
+  src/ui/pages/datalist_navorg.cpp
   src/ui/pages/datalist_paleomaps.cpp
   src/ui/pages/datalist_select.cpp
   src/ui/pages/datalist_table.cpp

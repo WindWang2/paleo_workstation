@@ -10,6 +10,8 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMap>
+#include <QMenu>
 #include <QFont>
 #include <QFontMetrics>
 #include <QImage>
@@ -18,6 +20,7 @@
 #include <QPen>
 #include <QPointer>
 #include <QRectF>
+#include <QSet>
 #include <QString>
 #include <QVector>
 #include <QWidget>
@@ -137,11 +140,18 @@ public:
   }
   QWidget *createHorizonControl(QWidget *parent){
     m_horizonButton=new seismic::SectionHorizonButton(parent);m_horizonButton->setChecked(m_horizonsVisible);
+    m_horizonButton->setPopupMode(QToolButton::MenuButtonPopup);
+    m_horizonMenu=new QMenu(m_horizonButton);
+    m_horizonButton->setMenu(m_horizonMenu);
     m_horizonButton->setOverlayStatus(m_horizons);
-    connect(m_horizonButton,&QToolButton::toggled,this,[this](bool on){m_horizonsVisible=on;update();});return m_horizonButton;
+    rebuildHorizonMenu();
+    connect(m_horizonButton,&QToolButton::toggled,this,[this](bool on){m_horizonsVisible=on;update();});
+    return m_horizonButton;
   }
   void setHorizons(const seismic::SectionHorizons& horizons){
-    m_horizons=horizons;if(m_horizonButton)m_horizonButton->setOverlayStatus(m_horizons);update();
+    m_horizons=horizons;
+    if(m_horizonButton){m_horizonButton->setOverlayStatus(m_horizons);rebuildHorizonMenu();}
+    update();
   }
   void clearImage()
   {
@@ -188,7 +198,12 @@ protected:
     }
 
     const int leftMargin = 58;
-    const int rightMargin = 54;
+    QFont bodyFont = PaleoTheme::bodyFont();
+    bodyFont.setPointSize(PaleoTheme::tokens().labelPt);
+    QFont colorBarFont = bodyFont;
+    colorBarFont.setBold(true);
+    const QString colorBarTitle = QObject::tr("色标 ×%1").arg(kAmplitudeGain, 0, 'f', 2);
+    const int rightMargin = std::max(72, QFontMetrics(colorBarFont).horizontalAdvance(colorBarTitle) + 12);
     const int topMargin = 26;
     const int bottomMargin = 16;
     const QRect dst(leftMargin, topMargin,
@@ -203,8 +218,6 @@ protected:
 
     QFont monoFont = PaleoTheme::monoFont();
     monoFont.setPointSize(PaleoTheme::tokens().labelPt);
-    QFont bodyFont = PaleoTheme::bodyFont();
-    bodyFont.setPointSize(PaleoTheme::tokens().labelPt);
     const int monoHeight = QFontMetrics(monoFont).height();
     const int labelHeight = QFontMetrics(bodyFont).height();
     p.setFont(bodyFont);
@@ -220,7 +233,8 @@ protected:
       {
         if (tk.pixelPos < topMargin || tk.pixelPos > dst.bottom()) continue;
         p.setPen(PaleoTheme::tokens().textMuted);
-        p.drawLine(QPointF(leftMargin - 6.0, tk.pixelPos), QPointF(leftMargin, tk.pixelPos));
+        p.drawLine(QPointF(leftMargin - (tk.isMajor ? 6.0 : 3.0), tk.pixelPos), QPointF(leftMargin, tk.pixelPos));
+        if (!tk.isMajor) continue;
         p.setPen(PaleoTheme::tokens().text);
         p.drawText(QRectF(2, tk.pixelPos - monoHeight / 2.0, leftMargin - 10, monoHeight), Qt::AlignRight | Qt::AlignVCenter, QString::number(qRound(tk.value)));
       }
@@ -236,7 +250,8 @@ protected:
 
     // 3. D61 标定线（时间 ms → 剖面内水平线 + 井名标注）
     if(m_horizonsVisible&&m_dtMs>0)seismic::paintSectionHorizons(p,dst,m_horizons,[&](int col,double time){
-      return QPointF(dst.left()+(col+.5)*dst.width()/m_img.width(),dst.top()+((time-m_t0Ms)/m_dtMs+.5)*dst.height()/m_img.height());});
+      return QPointF(dst.left()+(col+.5)*dst.width()/m_img.width(),dst.top()+((time-m_t0Ms)/m_dtMs+.5)*dst.height()/m_img.height());},
+      m_showSecondary,&m_hiddenHorizonIds,m_showPrimary);
     if (std::isfinite(m_tieMs) && m_dtMs > 0.0 && m_img.height() > 1)
     {
       const double row = (m_tieMs - m_t0Ms) / m_dtMs;
@@ -259,12 +274,9 @@ protected:
     p.setPen(PaleoTheme::tokens().border);
     p.drawLine(dst.right(), 0, dst.right(), height());
 
-    QFont colorBarFont = bodyFont;
-    colorBarFont.setBold(true);
     p.setFont(colorBarFont);
     p.setPen(PaleoTheme::tokens().text);
-    p.drawText(QRect(dst.right(), 4, rightMargin, labelHeight), Qt::AlignCenter,
-               QObject::tr("色标 ×%1").arg(kAmplitudeGain, 0, 'f', 2));
+    p.drawText(QRect(dst.right(), 4, rightMargin, labelHeight), Qt::AlignCenter, colorBarTitle);
 
     const int barW = 10;
     const int barX = dst.right() + 6;
@@ -304,9 +316,9 @@ protected:
 
     p.setFont(bodyFont);
     p.setPen(PaleoTheme::tokens().textMuted);
-    p.drawText(QRectF(dst.right(), barTop - labelHeight - PaleoTheme::tokens().spacingXs, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波峰+"));
+    p.drawText(QRectF(dst.right(), qMax(2.0, barTop - monoHeight / 2.0 - labelHeight - 2), rightMargin - 4, labelHeight), Qt::AlignRight, tr("波峰+"));
     p.setPen(PaleoTheme::tokens().textMuted);
-    p.drawText(QRectF(dst.right(), barTop + barH + PaleoTheme::tokens().spacingXs, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波谷-"));
+    p.drawText(QRectF(dst.right(), barTop + barH + monoHeight / 2.0 + 2, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波谷-"));
 
     // 5. 顶部说明条
     p.setPen(PaleoTheme::tokens().textMuted);
@@ -315,9 +327,62 @@ protected:
   }
 
 private:
+  void rebuildHorizonMenu()
+  {
+    if (!m_horizonMenu) return;
+    m_horizonMenu->clear();
+    const size_t primaryCount = m_horizons.primaryCount();
+    const size_t secondaryCount = m_horizons.secondaryCount();
+    auto *pAct = m_horizonMenu->addAction(QObject::tr("显示一级层位 (%1)").arg(primaryCount));
+    pAct->setCheckable(true); pAct->setChecked(m_showPrimary);
+    connect(pAct, &QAction::toggled, this, [this](bool on) { m_showPrimary = on; update(); });
+    auto *sAct = m_horizonMenu->addAction(QObject::tr("显示二级 Charisma 层位 (%1)").arg(secondaryCount));
+    sAct->setCheckable(true); sAct->setChecked(m_showSecondary);
+    connect(sAct, &QAction::toggled, this, [this](bool on) {
+      m_showSecondary = on;
+      if (on && m_horizonButton && !m_horizonButton->isChecked()) m_horizonButton->setChecked(true);
+      update();
+    });
+    if (m_horizons.curves.empty()) return;
+    m_horizonMenu->addSeparator();
+    auto *primarySub = m_horizonMenu->addMenu(QObject::tr("一级骨架层位 (%1)").arg(primaryCount));
+    QMap<QString, QVector<const seismic::SectionHorizonCurve *>> secGroups;
+    for (const auto &c : m_horizons.curves) {
+      if (c.level != 2) {
+        auto *a = primarySub->addAction(c.name);
+        a->setCheckable(true); a->setChecked(!m_hiddenHorizonIds.contains(c.id));
+        connect(a, &QAction::toggled, this, [this, id = c.id](bool on) {
+          if (on) m_hiddenHorizonIds.remove(id); else m_hiddenHorizonIds.insert(id);
+          update();
+        });
+      } else {
+        const QString grp = c.parentInterval.isEmpty() ? QObject::tr("其他二级") : c.parentInterval;
+        secGroups[grp].append(&c);
+      }
+    }
+    primarySub->setEnabled(primaryCount > 0);
+    if (!secGroups.isEmpty()) {
+      auto *secRoot = m_horizonMenu->addMenu(QObject::tr("二级 Charisma 分组 (%1)").arg(secondaryCount));
+      for (auto it = secGroups.cbegin(); it != secGroups.cend(); ++it) {
+        auto *grpMenu = secRoot->addMenu(QStringLiteral("%1 (%2)").arg(it.key()).arg(it.value().size()));
+        for (const auto *c : it.value()) {
+          auto *a = grpMenu->addAction(paleo::horizon::shortHorizonDisplayName(c->name));
+          a->setCheckable(true); a->setChecked(!m_hiddenHorizonIds.contains(c->id));
+          connect(a, &QAction::toggled, this, [this, id = c->id](bool on) {
+            if (on) m_hiddenHorizonIds.remove(id); else m_hiddenHorizonIds.insert(id);
+            update();
+          });
+        }
+      }
+    }
+  }
   seismic::SectionHorizons m_horizons;
   QPointer<seismic::SectionHorizonButton> m_horizonButton;
+  QPointer<QMenu> m_horizonMenu;
+  QSet<QString> m_hiddenHorizonIds;
   bool m_horizonsVisible=false;
+  bool m_showPrimary=true;
+  bool m_showSecondary=false;
   void updateColorTable()
   {
     // 0 保留给缺测；1..255 表达 [-1,1]，128 为零振幅。换色只更新调色板。

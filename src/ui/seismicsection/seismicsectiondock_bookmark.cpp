@@ -11,7 +11,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -257,22 +257,21 @@ void SeismicSectionDockWidget::showTraceHeaderCard(int traceIndex) {
     }
 
     if (!m_traceCard) {
-        m_traceCard = new QDialog(this);
-        m_traceCard->setWindowTitle(tr("道头信息"));
-        m_traceCard->setModal(false);
-        m_traceCard->setMinimumSize(280, 220);  // #849：原 360x300
-        auto *lay = new QVBoxLayout(m_traceCard);
-        m_traceCardTable = new QTableWidget(m_traceCard);
+        auto *card = new PaleoDialog(this);
+        m_traceCard = card;
+        card->setHeaderTitle(tr("道头信息"));
+        card->setModeBadge(tr("只读参考"), PaleoDialog::NoticeKind::Neutral);
+        card->setModal(false);
+        card->setMinimumSize(280, 220);  // #849：原 360x300
+        card->setAcceptButton(QString());
+        card->setRejectButton(tr("关闭"));
+        m_traceCardTable = new QTableWidget(card);
         m_traceCardTable->setColumnCount(2);
         m_traceCardTable->setHorizontalHeaderLabels({tr("字段"), tr("值")});
         m_traceCardTable->horizontalHeader()->setStretchLastSection(true);
         m_traceCardTable->verticalHeader()->setVisible(false);
         m_traceCardTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-        lay->addWidget(m_traceCardTable);
-        auto *btnClose = new QToolButton(m_traceCard);
-        btnClose->setText(tr("关闭"));
-        connect(btnClose, &QToolButton::clicked, m_traceCard, &QDialog::close);
-        lay->addWidget(btnClose, 0, Qt::AlignRight);
+        card->contentLayout()->addWidget(m_traceCardTable, 1);
     }
     const auto addRow = [this](const QString &k, const QString &v) {
         const int row = m_traceCardTable->rowCount();

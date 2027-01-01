@@ -23,6 +23,7 @@
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QDockWidget>
+#include "../src/ui/paleodockwidget.h"
 #include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QJsonDocument>

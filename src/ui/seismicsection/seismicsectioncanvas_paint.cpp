@@ -810,9 +810,9 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         p.setFont(bodyFont);
         if (m_colorMap == SectionColorMapType::RedWhiteBlue) {
             p.setPen(PaleoTheme::tokens().textMuted);
-            p.drawText(QRectF(colorBarX, barTop - 13, m_rightMargin - 6, 12), Qt::AlignRight, tr("波峰+"));
+            p.drawText(QRectF(colorBarX, qMax(2.0, barTop - 22.0), m_rightMargin - 6, 12), Qt::AlignRight, tr("波峰+"));
             p.setPen(PaleoTheme::tokens().textMuted);
-            p.drawText(QRectF(colorBarX, barBottom + 3, m_rightMargin - 6, 12), Qt::AlignRight, tr("波谷-"));
+            p.drawText(QRectF(colorBarX, barBottom + 9.0, m_rightMargin - 6, 12), Qt::AlignRight, tr("波谷-"));
         }
     }
 

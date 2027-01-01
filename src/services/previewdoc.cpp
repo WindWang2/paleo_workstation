@@ -851,7 +851,7 @@ void PreviewDocService::requestSection(const QString &assetId,
       t->reportDetail(QObject::tr("振幅已就绪，正在加载地震层位"));
       t->reportStage(QObject::tr("加载地震层位"),70);
     }
-    out->doc.horizons=source.sectionHorizons(section,cancel);
+    out->doc.horizons=source.sectionHorizons(section,cancel,nullptr,true);
     if(t)t->reportBytes(section.columns,section.columns);
     return {};
   };

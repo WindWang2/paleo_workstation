@@ -177,10 +177,42 @@ namespace DashboardSurveyMap
       extent = QgsRectangle( 0, 0, 10000, 10000 );
     else if ( extent.isEmpty() )
       extent.grow( 50.0 );
-    extent.scale( 1.08 );
+    const double padX = extent.width() * 0.14;
+    const double padBottom = extent.height() * 0.10;
+    const double padTop = extent.height() * 0.24;
+    extent = QgsRectangle( extent.xMinimum() - padX, extent.yMinimum() - padBottom,
+                           extent.xMaximum() + padX, extent.yMaximum() + padTop );
     m->setProperty( "paleoHomeExtent",
                     QRectF( extent.xMinimum(), extent.yMinimum(), extent.width(), extent.height() ) );
     c->setExtent( extent );
+    c->refresh();
+  }
+
+  void applyTheme( QWidget *map, const QColor &canvasBg, const QColor &labelFg,
+                   const QColor &haloBg )
+  {
+    auto *m = qobject_cast<PreviewMapCanvas *>( map );
+    if ( !m )
+      return;
+    QgsMapCanvas *c = m->canvas();
+    if ( !c )
+      return;
+    c->setCanvasColor( canvasBg );
+    if ( auto *vl = m->findChild<QgsVectorLayer *>( QString::fromLatin1( kWells ) ) )
+    {
+      if ( auto *labeling = dynamic_cast<QgsVectorLayerSimpleLabeling *>( vl->labeling() ) )
+      {
+        QgsPalLayerSettings pal = labeling->settings();
+        QgsTextFormat fmt = pal.format();
+        fmt.setColor( labelFg );
+        QgsTextBufferSettings buf = fmt.buffer();
+        buf.setColor( haloBg );
+        fmt.setBuffer( buf );
+        pal.setFormat( fmt );
+        vl->setLabeling( new QgsVectorLayerSimpleLabeling( pal ) );
+      }
+      vl->triggerRepaint();
+    }
     c->refresh();
   }
 }

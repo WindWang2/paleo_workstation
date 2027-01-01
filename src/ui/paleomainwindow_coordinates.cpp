@@ -31,9 +31,10 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
   auto *button = new QToolButton(this);
   button->setObjectName(QStringLiteral("statusCoordinateToolsButton"));
   auto *menu = new QMenu(button);
-  auto *toolsAction = menu->addAction(
-      PaleoIcons::qgisTheme(QStringLiteral("mActionMapSettings.svg")),
-      tr("坐标定位与转换…"));
+  QIcon coordIcon = PaleoIcons::shellIcon(QStringLiteral("navigation/crosshair"), 14);
+  if (coordIcon.isNull())
+    coordIcon = PaleoIcons::qgisTheme(QStringLiteral("mActionMapSettings.svg"));
+  auto *toolsAction = menu->addAction(coordIcon, tr("坐标定位与转换…"));
   toolsAction->setObjectName(QStringLiteral("statusCoordinateToolsAction"));
   // U1：本动作即实现；文件菜单「QGIS 坐标工具…」经命令 project.coordinateTools 调它。
   commandBinder()->bindNative(toolsAction, QStringLiteral("project.coordinateTools"));
@@ -47,6 +48,11 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
   button->setMenu(menu);
   button->setPopupMode(QToolButton::MenuButtonPopup);
   button->setText(tr("坐标"));
+  button->setIcon(coordIcon);
+  button->setIconSize(QSize(14, 14));
+  button->setFixedHeight(20);
+  button->setAutoRaise(true);
+  button->setCursor(Qt::PointingHandCursor);
   button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   button->setToolTip(tr("QGIS 坐标定位、格式转换、基准操作与坐标复制"));
   statusBar()->addPermanentWidget(button);

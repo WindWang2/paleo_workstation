@@ -1,6 +1,7 @@
 // 层：视图
 #include "../windowsizing_internal.h"
 #include "../../workflow/mappingworkbench.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 #include "mappingeditbasis.h"
 #include "mappingworkbenchpage.h"
@@ -46,9 +47,12 @@ void MappingWorkbenchPage::buildComposeAdvanced(QWidget *body, QVBoxLayout *root
   m_inputs->setAccessibleName(tr("编图输入，按空格勾选"));
   layout->addWidget(m_inputs, 1);
   auto *order = new QHBoxLayout;
+  order->setContentsMargins(0, 0, 0, 0);
+  order->setSpacing(PaleoTheme::tokens().spacingXs);
   for (bool up : {true, false}) {
     auto *b = new QPushButton(up ? tr("上移优先级") : tr("下移优先级"), group);
     b->setObjectName(up ? "workbenchMoveUp" : "workbenchMoveDown");
+    paleo::ui::compactButton(b);
     order->addWidget(b);
     connect(b, &QPushButton::clicked, this, [this, up] {
       const int i = m_inputs->currentRow(), j = i + (up ? -1 : 1);
@@ -59,16 +63,19 @@ void MappingWorkbenchPage::buildComposeAdvanced(QWidget *body, QVBoxLayout *root
       m_inputs->setCurrentItem(item);
     });
   }
+  order->addStretch(1);
   layout->addLayout(order);
   m_thresholds = new QLineEdit(group);
   m_thresholds->setAccessibleName(tr("单因素分相阈值"));
   m_thresholds->setPlaceholderText(tr("例如 10, 25（3 类相）"));
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, true);
   form->addRow(tr("单因素分相阈值"), m_thresholds);
   layout->addLayout(form);
   auto *note = new QLabel(tr("不同量纲的单因素请分别分相；相栅格和相点不使用阈值。"), group);
   note->setWordWrap(true);
   layout->addWidget(note);
+  QVector<QPushButton *> composeButtons;
   for (const auto &entry : {qMakePair(QString("compose"), tr("生成综合相图与相面")),
                             qMakePair(QString("references"), tr("在参考面板中显示勾选输入")),
                             qMakePair(QString("impactAnalysis"), tr("分析所选输入的版本变化影响")),
@@ -76,9 +83,12 @@ void MappingWorkbenchPage::buildComposeAdvanced(QWidget *body, QVBoxLayout *root
                             qMakePair(QString("compareRecompute"), tr("对比重算成果与旧版本"))}) {
     auto *button = new QPushButton(entry.second, group);
     button->setObjectName("workbench." + entry.first);
-    layout->addWidget(button);
+    composeButtons.append(button);
     connect(button, &QPushButton::clicked, this, [this, action = entry.first] { issue(action); });
   }
+  layout->addLayout(paleo::ui::makeCompactActionRow({composeButtons[0], composeButtons[1]}));
+  layout->addLayout(paleo::ui::makeCompactActionRow({composeButtons[2], composeButtons[3]}));
+  layout->addLayout(paleo::ui::makeCompactActionRow({composeButtons[4]}));
   content->setVisible(false);
   root->addWidget(group);
 }
@@ -91,13 +101,14 @@ void MappingWorkbenchPage::buildDeliveryStep(QWidget *body, QVBoxLayout *layout)
                           group);
   hint->setWordWrap(true);
   flow->addWidget(hint);
+  QVector<QPushButton *> deliveryButtons;
   for (const auto &entry : {qMakePair(QString("checkTopology"), tr("检查三级相面拓扑")),
                             qMakePair(QString("save"), tr("保存编辑及图件新版本")),
                             qMakePair(QString("exportVector"), tr("导出矢量与证据…")),
                             qMakePair(QString("exportMap"), tr("输出地图（PDF / PNG / SVG）…"))}) {
     auto *button = new QPushButton(entry.second, group);
     button->setObjectName("workbench." + entry.first);
-    flow->addWidget(button);
+    deliveryButtons.append(button);
     connect(button, &QPushButton::clicked, this, [this, action = entry.first] { issue(action); });
     if (entry.first == "save") {
       const auto refreshSave = [this, button, title = entry.second] {
@@ -129,6 +140,8 @@ void MappingWorkbenchPage::buildDeliveryStep(QWidget *body, QVBoxLayout *layout)
     connect(m_workbench, &MappingWorkbench::faciesEdited, button, refresh);
     refresh();
   }
+  flow->addLayout(paleo::ui::makeCompactActionRow({deliveryButtons[0], deliveryButtons[1]}));
+  flow->addLayout(paleo::ui::makeCompactActionRow({deliveryButtons[2], deliveryButtons[3]}));
   layout->addWidget(group);
   auto *basis = new MappingEditBasis(m_workbench, body);
   layout->addWidget(basis);

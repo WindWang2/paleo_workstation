@@ -126,6 +126,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
   src/ui/workspacedockdocuments_dockhost.cpp
+  src/ui/workspacedockdocuments_native.cpp
   src/ui/workspacedockdocuments_session.cpp
   src/ui/webviewpanel.cpp
   src/ui/paleodockmanager.cpp
@@ -136,6 +137,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/viewoutlinehost.cpp
   src/ui/workspace/workspaceinspectorpanel.cpp
+  src/ui/workspace/workspacelayoutpresets.cpp
   src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/dragsplitoverlay.cpp
   src/ui/workspace/compositeviewtab.cpp
@@ -169,6 +171,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.h
   src/ui/workspace/viewoutlinehost.h
   src/ui/workspace/workspaceinspectorpanel.h
+  src/ui/workspace/workspacelayoutpresets.h
   src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/dragsplitoverlay.h
   src/ui/workspace/compositeviewtab.h
@@ -1043,11 +1046,11 @@ add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
 )
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_propworkflow LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_propworkflow LIBS paleo_workflow Qt6::Widgets MODULE workflow)
 # PR-2.1：VersionedAssetSession / GpkgWorkingCopyStore 生命周期与旧工程兼容。
 add_paleo_test(tst_versionedassetsession LIBS paleo_workflow MODULE workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
-add_paleo_test(tst_propmodelperf LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_propmodelperf LIBS paleo_workflow Qt6::Widgets MODULE workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
@@ -1144,7 +1147,7 @@ endif()
 # tst_workspacedocuments 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
 add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell MODULE app)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
 add_paleo_test(tst_shell_redesign_budget
-  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_ui_stratigraphy paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_shell_redesign_budget.cpp
   MODULE ui
 )

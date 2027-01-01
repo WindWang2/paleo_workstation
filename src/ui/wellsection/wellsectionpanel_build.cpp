@@ -2,6 +2,7 @@
 // PR-2.4：自 wellsectionpanel.cpp 析出——构造函数（工具栏/菜单装配）与
 // syncToolbarState / ensureActiveIntervalVisible。方法体逐字搬迁。
 #include "wellsectionpanel.h"
+#include "ui/common/layouthelpers.h"
 
 #include "domain/mappinghorizons.h"
 #include "linkage/selectioncontext.h"
@@ -90,9 +91,10 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
                .arg(t.surfaceAlt.name(), t.border.name()) +
            PaleoTheme::toolButtonStyleSheet();
   });
+  const int xs = PaleoTheme::tokens().spacingXs;
   auto *barLay = new QHBoxLayout(bar);
-  barLay->setContentsMargins(PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingXs); // spacing.xs
-  barLay->setSpacing(PaleoTheme::tokens().spacingXs);
+  barLay->setContentsMargins(xs, xs / 2, xs, xs / 2);
+  barLay->setSpacing(xs / 2);
 
   const auto mkBtn = [bar, barLay](const char *obj, const char *icon,
                                    const QString &tip) {
@@ -155,6 +157,8 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
                      tr("剖面显示主题与高亮"));
   m_flattenBtn = mkBtn("wellSectionFlattenButton", "mActionAlignTop.svg",
                        tr("基准面与深度域：井深 / 海拔 / 拉平 / 垂深（TVD）"));
+  m_spacingBtn = mkBtn("wellSectionSpacingButton", "mActionDecorationGrid.svg",
+                       tr("井距：等距 / 按井口距离比例"));
   m_seismicBtn = mkBtn("wellSectionSeismicButton", "mIconRasterLayer.svg",
                        tr("井间叠加地震剖面（按时深关系自适应缩放）"));
   setupSeismicControls(bar);
@@ -301,10 +305,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   m_flattenBtn->setPopupMode(QToolButton::InstantPopup);
   m_flattenBtn->setCheckable(true); // 非井深模式期间按钮呈按下态
 
-  // 井距菜单：等距 / 按井口距离比例（缺坐标井不参与比例轴——固定等距
-  // 缝宽，名录进状态行）。
-  m_spacingBtn = mkBtn("wellSectionSpacingButton", "mActionDecorationGrid.svg",
-                       tr("井距：等距 / 按井口距离比例"));
+  // 井距菜单：等距 / 按井口距离比例（按钮已在 addStretch 前就位，避免孤立右飘）。
   m_spacingMenu = new QMenu(m_spacingBtn);
   {
     const auto addSpacing = [this](const QString &title,
@@ -427,10 +428,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
 
   m_empty = new QWidget(this);
   m_empty->setObjectName(QStringLiteral("wellSectionEmpty"));
-  PaleoTheme::applyThemedStyleSheet(m_empty, [] {
-    return QStringLiteral("#wellSectionEmpty { background: %1; }")
-        .arg(PaleoTheme::tokens().surface.name());
-  });
+  m_empty->setAutoFillBackground(true);
   auto *emptyLay = new QVBoxLayout(m_empty);
   auto *emptyLabel = new QLabel(tr("选择两口以上的井，按地层建立连井剖面"),
                                 m_empty);
@@ -439,6 +437,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   PaleoTheme::styleMutedCaption(emptyLabel);
   auto *pick = new QPushButton(tr("选择井"), m_empty);
   pick->setObjectName(QStringLiteral("wellSectionEmptyPickButton"));
+  paleo::ui::compactButton(pick);
   connect(pick, &QPushButton::clicked, this, [this] { openWellsDialog(); });
   emptyLay->addStretch(1);
   emptyLay->addWidget(emptyLabel, 0, Qt::AlignHCenter);

@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QString>
 #include <QVector>
+#include <functional>
 
 class DataCatalog;
 class QgisEditingService;
@@ -44,6 +45,7 @@ public:
 
   virtual void setEditingService(QgisEditingService *editingSvc) = 0;
   virtual QgisEditingService *editingService() const = 0;
+  virtual void setManagedEditStarter(std::function<bool(const QString &layerId)> starter) = 0;
 
   virtual bool attachObject(const QString &unitId,
                             const QString &sourcesLayerId,
@@ -86,6 +88,7 @@ public:
 
 signals:
   void liveFeaturesChanged();
+  void liveFeaturesRolledBack();
 };
 
 struct SourceSinkGuiHooks

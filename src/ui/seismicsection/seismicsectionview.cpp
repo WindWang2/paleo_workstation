@@ -5,6 +5,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "ui/notifications/paleonotify.h"
 #include "ui/paleoicons.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme.h"
 #include <QFrame>
 #include "ui/seismicsection/seismicsectioncanvas.h"
@@ -288,12 +289,11 @@ void SeismicSectionView::buildToolbar() {
   auto *bar = new QWidget(this);
   m_toolbar = bar;
   bar->setObjectName(QStringLiteral("seismicSectionViewToolbar"));
-  PaleoTheme::applyThemedStyleSheet(bar, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QWidget { background: %1; border-bottom: 1px solid %2; }")
-        .arg(t.surface.name(), t.border.name());
-  });
-  auto *lay = new QHBoxLayout(bar);
+  PaleoTheme::styleSurfaceContainer(bar, PaleoTheme::SurfaceRole::Surface);
+  auto *barLay = new QVBoxLayout(bar);
+  barLay->setContentsMargins(0, 0, 0, 0);
+  barLay->setSpacing(0);
+  auto *lay = new QHBoxLayout;
   lay->setContentsMargins(tok.spacingXs, tok.spacingXs, tok.spacingXs, tok.spacingXs);
   lay->setSpacing(std::max(2, tok.spacingXs / 2));
 
@@ -390,6 +390,8 @@ void SeismicSectionView::buildToolbar() {
     if (m_canvas) m_canvas->setHorizonOverlaysVisible(on);
   });
 
+  barLay->addLayout(lay);
+  barLay->addWidget(paleo::ui::createDivider(bar));
   if (auto *root = qobject_cast<QVBoxLayout *>(layout())) {
     root->addWidget(bar);
   }

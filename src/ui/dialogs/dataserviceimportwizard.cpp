@@ -1,10 +1,10 @@
 // 层：视图
 #include "dataserviceimportwizard.h"
 #include "../windowsizing_internal.h"
+#include "ui/common/layouthelpers.h"
 #include "../../workflow/projectsetup.h"
 #include "../../qgis/crsselector.h"
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
@@ -40,6 +40,7 @@ QWizardPage *DataServiceImportWizard::projectPage()
   page->setSubTitle(tr("直接建立 Data_service 工区模型，原始文件默认只引用、不复制。"));
   auto *layout = new QVBoxLayout(page);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   m_name = new QLineEdit(tr("未命名工程"), page); m_name->setObjectName(QStringLiteral("dataServiceProjectNameEdit"));
   m_output = new QLineEdit(ProjectSetupWorkflow::defaultProjectDirectory(), page);
   m_output->setObjectName(QStringLiteral("dataServiceProjectDirectoryEdit"));
@@ -63,13 +64,21 @@ QWizardPage *DataServiceImportWizard::settingsPage()
   page->setTitle(tr("坐标与导入设置"));
   page->setSubTitle(tr("默认从资料声明识别坐标系；也可指定米制投影作为工程计算基准，资料原有坐标系会保留。"));
   auto *form = new QFormLayout(page);
+  paleo::ui::configureFormLayout(form);
   m_crs = new PaleoCrsSelector(true, page); m_crs->setObjectName(QStringLiteral("dataServiceCrsEdit"));
   m_crs->setNotSetText(tr("从资料自动识别"));
   m_crsUnit = new QComboBox(page); m_crsUnit->setObjectName(QStringLiteral("dataServiceCrsUnitCombo"));
   m_crsUnit->addItem(QStringLiteral("m")); m_crsUnit->setPlaceholderText(tr("未设置"));
   m_crsUnit->setEnabled(false);
   m_crsUnit->setToolTip(tr("工程计算单位固定为米。选定坐标系后显示 m，不能改成其他单位。"));
-  form->addRow(tr("工程坐标系"), m_crs->widget()); form->addRow(tr("坐标单位"), m_crsUnit);
+  auto *unitHint = new QLabel(tr("工程基准固定为米，选定坐标系后自动显示"), page);
+  unitHint->setWordWrap(true);
+  auto *unitRow = new QWidget(page);
+  auto *unitLay = new QHBoxLayout(unitRow);
+  unitLay->setContentsMargins(0, 0, 0, 0);
+  unitLay->addWidget(m_crsUnit);
+  unitLay->addWidget(unitHint, 1);
+  form->addRow(tr("工程坐标系"), m_crs->widget()); form->addRow(tr("坐标单位"), unitRow);
   m_threads = new QComboBox(page); m_threads->setObjectName(QStringLiteral("dataServiceThreadsCombo"));
   m_threads->addItem(QStringLiteral("1"), 1);
   m_threads->addItem(QStringLiteral("2"), 2);
@@ -116,8 +125,9 @@ QWizardPage *DataServiceImportWizard::reviewPage()
 QWidget *DataServiceImportWizard::pathRow(QLineEdit *edit, bool directory)
 {
   auto *host = new QWidget(this); auto *layout = new QHBoxLayout(host);
-  layout->setContentsMargins(0, 0, 0, 0); layout->addWidget(edit, 1);
+  layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(PaleoTheme::tokens().spacingXs); layout->addWidget(edit, 1);
   auto *browse = new QPushButton(tr("浏览…"), host);
+  paleo::ui::compactButton(browse);
   connect(browse, &QPushButton::clicked, this, [this, edit, directory] {
     const QString current = edit->text().trimmed();
     const QString path = directory ? PaleoFileDialog::getExistingDirectory(this, tr("选择目录"), current)

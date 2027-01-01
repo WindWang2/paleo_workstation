@@ -462,14 +462,16 @@ bool DataListPanel::appendAreaModelWellSeismic(QVector<NavNodeSpec> &tops) const
     paleo::WellReadiness inventory;
     inventory.hasCurves=support.curves;inventory.hasTimeDepth=support.timeDepth;
     applyWellReadinessBadge(item,inventory);
+    if (!item.eid.isEmpty())
+      appendWellLinkedAssetsNav(item, catalog, item.eid);
     wellRoot.children.append(item);
   }
+  appendWellUnlinkedCatalogBranches(wellRoot, catalog);
   appendWellSectionsNavBranch(wellRoot);
   tops.append(wellRoot);
 
   NavNodeSpec seismicRoot;
-  seismicRoot.text0 = tr("地震 (%1)").arg(int(volumes.size() + horizons.size() + m_seismicSections.size()));
-  seismicRoot.text1 = tr("数据基座：地震体 / 层位");
+  seismicRoot.text1 = tr("数据基座：地震体 / 层位 / 断层 / 网格 / 子波");
   seismicRoot.type = QStringLiteral("category");
   seismicRoot.icon = QStringLiteral("mIconPolygonLayer.svg");
   for (const auto &entry : volumes) {
@@ -577,6 +579,8 @@ bool DataListPanel::appendAreaModelWellSeismic(QVector<NavNodeSpec> &tops) const
     unk.children = leftovers; horizonRoot.children.append(unk);
   }
   seismicRoot.children.append(horizonRoot);
+  const int extraSeis = appendSeismicSupplementBranches(seismicRoot, catalog);
+  seismicRoot.text0 = tr("地震 (%1)").arg(int(volumes.size() + horizons.size() + extraSeis + m_seismicSections.size()));
   appendSeismicSectionsNavBranch(seismicRoot);
   tops.append(seismicRoot);
   return true;

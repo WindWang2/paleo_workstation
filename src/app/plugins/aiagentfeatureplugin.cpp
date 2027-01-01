@@ -103,12 +103,15 @@ paleo::VoidResult AiAgentFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
     if (auto *bottomTabs = mw->findChild<QTabWidget *>(QStringLiteral("bottomTabs"))) {
       auto *panel = bottomTabs->findChild<PythonConsolePanel *>(QStringLiteral("pythonConsolePanel"));
       if (!panel) {
-        panel = new PythonConsolePanel(m_pythonConsole.data(), bottomTabs);
+        auto *terminalTabs = new QTabWidget(bottomTabs);
+        terminalTabs->setObjectName(QStringLiteral("pythonTerminalTabs"));
+        panel = new PythonConsolePanel(m_pythonConsole.data(), terminalTabs);
         panel->setObjectName(QStringLiteral("pythonConsolePanel"));
-        bottomTabs->addTab(panel, QObject::tr("Python 脚本"));
-        auto *repl = new PythonReplPanel(m_pythonConsole.data(), bottomTabs);
+        terminalTabs->addTab(panel, QObject::tr("Python 脚本"));
+        auto *repl = new PythonReplPanel(m_pythonConsole.data(), terminalTabs);
         repl->setObjectName(QStringLiteral("pythonReplPanel"));
-        bottomTabs->addTab(repl, QObject::tr("Python REPL（实验性）"));
+        terminalTabs->addTab(repl, QObject::tr("Python REPL（实验性）"));
+        bottomTabs->addTab(terminalTabs, QObject::tr("终端"));
       }
       QPointer<PythonConsolePanel> panelPtr(panel);
       att.connections.append(QObject::connect(

@@ -6,12 +6,25 @@
 #include "../catalog/areawellprojection.h"
 #include <paleo_data/service.h>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QSaveFile>
+#include <QSet>
+#include <QThread>
 #include <QUuid>
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace paleo::area_model {
 namespace {
@@ -92,6 +105,64 @@ bool verifyOwner(const QJsonObject &record,QString *error) {
         (owner["operation"]==record["operation"] && owner["project"]==record["project"] ? true :
          fail(error,QStringLiteral("模型暂存目录的操作归属不匹配")));
 }
+bool isReparsePoint(const QFileInfo &info) {
+    if (info.isSymLink()) return true;
+#ifdef Q_OS_WIN
+    const DWORD attrs = GetFileAttributesW(reinterpret_cast<LPCWSTR>(info.absoluteFilePath().utf16()));
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+    return false;
+#endif
+}
+bool renameDirectoryWithRetry(const QString &from, const QString &to) {
+    static constexpr int kDelaysMs[] = {50, 100, 150, 200, 250, 300, 350, 400, 500};
+    if (QDir().rename(from, to)) return true;
+    for (int ms : kDelaysMs) {
+        QThread::msleep(ms);
+        if (QDir().rename(from, to)) return true;
+    }
+    return false;
+}
+qint64 directorySizeSafe(const QString &root) {
+    qint64 total = 0;
+    QStringList pending{root};
+    while (!pending.isEmpty()) {
+        const QString dir = pending.takeLast();
+        QDirIterator it(dir, QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            it.next();
+            const QFileInfo fi = it.fileInfo();
+            if (isReparsePoint(fi)) continue;
+            if (fi.isDir()) pending << fi.absoluteFilePath();
+            else total += fi.size();
+        }
+    }
+    return total;
+}
+bool removeDirectorySafe(const QString &root) {
+    const QFileInfo info(root);
+    if (!info.exists() || !info.isDir() || isReparsePoint(info)) return false;
+    QStringList postOrder{root}, stack{root};
+    while (!stack.isEmpty()) {
+        const QString dir = stack.takeLast();
+        QDirIterator it(dir, QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            it.next();
+            const QFileInfo fi = it.fileInfo();
+            if (isReparsePoint(fi)) continue;
+            if (fi.isDir()) { stack << fi.absoluteFilePath(); postOrder << fi.absoluteFilePath(); }
+            else QFile::remove(fi.absoluteFilePath());
+        }
+    }
+    for (int i = postOrder.size() - 1; i >= 0; --i) {
+        const QString &dir = postOrder[i];
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            if (QDir().rmdir(dir) || !QFileInfo::exists(dir)) break;
+            QThread::msleep(40);
+        }
+    }
+    return !QFileInfo::exists(root);
+}
 bool advance(const QString &project,const QJsonObject &record,QString *error) {
     const auto active=directory(project), backup=record["backup"].toString();
     const auto prepared=directory(record["staging"].toString());
@@ -114,10 +185,10 @@ bool advance(const QString &project,const QJsonObject &record,QString *error) {
     ModelChangeHead preparedHead;
     if (!readHead(prepared,preparedHead,error) || !equal(preparedHead,target))
         return fail(error,QStringLiteral("模型暂存输入已变化，不能恢复发布"));
-    if (QFileInfo::exists(active) && !QDir().rename(active,backup))
+    if (QFileInfo::exists(active) && !renameDirectoryWithRetry(active,backup))
         return fail(error,QStringLiteral("无法替换正在使用的模型，待恢复记录及原模型已保留"));
-    if (!QDir().rename(prepared,active)) {
-        if (!QFileInfo::exists(active) && QFileInfo::exists(backup)) QDir().rename(backup,active);
+    if (!renameDirectoryWithRetry(prepared,active)) {
+        if (!QFileInfo::exists(active) && QFileInfo::exists(backup)) renameDirectoryWithRetry(backup,active);
         return fail(error,QStringLiteral("模型发布未完成，保留暂存结果以便重试"));
     }
     return true;
@@ -131,15 +202,77 @@ bool cleanup(const QString &project,const QJsonObject &record,QString *error) {
     if (!QFile::remove(intentPath(project)))
         return fail(error,QStringLiteral("模型和投影已提交，发布凭据清理待恢复"));
     const QString staging=record["staging"].toString();
-    if (!QFileInfo(staging).isSymLink()) {
-        QFile::remove(staging+"/.paleo-area-publication.json");
-        QDir().rmdir(staging+"/artifacts/metadata");
-        QDir().rmdir(staging+"/artifacts"); QDir().rmdir(staging);
+    const QFileInfo stagingInfo(staging);
+    if (stagingInfo.exists() && !isReparsePoint(stagingInfo) &&
+        stagingInfo.fileName().startsWith(QStringLiteral(".paleo-area-"))) {
+        QFile::remove(staging+QStringLiteral("/.paleo-area-publication.json"));
+        QFile::remove(staging+QStringLiteral("/.paleo-area-active.lock"));
+        removeDirectorySafe(staging);
     }
     return true;
 }
 }
 bool hasPendingModelPublication(const QString &project) { return QFileInfo::exists(intentPath(project)); }
+QList<OrphanStagingInfo> scanOrphanModelStaging(const QString &project) {
+    QList<OrphanStagingInfo> out;
+    const QString parentPath = QFileInfo(project).absolutePath();
+    if (parentPath.isEmpty() || !QFileInfo(parentPath).isDir()) return out;
+    QSet<QString> protectedPaths;
+    const QDir parentDir(parentPath);
+    for (const QFileInfo &sib : parentDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        if (isReparsePoint(sib) || !hasPendingModelPublication(sib.absoluteFilePath())) continue;
+        QJsonObject intent;
+        if (load(intentPath(sib.absoluteFilePath()), intent, nullptr)) {
+            const QString s = intent["staging"].toString();
+            if (!s.isEmpty()) protectedPaths.insert(absolute(s));
+        }
+    }
+    for (const QFileInfo &entry : parentDir.entryInfoList(
+             QStringList{QStringLiteral(".paleo-area-*")}, QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
+        if (isReparsePoint(entry)) continue;
+        const QString path = absolute(entry.absoluteFilePath());
+        if (protectedPaths.contains(path)) continue;
+        const QString ownerFile = path + QStringLiteral("/.paleo-area-publication.json");
+        if (QFileInfo::exists(ownerFile)) {
+            QJsonObject owner;
+            if (load(ownerFile, owner, nullptr)) {
+                const QString ownerProj = owner["project"].toString();
+                if (!ownerProj.isEmpty() && hasPendingModelPublication(ownerProj)) {
+                    QJsonObject intent;
+                    if (load(intentPath(ownerProj), intent, nullptr) &&
+                        absolute(intent["staging"].toString()) == path)
+                        continue;
+                }
+            }
+        }
+        const QString lockPath = path + QStringLiteral("/.paleo-area-active.lock");
+        if (QFileInfo::exists(lockPath)) {
+            QLockFile activeLock(lockPath);
+            activeLock.setStaleLockTime(0);
+            if (!activeLock.tryLock(0)) continue;
+            activeLock.unlock();
+        }
+        const QString modelDir = directory(path);
+        if (QFileInfo::exists(modelDir)) {
+            std::string detail;
+            auto lease = paleo::data::tryAcquireModelWriteLease(modelDir.toUtf8().toStdString(), 0, detail);
+            if (!lease) continue;
+        }
+        out.append({path, directorySizeSafe(path)});
+    }
+    return out;
+}
+int cleanupOrphanModelStaging(const QString &project, qint64 *freedBytes) {
+    if (freedBytes) *freedBytes = 0;
+    int removed = 0;
+    for (const OrphanStagingInfo &item : scanOrphanModelStaging(project)) {
+        if (removeDirectorySafe(item.path)) {
+            ++removed;
+            if (freedBytes) *freedBytes += item.bytes;
+        }
+    }
+    return removed;
+}
 bool publishPreparedModel(const QString &project,const QString &staging,
                           const ModelChangeHead &expected,QString *error) {
     if (error) error->clear();
@@ -184,7 +317,9 @@ bool recoverModelPublication(const QString &project,
     }
     if (!projectChanges || !projectChanges(error))
         return fail(error,QStringLiteral("模型已提交，目录投影等待恢复：")+(error?*error:QString()));
-    return cleanup(project,record,error);
+    const bool cleaned = cleanup(project,record,error);
+    if (cleaned) cleanupOrphanModelStaging(project);
+    return cleaned;
 }
 bool recoverModelPublication(DataCatalog &catalog,QString *error) {
     if (!hasPendingModelPublication(catalog.projectDir())) return true;

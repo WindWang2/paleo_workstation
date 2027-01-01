@@ -373,6 +373,16 @@ void LayerTreePanel::buildContextMenu()
 {
   m_menu = new QMenu(m_view); m_menu->setToolTipsVisible(true);
   m_addLayerAction = m_menu->addAction(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")), tr("引入辅助 / 参考图层…"));
+  auto *s2sMenu = m_menu->addMenu(PaleoIcons::qgisTheme(QStringLiteral("mActionNewGeoPackageLayer.svg")), tr("新建源汇图层"));
+  connect(s2sMenu->addAction(tr("新建源汇图层（源 + 汇）")), &QAction::triggered, this, [this] {
+    emit newSourceSinkLayerRequested(QStringLiteral("all"));
+  });
+  connect(s2sMenu->addAction(tr("新建源图层")), &QAction::triggered, this, [this] {
+    emit newSourceSinkLayerRequested(QStringLiteral("sources"));
+  });
+  connect(s2sMenu->addAction(tr("新建汇图层")), &QAction::triggered, this, [this] {
+    emit newSourceSinkLayerRequested(QStringLiteral("sinks"));
+  });
   m_addLayerAction->setObjectName(QStringLiteral("layerTreeAddLayerAction"));
   connect(m_addLayerAction, &QAction::triggered, this, &LayerTreePanel::addLayerRequested); m_menu->addSeparator();
   auto *acts = m_view->defaultActions();

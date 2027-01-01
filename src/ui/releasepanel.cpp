@@ -2,6 +2,7 @@
 #include "releasepanel.h"
 
 #include "../metadata/releasestore.h"
+#include "common/layouthelpers.h"
 #include "paleotheme.h"
 
 #include <QComboBox>
@@ -31,7 +32,7 @@ ReleasePanel::ReleasePanel(QWidget *parent)
   setAccessibleDescription(
       tr("管理地图发布：创建发布快照、比较两个版本的图层差异"));
   auto *lay = new QVBoxLayout(this);
-  lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
+  paleo::ui::configurePanelLayout(lay);
 
   auto *title = new QLabel(tr("发布管理"), this);
   QFont f = title->font();
@@ -50,6 +51,7 @@ ReleasePanel::ReleasePanel(QWidget *parent)
 
   // Create form: name + note inline (no modal dialog — offscreen-safe).
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, true);
   auto *nameEdit = new QLineEdit(this);
   nameEdit->setObjectName(QStringLiteral("releaseNameEdit"));
   nameEdit->setPlaceholderText(tr("v1.0 / 阶段名…"));
@@ -67,7 +69,7 @@ ReleasePanel::ReleasePanel(QWidget *parent)
   createBtn->setAccessibleName(tr("创建发布"));
   createBtn->setAttribute(Qt::WA_AlwaysShowToolTips);
   createBtn->setToolTip(tr("把当前图层清单快照为一条发布"));
-  lay->addWidget(createBtn);
+  lay->addLayout(paleo::ui::makeCompactActionRow({createBtn}));
 
   // Diff section: pick A/B, show added/removed/changed.
   auto *diffLabel = new QLabel(tr("版本差异"), this);
@@ -86,6 +88,7 @@ ReleasePanel::ReleasePanel(QWidget *parent)
   diffRow->addWidget(comboA, 1);
   diffRow->addWidget(new QLabel(QStringLiteral("→"), this));
   diffRow->addWidget(comboB, 1);
+  paleo::ui::compactButton(diffBtn);
   diffRow->addWidget(diffBtn);
   lay->addLayout(diffRow);
 

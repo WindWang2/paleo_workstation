@@ -1,14 +1,18 @@
 // 层：视图
 #include "paleodialog.h"
 
+#include "common/screenfit.h"
 #include "paleotheme.h"
 
 #include <QAbstractButton>
 #include <QDialogButtonBox>
+#include <QEvent>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QShowEvent>
 #include <QSizePolicy>
@@ -32,6 +36,161 @@ protected:
         QPainter p(this);
         p.fillRect(rect(), PaleoTheme::tokens().border);
     }
+};
+
+struct NoticePalette
+{
+    QColor bg;
+    QColor border;
+    QColor text;
+};
+
+NoticePalette resolveNoticePalette(PaleoDialog::NoticeKind kind)
+{
+    const auto &t = PaleoTheme::tokens();
+    switch (kind)
+    {
+    case PaleoDialog::NoticeKind::Success:
+        return {t.successBg, t.success, t.successText};
+    case PaleoDialog::NoticeKind::Warning:
+        return {t.warningBg, t.warning, t.warningText};
+    case PaleoDialog::NoticeKind::Error:
+        return {t.errorBg, t.error, t.errorText};
+    case PaleoDialog::NoticeKind::Info:
+    {
+        QColor bg = t.primary;
+        bg.setAlpha(PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark ? 38 : 22);
+        return {bg, t.primary, t.primaryText};
+    }
+    case PaleoDialog::NoticeKind::Neutral:
+    default:
+        return {t.surfaceAlt, t.border, t.textMuted};
+    }
+}
+
+// 零 QSS 模式胶囊徽章：直接按 PaleoTheme::tokens() 绘制，切主题自动重绘。
+class ModeBadgeWidget final : public QWidget
+{
+public:
+    explicit ModeBadgeWidget(QWidget *parent) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("paleoDialogModeBadge"));
+        setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        hide();
+    }
+
+    void setContent(const QString &text, PaleoDialog::NoticeKind kind)
+    {
+        m_text = text;
+        m_kind = kind;
+        setProperty("noticeKind", static_cast<int>(kind));
+        setVisible(!text.isEmpty());
+        updateGeometry();
+        update();
+    }
+
+    QString text() const { return m_text; }
+
+    QSize sizeHint() const override
+    {
+        const auto &t = PaleoTheme::tokens();
+        const QFontMetrics fm(font());
+        const int w = fm.horizontalAdvance(m_text) + t.spacingSm * 2;
+        const int h = fm.height() + t.spacingXs * 2;
+        return QSize(w, h);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_text.isEmpty())
+            return;
+        const auto pal = resolveNoticePalette(m_kind);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const qreal radius = r.height() * 0.5;
+        p.setBrush(pal.bg);
+        p.setPen(QPen(pal.border, 1.0));
+        p.drawRoundedRect(r, radius, radius);
+        p.setPen(pal.text);
+        p.drawText(rect(), Qt::AlignCenter, m_text);
+    }
+
+private:
+    QString m_text;
+    PaleoDialog::NoticeKind m_kind = PaleoDialog::NoticeKind::Neutral;
+};
+
+// 零 QSS 内联提示横幅：圆角底 + 细边框 + 自动换行文本，切主题自动更新。
+class NoticeBannerWidget final : public QWidget
+{
+public:
+    explicit NoticeBannerWidget(QWidget *parent) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("paleoDialogNoticeBanner"));
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        const auto &t = PaleoTheme::tokens();
+        auto *lay = new QHBoxLayout(this);
+        lay->setContentsMargins(t.spacingSm + t.spacingXs, t.spacingSm,
+                                t.spacingSm + t.spacingXs, t.spacingSm);
+        lay->setSpacing(t.spacingSm);
+        m_label = new QLabel(this);
+        m_label->setObjectName(QStringLiteral("paleoDialogNoticeText"));
+        m_label->setWordWrap(true);
+        m_label->setTextFormat(Qt::PlainText);
+        lay->addWidget(m_label, 1);
+        hide();
+    }
+
+    void setContent(const QString &message, PaleoDialog::NoticeKind kind)
+    {
+        m_kind = kind;
+        m_label->setText(message);
+        setProperty("noticeKind", static_cast<int>(kind));
+        syncTextPalette();
+        setVisible(!message.isEmpty());
+        update();
+    }
+
+    QString text() const { return isHidden() ? QString() : m_label->text(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto &t = PaleoTheme::tokens();
+        const auto pal = resolveNoticePalette(m_kind);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        p.setBrush(pal.bg);
+        p.setPen(QPen(pal.border, 1.0));
+        p.drawRoundedRect(r, t.radiusSm, t.radiusSm);
+    }
+
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::ApplicationPaletteChange ||
+            event->type() == QEvent::PaletteChange)
+        {
+            syncTextPalette();
+            update();
+        }
+    }
+
+private:
+    void syncTextPalette()
+    {
+        const auto pal = resolveNoticePalette(m_kind);
+        QPalette p = m_label->palette();
+        p.setColor(QPalette::WindowText, pal.text);
+        m_label->setPalette(p);
+    }
+
+    QLabel *m_label = nullptr;
+    PaleoDialog::NoticeKind m_kind = PaleoDialog::NoticeKind::Neutral;
 };
 
 constexpr int kDialogMinWidth = 420;
@@ -68,15 +227,26 @@ PaleoDialog::PaleoDialog(QWidget *parent) : QDialog(parent)
     auto *headerLayout = new QVBoxLayout(header);
     headerLayout->setContentsMargins(t.spacingLg, t.spacingMd, t.spacingLg, t.spacingMd);
     headerLayout->setSpacing(t.spacingXs);
+
+    m_headerTitleRow = new QHBoxLayout;
+    m_headerTitleRow->setContentsMargins(0, 0, 0, 0);
+    m_headerTitleRow->setSpacing(t.spacingSm);
+
     m_titleLabel = new QLabel(header);
     m_titleLabel->setObjectName(QStringLiteral("paleoDialogTitle"));
     m_titleLabel->setWordWrap(true);
     PaleoTheme::styleSectionTitle(m_titleLabel);
+    m_headerTitleRow->addWidget(m_titleLabel, 1);
+
+    auto *badge = new ModeBadgeWidget(header);
+    m_modeBadge = badge;
+    m_headerTitleRow->addWidget(badge, 0, Qt::AlignVCenter);
+    headerLayout->addLayout(m_headerTitleRow);
+
     m_subtitleLabel = new QLabel(header);
     m_subtitleLabel->setObjectName(QStringLiteral("paleoDialogSubtitle"));
     m_subtitleLabel->setWordWrap(true);
     PaleoTheme::styleMutedCaption(m_subtitleLabel);
-    headerLayout->addWidget(m_titleLabel);
     headerLayout->addWidget(m_subtitleLabel);
     root->addWidget(header);
 
@@ -88,6 +258,11 @@ PaleoDialog::PaleoDialog(QWidget *parent) : QDialog(parent)
     m_contentLayout = new QVBoxLayout(content);
     m_contentLayout->setContentsMargins(t.spacingLg, t.spacingMd, t.spacingLg, t.spacingMd);
     m_contentLayout->setSpacing(t.spacingSm);
+
+    auto *banner = new NoticeBannerWidget(content);
+    m_noticeBanner = banner;
+    m_contentLayout->addWidget(banner);
+
     root->addWidget(content, 1);
 
     root->addWidget(new TokenDivider(this));
@@ -108,6 +283,7 @@ PaleoDialog::PaleoDialog(QWidget *parent) : QDialog(parent)
     m_footerLayout->setContentsMargins(0, 0, 0, 0);
     m_footerLayout->setSpacing(t.spacingSm);
     m_footerLayout->addStretch(1);
+    m_footerLeadingIndex = 0;
     m_footerInsertIndex = 1;
     footerOuter->addLayout(m_footerLayout);
     root->addWidget(footer);
@@ -122,9 +298,12 @@ PaleoDialog::~PaleoDialog() = default;
 
 void PaleoDialog::syncHeader()
 {
-    m_titleLabel->setVisible(!m_titleLabel->text().isEmpty());
-    m_subtitleLabel->setVisible(!m_subtitleLabel->text().isEmpty());
-    const bool any = !m_titleLabel->text().isEmpty() || !m_subtitleLabel->text().isEmpty();
+    const bool hasTitle = !m_titleLabel->text().isEmpty();
+    const bool hasSubtitle = !m_subtitleLabel->text().isEmpty();
+    const bool hasBadge = !modeBadgeText().isEmpty();
+    m_titleLabel->setVisible(hasTitle);
+    m_subtitleLabel->setVisible(hasSubtitle);
+    const bool any = hasTitle || hasSubtitle || hasBadge || m_headerExtraCount > 0;
     m_headerDivider->setVisible(any);
     if (auto *header = m_titleLabel->parentWidget())
         header->setVisible(any);
@@ -145,6 +324,44 @@ void PaleoDialog::setSubtitle(const QString &subtitle)
 
 QString PaleoDialog::headerTitle() const { return m_titleLabel->text(); }
 QString PaleoDialog::subtitle() const { return m_subtitleLabel->text(); }
+
+void PaleoDialog::setModeBadge(const QString &text, NoticeKind kind)
+{
+    static_cast<ModeBadgeWidget *>(m_modeBadge)->setContent(text, kind);
+    syncHeader();
+}
+
+QString PaleoDialog::modeBadgeText() const
+{
+    return static_cast<const ModeBadgeWidget *>(m_modeBadge)->text();
+}
+
+void PaleoDialog::addHeaderWidget(QWidget *widget)
+{
+    if (!widget)
+        return;
+    if (auto *header = m_titleLabel->parentWidget())
+        widget->setParent(header);
+    m_headerTitleRow->addWidget(widget, 0, Qt::AlignVCenter);
+    ++m_headerExtraCount;
+    syncHeader();
+}
+
+void PaleoDialog::setNoticeBanner(const QString &message, NoticeKind kind)
+{
+    static_cast<NoticeBannerWidget *>(m_noticeBanner)->setContent(message, kind);
+}
+
+QString PaleoDialog::noticeBannerText() const
+{
+    return static_cast<const NoticeBannerWidget *>(m_noticeBanner)->text();
+}
+
+void PaleoDialog::setPreferredSize(int width, int height)
+{
+    m_hasPreferredSize = true;
+    paleo::ui::resizeWithinScreen(this, width, height);
+}
 
 QPushButton *PaleoDialog::setAcceptButton(const QString &text)
 {
@@ -197,6 +414,16 @@ QPushButton *PaleoDialog::setRejectButton(const QString &text)
     return m_rejectButton;
 }
 
+void PaleoDialog::addFooterLeadingWidget(QWidget *widget)
+{
+    if (!widget)
+        return;
+    widget->setParent(this);
+    m_footerLayout->insertWidget(m_footerLeadingIndex, widget);
+    ++m_footerLeadingIndex;
+    ++m_footerInsertIndex;
+}
+
 void PaleoDialog::addFooterWidget(QWidget *widget)
 {
     if (!widget)
@@ -233,7 +460,8 @@ void PaleoDialog::showEvent(QShowEvent *event)
     QDialog::showEvent(event);
     if (m_acceptButton && m_acceptButton->isVisible())
         PaleoTheme::markPrimaryButton(m_acceptButton);
-    adjustSize();
+    if (!m_hasPreferredSize && !testAttribute(Qt::WA_Resized))
+        adjustSize();
     if (width() < kDialogMinWidth)
         resize(kDialogMinWidth, height());
 }

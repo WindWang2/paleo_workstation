@@ -902,36 +902,20 @@ void Seismic3DViewPanel::checkMemoryBudget() {
               .arg(volumeBytes / gb, 0, 'f', 1).arg(totalRam / 2 / gb, 0, 'f', 1)
         : tr("体 %1 GB 超过内存预算——已启用 .sf3p 分页通道（按页取数，常驻内存受控）")
               .arg(volumeBytes / gb, 0, 'f', 1);
-    if (!memoryHintLabel_) {
-        memoryHintLabel_ = new QLabel(this);
-        memoryHintLabel_->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
-        memoryHintLabel_->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
-                                             PaleoTheme::tokens().spacingSm, 0);
-        PaleoTheme::styleTextRole(memoryHintLabel_, PaleoTheme::TextRole::Warning);
-        memoryHintLabel_->setWordWrap(true);
-        if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
-            mainLay->addWidget(memoryHintLabel_);
-    }
+    ensureMemoryHintBar();
     memoryHintLabel_->setText(hint);
-    memoryHintLabel_->setVisible(true);
+    memoryHintLabel_->setToolTip(hint);
+    memoryHintBar_->setVisible(true);
     paleo::qgis::logMessage(hint, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
 }
 
-// goal/ui-experience-polish：非阻塞行内告警（切片提取失败等）——复用内存
-// 提示条控件；新告警覆盖旧文案，成功路径不再自动清（下次装配重建）。
+// goal/ui-experience-polish：非阻塞行内告警（切片提取失败等）——复用单行可关闭
+// 提示条控件；新告警覆盖旧文案并重新展开，用户可点击 × 随时收起。
 void Seismic3DViewPanel::showInlineWarning(const QString &text)
 {
-    if (!memoryHintLabel_) {
-        memoryHintLabel_ = new QLabel(this);
-        memoryHintLabel_->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
-        memoryHintLabel_->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
-                                             PaleoTheme::tokens().spacingSm, 0);
-        PaleoTheme::styleTextRole(memoryHintLabel_, PaleoTheme::TextRole::Warning);
-        memoryHintLabel_->setWordWrap(true);
-        if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
-            mainLay->addWidget(memoryHintLabel_);
-    }
+    ensureMemoryHintBar();
     memoryHintLabel_->setText(text);
-    memoryHintLabel_->setVisible(true);
+    memoryHintLabel_->setToolTip(text);
+    memoryHintBar_->setVisible(true);
 }
 } // namespace seismic

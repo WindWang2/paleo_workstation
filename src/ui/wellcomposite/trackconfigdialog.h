@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 
 class QCheckBox;
 class QComboBox;
@@ -29,7 +29,7 @@ class QTableWidget;
 namespace WellComposite
 {
 
-class PALEO_DOMAIN_UI_WELLS_EXPORT TrackConfigDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT TrackConfigDialog : public PaleoDialog
 {
   Q_OBJECT
 

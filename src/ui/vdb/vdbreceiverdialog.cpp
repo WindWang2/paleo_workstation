@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbreceiverdialog.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "vdbwidgets.h"
 
@@ -116,14 +117,12 @@ void updateTreeUserChecks(QTreeWidgetItem *item, const QSet<QString> &chosenSet)
 
 } // namespace
 
-VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
-  setWindowTitle(tr("选择接收用户"));
-  resize(720, 460);
+VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : PaleoDialog(parent) {
+  setHeaderTitle(tr("选择接收用户"));
+  setModeBadge(tr("批量"), NoticeKind::Info);
+  setPreferredSize(720, 460);
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                           PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  root->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *root = contentLayout();
 
   auto *splitter = new QSplitter(Qt::Horizontal, this);
 
@@ -156,24 +155,12 @@ VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
   rightLayout->setContentsMargins(0, 0, 0, 0);
   rightLayout->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  auto *selectedBar = new QHBoxLayout;
-  selectedBar->setContentsMargins(0, 0, 0, 0);
-  selectedBar->setSpacing(PaleoTheme::tokens().spacingXs);
   m_selectedHeader = new QLabel(tr("已选人员 (0)"), rightPane);
   m_clearAll = new QPushButton(tr("清空全部"), rightPane);
   m_clearAll->setObjectName(QStringLiteral("vdbReceiverClearButton"));
   m_clearAll->setFlat(true);
-  PaleoTheme::applyThemedStyleSheet(m_clearAll, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(
-               QStringLiteral("QPushButton { color: %1; background: transparent; border: none; padding: {spacing.xs}px; }"
-                              "QPushButton:hover { text-decoration: underline; }"))
-        .arg(t.errorText.name().toUpper());
-  });
-  selectedBar->addWidget(m_selectedHeader);
-  selectedBar->addStretch(1);
-  selectedBar->addWidget(m_clearAll);
-  rightLayout->addLayout(selectedBar);
+  PaleoTheme::styleTextRole(m_clearAll, PaleoTheme::TextRole::Error);
+  rightLayout->addLayout(paleo::ui::makeSplitActionRow(m_selectedHeader, {m_clearAll}));
 
   m_selectedList = new QListWidget(rightPane);
   m_selectedList->setObjectName(QStringLiteral("vdbReceiverSelectedList"));
@@ -185,19 +172,9 @@ VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
   splitter->setStretchFactor(1, 2);
   root->addWidget(splitter, 1);
 
-  auto *buttons = new QHBoxLayout;
-  buttons->setContentsMargins(0, 0, 0, 0);
-  buttons->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *cancel = new QPushButton(tr("取消"), this);
-  cancel->setAutoDefault(false);
-  cancel->setDefault(false);
-  auto *ok = new QPushButton(tr("确定"), this);
+  setRejectButton(tr("取消"));
+  auto *ok = setAcceptButton(tr("确定"));
   ok->setObjectName(QStringLiteral("vdbReceiverOkButton"));
-  vdbMarkPrimaryButton(ok);
-  buttons->addStretch(1);
-  buttons->addWidget(cancel);
-  buttons->addWidget(ok);
-  root->addLayout(buttons);
 
   connect(m_mode, &QComboBox::currentIndexChanged, this, [this] { rebuildTree(); });
   connect(m_search, &QLineEdit::textChanged, this, &VdbReceiverDialog::applyFilter);
@@ -207,8 +184,6 @@ VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
     rebuildTree();
     refreshSelectedPanel();
   });
-  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-  connect(ok, &QPushButton::clicked, this, &QDialog::accept);
 }
 
 void VdbReceiverDialog::setReceivers(const QStringList &userNames, const QStringList &chosen) {

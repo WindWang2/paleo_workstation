@@ -3,12 +3,16 @@
 
 #include "../support/paleo_qtest_batch.h"
 #include "../../src/ui/docking/dockhost.h"
+#include "../../src/ui/host/ipaleoview.h"
+#include "../../src/ui/host/activeviewtracker.h"
 #include "../../src/ui/docking/shellwidgetregistry.h"
 #include "../../src/ui/edittools/undogrouprouter.h"
 #include "../../src/ui/paleotheme.h"
 #include "../../src/ui/workspacedockdocuments.h"
+#include "../../src/ui/workspace/openviewspanel.h"
 
 #include <QApplication>
+#include <QDockWidget>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -18,6 +22,7 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUndoCommand>
 #include <QUndoStack>
 #include <QVBoxLayout>
@@ -483,6 +488,226 @@ private slots:
     QVERIFY(f.dockHost->viewState(QStringLiteral("doc:sec")).visible);
   }
 
+  void dockHostPinAndBatchCloseRespectPinnedAndVeto() {
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    QVERIFY(host.addView(QStringLiteral("a"), QStringLiteral("A"), new QLabel(QStringLiteral("A"))));
+    QVERIFY(host.addView(QStringLiteral("b"), QStringLiteral("B"), new QLabel(QStringLiteral("B"))));
+    QVERIFY(host.addView(QStringLiteral("c"), QStringLiteral("C"), new QLabel(QStringLiteral("C")),
+                         {}, /*closable=*/false));
+    QVERIFY(host.addView(QStringLiteral("d"), QStringLiteral("D"), new QLabel(QStringLiteral("D"))));
+
+    QSignalSpy pinSpy(&host, &DockHost::viewPinnedChanged);
+    QVERIFY(host.setViewPinned(QStringLiteral("b"), true));
+    QVERIFY(host.isViewPinned(QStringLiteral("b")));
+    QVERIFY(host.viewState(QStringLiteral("b")).pinned);
+    QCOMPARE(pinSpy.count(), 1);
+
+    bool vetoD = true;
+    host.setCloseVeto([&](const QString &id) { return !(vetoD && id == QStringLiteral("d")); });
+
+    QCOMPARE(host.closeOtherViewsInGroup(QStringLiteral("a")), 0);
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+    QVERIFY(host.viewState(QStringLiteral("d")).open);
+
+    vetoD = false;
+    QCOMPARE(host.closeViewsToRightInGroup(QStringLiteral("a")), 1);
+    QVERIFY(!host.viewState(QStringLiteral("d")).open);
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+
+    QVERIFY(host.setViewPinned(QStringLiteral("b"), false));
+    QVERIFY(!host.isViewPinned(QStringLiteral("b")));
+    QCOMPARE(host.closeOtherViewsInGroup(QStringLiteral("a")), 1);
+    QVERIFY(!host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+  }
+
+  void dockHostMaximizeGroupAndRestore() {
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    QVERIFY(host.addView(QStringLiteral("a"), QStringLiteral("A"), new QLabel(QStringLiteral("A"))));
+    QVERIFY(host.splitNewView(QStringLiteral("b"), QStringLiteral("B"), new QLabel(QStringLiteral("B")),
+                              QStringLiteral("a"), DockSide::Right));
+    QVERIFY(host.addPanel(QStringLiteral("p"), QStringLiteral("P"), new QLabel(QStringLiteral("P")),
+                          DockSide::Left, 180));
+
+    QSignalSpy maxSpy(&host, &DockHost::groupMaximizedChanged);
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QCOMPARE(host.maximizedViewId(), QStringLiteral("a"));
+    QVERIFY(host.viewState(QStringLiteral("a")).open);
+    QVERIFY(!host.viewState(QStringLiteral("b")).open);
+    QVERIFY(!host.isPanelVisible(QStringLiteral("p")));
+    QCOMPARE(maxSpy.count(), 1);
+
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(host.removeView(QStringLiteral("b")));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+
+    // 最大化期间分屏 / 新增视图：其余被隐藏的视图与面板必须恢复可见。
+    QVERIFY(host.addView(QStringLiteral("b2"), QStringLiteral("B2"), new QLabel(QStringLiteral("B2"))));
+    QVERIFY(host.splitView(QStringLiteral("b2"), QStringLiteral("a"), DockSide::Right));
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(!host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(!host.isPanelVisible(QStringLiteral("p")));
+    QVERIFY(host.splitNewView(QStringLiteral("c2"), QStringLiteral("C2"), new QLabel(QStringLiteral("C2")),
+                              QStringLiteral("a"), DockSide::Bottom));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(host.addView(QStringLiteral("d2"), QStringLiteral("D2"), new QLabel(QStringLiteral("D2"))));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(host.viewState(QStringLiteral("c2")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+  }
+
+  void dockHostCorruptXmlFallbackAndReparentHooks() {
+    class FakeReparentView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit FakeReparentView(QWidget *parent = nullptr) : QWidget(parent) {}
+      QString viewInstanceId() const override { return QStringLiteral("fake:1"); }
+      QString viewTypeId() const override { return QStringLiteral("fake"); }
+      QWidget *widget() const override { return const_cast<FakeReparentView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return QStringLiteral("Fake"); }
+      void prepareForReparent(bool toFloating) override {
+        events.append(toFloating ? QStringLiteral("view:before:float") : QStringLiteral("view:before:dock"));
+      }
+      void finishReparent(bool isFloating) override {
+        events.append(isFloating ? QStringLiteral("view:after:float") : QStringLiteral("view:after:dock"));
+      }
+      QStringList events;
+    };
+
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    auto *fv = new FakeReparentView();
+    QVERIFY(host.addView(QStringLiteral("v1"), QStringLiteral("V1"), fv));
+    QVERIFY(host.addView(QStringLiteral("v2"), QStringLiteral("V2"), new QLabel(QStringLiteral("V2"))));
+
+    QStringList hookLog;
+    host.setReparentHooks(
+        [&](const QString &id, bool toFloat) {
+          hookLog.append(QStringLiteral("before:%1:%2").arg(id).arg(toFloat ? 1 : 0));
+        },
+        [&](const QString &id, bool isFloat) {
+          hookLog.append(QStringLiteral("after:%1:%2").arg(id).arg(isFloat ? 1 : 0));
+        });
+    QSignalSpy beforeSpy(&host, &DockHost::viewAboutToReparent);
+    QSignalSpy afterSpy(&host, &DockHost::viewReparented);
+
+    QVERIFY(host.floatView(QStringLiteral("v1"), QRect(-99999, -99999, 320, 220)));
+    QCOMPARE(beforeSpy.count(), 1);
+    QCOMPARE(afterSpy.count(), 1);
+    QVERIFY(fv->events.contains(QStringLiteral("view:before:float")));
+    QVERIFY(fv->events.contains(QStringLiteral("view:after:float")));
+    QCOMPARE(hookLog.first(), QStringLiteral("before:v1:1"));
+    QCOMPARE(hookLog.last(), QStringLiteral("after:v1:1"));
+
+    const QByteArray validState = host.saveLayout();
+    QVERIFY(!host.restoreLayout(QByteArrayLiteral("corrupt-garbage-not-xml")));
+    QVERIFY(!host.restoreLayout(QByteArrayLiteral("<?xml version='1.0'?><QtAdvancedDockingSystem><Broken")));
+    QVERIFY(host.hasView(QStringLiteral("v1")));
+    QVERIFY(host.restoreLayout(validState));
+
+    QVERIFY(host.dockViewToCenter(QStringLiteral("v1")));
+    QCOMPARE(beforeSpy.count(), 2);
+    QCOMPARE(afterSpy.count(), 2);
+    QVERIFY(fv->events.contains(QStringLiteral("view:before:dock")));
+    QVERIFY(fv->events.contains(QStringLiteral("view:after:dock")));
+
+    std::unique_ptr<QMenu> menu(host.buildTabContextMenu(QStringLiteral("v1")));
+    QVERIFY(menu != nullptr);
+    QVERIFY(menu->actions().size() >= 7);
+  }
+
+  void dockHostDispatchesReparentToNestedViews() {
+    class FakeNestedView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit FakeNestedView(QWidget *parent = nullptr) : QWidget(parent) {}
+      QString viewInstanceId() const override { return QStringLiteral("nested:1"); }
+      QString viewTypeId() const override { return QStringLiteral("nested"); }
+      QWidget *widget() const override { return const_cast<FakeNestedView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return QStringLiteral("Nested"); }
+      void prepareForReparent(bool toFloating) override {
+        ++prepareCount;
+        lastBeforeFloating = toFloating;
+      }
+      void finishReparent(bool) override { ++finishCount; }
+      int prepareCount = 0;
+      int finishCount = 0;
+      bool lastBeforeFloating = false;
+    };
+
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    // 模拟 CompositeViewTab：DockHost 的直接内容是容器，真正的视图是其子控件。
+    auto *container = new QWidget();
+    auto *lay = new QVBoxLayout(container);
+    auto *nested = new FakeNestedView(container);
+    auto *deeper = new QWidget(container);
+    auto *deepLay = new QVBoxLayout(deeper);
+    auto *nested2 = new FakeNestedView(deeper);
+    deepLay->addWidget(nested2);
+    lay->addWidget(nested);
+    lay->addWidget(deeper);
+    QVERIFY(host.addView(QStringLiteral("doc"), QStringLiteral("Doc"), container));
+    QVERIFY(host.addView(QStringLiteral("other"), QStringLiteral("Other"), new QLabel(QStringLiteral("Other"))));
+
+    QVERIFY(host.floatView(QStringLiteral("doc")));
+    QCOMPARE(nested->prepareCount, 1);
+    QCOMPARE(nested->finishCount, 1);
+    QCOMPARE(nested2->prepareCount, 1);
+    QCOMPARE(nested2->finishCount, 1);
+    QVERIFY(nested->lastBeforeFloating);
+
+    QVERIFY(host.dockViewToCenter(QStringLiteral("doc")));
+    QCOMPARE(nested->prepareCount, 2);
+    QCOMPARE(nested->finishCount, 2);
+    QCOMPARE(nested2->prepareCount, 2);
+    QCOMPARE(nested2->finishCount, 2);
+    QVERIFY(!nested->lastBeforeFloating);
+  }
+
   void tabDragDropSplitsAndFloats() {
     WorkspaceFixture f;
     f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
@@ -513,6 +738,242 @@ private slots:
     QTest::qWait(30);
     QVERIFY(!f.docs->hasAnyDockedDocuments());
     QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:a")));
+  }
+
+  void nativeDockModeFirstClassViewsAndTrackerSync() {
+    class TrackedNativeView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit TrackedNativeView(QString id, QString titleText, QWidget *parent = nullptr)
+          : QWidget(parent), m_id(std::move(id)), m_title(std::move(titleText)) {}
+      QString viewInstanceId() const override { return m_id; }
+      QString viewTypeId() const override { return QStringLiteral("paleo.view.table"); }
+      QWidget *widget() const override { return const_cast<TrackedNativeView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return m_title; }
+      void onViewActivated() override { ++activated; }
+      void onViewDeactivated() override { ++deactivated; }
+      int activated = 0;
+      int deactivated = 0;
+    private:
+      QString m_id;
+      QString m_title;
+    };
+
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry registry(&win, &win);
+    auto *central = new QWidget(&win);
+    auto *lay = new QVBoxLayout(central);
+    auto *tabs = new QTabBar(central);
+    auto *stack = new QStackedWidget(central);
+    auto *composePane = new QLabel(QStringLiteral("Compose"), stack);
+    auto *dataPane = new QLabel(QStringLiteral("Data"), stack);
+    stack->addWidget(composePane);
+    stack->addWidget(dataPane);
+    auto *dockHost = new DockHost(central);
+    dockHost->setWidgetRegistry(&registry);
+    dockHost->setSingleWidgetTitleBarHidden(false);
+    lay->addWidget(tabs);
+    lay->addWidget(dockHost, 1);
+    win.setCentralWidget(central);
+
+    WorkspaceDockDocuments::Host host;
+    QString page = QStringLiteral("compose");
+    host.currentPage = [&] { return page; };
+    host.showPage = [&](const QString &p) { page = p; };
+    host.showStartup = [] {};
+
+    WorkspaceDockDocuments docs(tabs, stack, host);
+    paleo::workspace::ActiveViewTracker tracker(&win);
+    docs.setNativeDockMode(true);
+    docs.setDockHost(dockHost);
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("compose"), composePane,
+                                       QStringLiteral("QGIS 视图"), false, true));
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("data"), dataPane,
+                                       QStringLiteral("数据可视化"), true, true));
+    docs.setActiveViewTracker(&tracker);
+    QVERIFY(docs.activateOpenView(QString(), QStringLiteral("compose")));
+    win.show();
+    QTest::qWait(30);
+
+    QVERIFY(docs.isNativeDockMode());
+    QVERIFY(!tabs->isVisible());
+    QVERIFY(!dockHost->hasView(QStringLiteral("surface:workspace")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(docs.currentSurface(), QStringLiteral("compose"));
+    QCOMPARE(tracker.activeViewId(), QStringLiteral("surface:compose"));
+
+    auto *v1 = new TrackedNativeView(QStringLiteral("doc:v1"), QStringLiteral("View 1"));
+    auto *v2 = new TrackedNativeView(QStringLiteral("doc:v2"), QStringLiteral("View 2"));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:v1"), v1, QStringLiteral("View 1"), true));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:v2"), v2, QStringLiteral("View 2"), true));
+    QVERIFY(docs.isDocumentInDockHost(QStringLiteral("doc:v1")));
+    QVERIFY(docs.isDocumentInDockHost(QStringLiteral("doc:v2")));
+    QVERIFY(tracker.contains(QStringLiteral("doc:v1")));
+    QVERIFY(tracker.contains(QStringLiteral("doc:v2")));
+    QCOMPARE(docs.openViews().size(), 4);
+
+    QVERIFY(docs.splitView(QStringLiteral("doc:v2"), DockSide::Right, QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentVisible(QStringLiteral("doc:v1")));
+    QVERIFY(docs.isDocumentVisible(QStringLiteral("doc:v2")));
+
+    QSignalSpy trackerSpy(&tracker, &paleo::workspace::ActiveViewTracker::activeViewChanged);
+    QVERIFY(docs.activateOpenView(QStringLiteral("doc:v1")));
+    QCOMPARE(tracker.activeViewId(), QStringLiteral("doc:v1"));
+    QCOMPARE(docs.currentDocumentId(), QStringLiteral("doc:v1"));
+    QVERIFY(v1->activated >= 1);
+
+    // 点击/焦点切换直接经 ActiveViewTracker 驱动回 WorkspaceDockDocuments。
+    QVERIFY(tracker.setActiveView(QStringLiteral("doc:v2")));
+    QCOMPARE(docs.currentDocumentId(), QStringLiteral("doc:v2"));
+    QVERIFY(trackerSpy.count() >= 1);
+    QVERIFY(v2->activated >= 1);
+
+    const QByteArray saved = docs.saveDockLayout();
+    QVERIFY(!saved.isEmpty());
+    QVERIFY(docs.restoreDockLayout(saved));
+
+    QVERIFY(docs.closeDocument(QStringLiteral("doc:v2"), true));
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v2")));
+    QVERIFY(!tracker.contains(QStringLiteral("doc:v2")));
+
+    // 真正关闭 data 常驻面后重开：不销毁原控件，且关闭期间仍归属 m_stack。
+    QPointer<QWidget> dataGuard(dataPane);
+    QPointer<QWidget> composeGuard(composePane);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QVERIFY(!docs.closeView(QStringLiteral("surface:compose"), true)); // 主地图不可关闭
+    QVERIFY(docs.closeView(QStringLiteral("surface:data"), true));
+    QVERIFY(!dockHost->hasView(QStringLiteral("surface:data")));
+    QVERIFY(!tracker.contains(QStringLiteral("surface:data")));
+    QVERIFY(!dataGuard.isNull());
+    QCOMPARE(dataGuard->parentWidget(), static_cast<QWidget *>(stack));
+    QVERIFY(!dataGuard->isVisible());
+    docs.showSurface(QStringLiteral("data"), QStringLiteral("data"),
+                     QStringLiteral("数据可视化"), QStringLiteral("QGIS 视图"), true);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewContent(QStringLiteral("surface:data")), dataGuard.data());
+    QCOMPARE(docs.currentSurface(), QStringLiteral("data"));
+    QVERIFY(!dataGuard.isNull());
+
+    // 分组最大化/还原会临时 toggleView(false) 并发出 viewClosed，不得销毁文档或移除常驻面。
+    QPointer<QWidget> v1Guard(v1);
+    QVERIFY(docs.splitView(QStringLiteral("doc:v1"), DockSide::Right, QStringLiteral("surface:compose")));
+    QTest::qWait(30);
+    const int viewsBeforeMax = dockHost->viewIds().size();
+    QVERIFY(dockHost->toggleMaximizeGroup(QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+    QVERIFY(dockHost->toggleMaximizeGroup(QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QVERIFY(dockHost->hasView(QStringLiteral("doc:v1")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+
+    // 布局恢复同样可能临时隐藏视图，不得销毁文档。
+    const QByteArray savedAgain = docs.saveDockLayout();
+    QVERIFY(!savedAgain.isEmpty());
+    QVERIFY(docs.restoreDockLayout(savedAgain));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+
+    // closeAll 后常驻面仍归属 m_stack，主窗口对象树可达。
+    docs.closeAll();
+    QVERIFY(dockHost->viewIds().isEmpty());
+    QVERIFY(docs.saveDockLayout().isEmpty()); // 空宿主不写出非空布局，避免覆盖已保存的全局布局
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!dataGuard.isNull());
+    QVERIFY(!composeGuard.isNull());
+    QCOMPARE(dataGuard->parentWidget(), static_cast<QWidget *>(stack));
+    QCOMPARE(composeGuard->parentWidget(), static_cast<QWidget *>(stack));
+  }
+
+  void legacyTabStackModeRemainsCompatible() {
+    WorkspaceFixture f;
+    QVERIFY(!f.docs->isNativeDockMode());
+    QVERIFY(f.dockHost->hasView(QStringLiteral("surface:workspace")));
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("QGIS 视图"), QStringLiteral("QGIS 视图"), true);
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("legacy:doc"), new QLabel(QStringLiteral("L")),
+                                  QStringLiteral("Legacy"), true));
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("legacy:doc")));
+    QCOMPARE(f.docs->currentDocumentId(), QStringLiteral("legacy:doc"));
+    QVERIFY(f.docs->closeDocument(QStringLiteral("legacy:doc"), true));
+    QVERIFY(!f.docs->isDocumentOpen(QStringLiteral("legacy:doc")));
+  }
+
+  void openViewsPanelRedocksFloatingSurfaceInNativeMode() {
+    QWidget root;
+    root.resize(960, 640);
+    auto *tabs = new QTabBar(&root);
+    auto *stack = new QStackedWidget(&root);
+    auto *dockHost = new DockHost(&root);
+    WorkspaceDockDocuments::Host hostCb;
+    hostCb.currentPage = [] { return QStringLiteral("compose"); };
+    hostCb.showPage = [](const QString &) {};
+    hostCb.showStartup = [] {};
+    WorkspaceDockDocuments docs(tabs, stack, hostCb);
+    docs.setDockHost(dockHost);
+    docs.setNativeDockMode(true);
+    docs.registerSurfaceWidget(QStringLiteral("compose"), new QLabel(QStringLiteral("Map")), QStringLiteral("地图"), false, true);
+    docs.registerSurfaceWidget(QStringLiteral("data"), new QLabel(QStringLiteral("Data")), QStringLiteral("数据"), true, true);
+    QVERIFY(docs.floatView(QStringLiteral("surface:data"), QRect(120, 120, 360, 260)));
+    QTest::qWait(30);
+    QVERIFY(dockHost->viewState(QStringLiteral("surface:data")).floating);
+
+    OpenViewsPanel panel(&docs, nullptr, &root);
+    auto *redockBtn = panel.findChild<QToolButton *>(QStringLiteral("openViewsRedockAllBtn"));
+    QVERIFY(redockBtn != nullptr);
+    QVERIFY(redockBtn->isEnabled());
+    redockBtn->click();
+    QTest::qWait(30);
+    QVERIFY(!dockHost->viewState(QStringLiteral("surface:data")).floating);
+  }
+
+  void legacyDocksOpenHideReopenInNativeDockHost() {
+    QWidget root;
+    root.resize(960, 640);
+    auto *tabs = new QTabBar(&root);
+    auto *stack = new QStackedWidget(&root);
+    auto *dockHost = new DockHost(&root);
+    WorkspaceDockDocuments::Host hostCb;
+    hostCb.currentPage = [] { return QStringLiteral("compose"); };
+    hostCb.showPage = [](const QString &) {};
+    hostCb.showStartup = [] {};
+    WorkspaceDockDocuments docs(tabs, stack, hostCb);
+    docs.setDockHost(dockHost);
+    docs.setNativeDockMode(true);
+    auto *dock = new QDockWidget(QStringLiteral("断层解释"), &root);
+    dock->setObjectName(QStringLiteral("faultPanelDock"));
+    QPointer<QLabel> panel = new QLabel(QStringLiteral("Faults"), dock);
+    dock->setWidget(panel);
+    dock->hide();
+    docs.registerDockDocument(dock);
+    QVERIFY(docs.openDocument(QStringLiteral("faultPanelDock")));
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("faultPanelDock")));
+    QVERIFY(dockHost->hasView(QStringLiteral("faultPanelDock")));
+    QVERIFY(docs.closeDocument(QStringLiteral("faultPanelDock"), false));
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("faultPanelDock")));
+    QVERIFY(panel != nullptr);
+    QCOMPARE(dock->widget(), static_cast<QWidget *>(panel.data()));
+    QVERIFY(dock->isHidden());
+    QVERIFY(docs.openDocument(QStringLiteral("faultPanelDock")));
+    QCOMPARE(docs.activeViewId(), QStringLiteral("faultPanelDock"));
+    QVERIFY(panel != nullptr);
   }
 };
 

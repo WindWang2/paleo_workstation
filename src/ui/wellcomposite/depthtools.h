@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QEvent>
 #include <QPair>
 #include <QString>
@@ -105,7 +105,7 @@ private:
 };
 
 // D2.7 Ctrl+G 跳深度对话框：输入深度（当前单位制），带范围校验提示
-class PALEO_DOMAIN_UI_WELLS_EXPORT GotoDepthDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT GotoDepthDialog : public PaleoDialog
 {
   Q_OBJECT
 

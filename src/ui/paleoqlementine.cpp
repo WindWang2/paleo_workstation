@@ -154,6 +154,9 @@ namespace
     void drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
                        QPainter *p, const QWidget *w) const override
     {
+      if (pe == PE_IndicatorTabTearRight || pe == PE_IndicatorTabTearLeft)
+        return;
+
       if (pe == PE_PanelLineEdit && w)
       {
         const QWidget *parent = w->parentWidget();
@@ -387,6 +390,16 @@ namespace
       // 会导致 QStyledItemDelegate::updateEditorGeometry 把 QTableWidget::setCellWidget
       // 的几何压成 0×0。
       const QRect r = QlementineStyle::subElementRect(se, opt, widget);
+      if (se == SE_ItemViewItemDecoration && !r.isEmpty())
+      {
+        const auto *optItem = qstyleoption_cast<const QStyleOptionViewItem *>(opt);
+        if (optItem && !optItem->rect.isEmpty() && (r.top() < optItem->rect.top() || r.bottom() > optItem->rect.bottom()))
+        {
+          const int maxH = optItem->rect.height(), h = qMin(r.height(), maxH);
+          const int w = r.height() > maxH ? qMax(1, qRound(r.width() * qreal(maxH) / r.height())) : r.width();
+          return QRect(r.x(), optItem->rect.y() + (maxH - h) / 2, w, h);
+        }
+      }
       if (se == SE_ItemViewItemText && r.isEmpty())
       {
         if (const auto *optItem = qstyleoption_cast<const QStyleOptionViewItem *>(opt))

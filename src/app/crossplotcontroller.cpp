@@ -31,8 +31,10 @@ CrossplotController::CrossplotController(AppContext *ctx,
   // 兜底（仍不进 tab 树，但随主窗口销毁不泄漏）。
   m_panel = new CrossplotPanel(tabs ? static_cast<QWidget *>(tabs)
                                     : static_cast<QWidget *>(window));
-  if (tabs)
-    tabs->addTab(m_panel, tr("交会相分类"));
+  if (tabs) {
+    const int idx = tabs->addTab(m_panel, tr("交会相分类"));
+    tabs->setTabVisible(idx, false);
+  }
   m_workflow = new FaciesClassifyWorkflow(ctx->taskSvc(), ctx->store(),
                                           ctx->layerSvc(), this);
   m_map = new CrossplotMapLink(ctx->canvasCtl()->canvas(), this);
@@ -43,8 +45,10 @@ CrossplotController::CrossplotController(AppContext *ctx,
   connect(action, &QAction::triggered, this, [window, tabs, this] {
     if (auto *shell = window->workbenchShell())
       shell->setBottomVisible(true);
-    if (tabs)
+    if (tabs) {
+      if (const int idx = tabs->indexOf(m_panel); idx >= 0) tabs->setTabVisible(idx, true);
       tabs->setCurrentWidget(m_panel);
+    }
     scheduleSourceRefresh(/*interactive=*/true);
   });
   if (tabs)

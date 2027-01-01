@@ -3,7 +3,7 @@
 #include "domain/paleoexport.h"
 #include <QApplication>
 #include <QClipboard>
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QDir>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -25,18 +25,19 @@ namespace paleo::dataops
 // 可查）。纯渲染：批次列表左（时间/目录/四计数）、行明细右（路径/类型/实体/
 // 结局/原因）；「复制明细」把当前批次的行级报告拷进剪贴板。台账数据由壳从
 // catalog/importledger 读好灌入——本对话框不碰文件。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public PaleoDialog
 {
   Q_OBJECT
   public:
     explicit ImportLedgerDialog(QWidget *parent = nullptr)
-      : QDialog(parent)
+      : PaleoDialog(parent)
     {
       setObjectName(QStringLiteral("importLedgerDialog"));
-      setWindowTitle(tr("导入台账"));
+      setHeaderTitle(tr("导入台账"));
+      setModeBadge(tr("只读"), NoticeKind::Neutral);
       setModal(true);
-      paleo::ui::resizeWithinScreen(this, 860, 500);
-      auto *lay = new QVBoxLayout(this);
+      setPreferredSize(860, 500);
+      auto *lay = contentLayout();
       m_summary = new QLabel(this);
       m_summary->setObjectName(QStringLiteral("ledgerSummary"));
       lay->addWidget(m_summary);
@@ -57,17 +58,11 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
       split->setStretchFactor(0, 0);
       split->setStretchFactor(1, 1);
       lay->addWidget(split, 1);
-      auto *row = new QWidget(this);
-      auto *rl = new QHBoxLayout(row);
-      rl->setContentsMargins(0, 0, 0, 0);
-      m_copyBtn = new QPushButton(tr("复制明细"), row);
+      m_copyBtn = new QPushButton(tr("复制明细"), this);
       m_copyBtn->setObjectName(QStringLiteral("ledgerCopyButton"));
-      m_closeBtn = new QPushButton(tr("关闭"), row);
-      rl->addWidget(m_copyBtn);
-      rl->addStretch(1);
-      rl->addWidget(m_closeBtn);
-      lay->addWidget(row);
-      connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
+      addFooterLeadingWidget(m_copyBtn);
+      setAcceptButton(QString());
+      m_closeBtn = setRejectButton(tr("关闭"));
       connect(m_copyBtn, &QPushButton::clicked, this, [this] {
         const QString text = currentBatchText();
         if (text.isEmpty()) {

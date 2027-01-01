@@ -15,7 +15,7 @@
 #include <QClipboard>
 #include <QHeaderView>
 #include <QComboBox>
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QDialogButtonBox>
 #include "../paleofiledialog.h"
 #include <QFormLayout>
@@ -40,17 +40,17 @@ namespace paleo::dataops
 
 // ---- D1.4 目标实体选择对话框 --------------------------------------------------
 // 单选（转义歧义）：井实体列表 + 搜索框；确认后返回 entityId。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityPickerDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityPickerDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit EntityPickerDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("entityPickerDialog"));
-    setWindowTitle(tr("选择目标实体"));
+    setHeaderTitle(tr("选择目标实体"));
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     m_search = new QLineEdit(this);
     m_search->setObjectName(QStringLiteral("entityPickerSearch"));
     m_search->setPlaceholderText(tr("搜索实体名"));
@@ -64,22 +64,21 @@ public:
     m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_list->horizontalHeader()->setStretchLastSection(true);
     lay->addWidget(m_list, 1);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, [this] {
+    auto *okBtn = setAcceptButton(tr("确定"));
+    okBtn->disconnect(this);
+    setRejectButton(tr("取消"));
+    connect(okBtn, &QPushButton::clicked, this, [this] {
       if (!selectedEntityId().isEmpty()) {
         accept();
         return;
       }
-      PaleoNotify::information(this, tr("选择目标实体"),
-                               tr("没有可见的匹配实体。请修改搜索，或点选列表中的一行。"));
+      setValidationMessage(tr("没有可见的匹配实体。请修改搜索，或点选列表中的一行。"));
     });
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_search, &QLineEdit::textChanged, this, [this] { refilter(); });
     connect(m_list, &QTableWidget::cellDoubleClicked, this, [this](int, int) {
       if (!selectedEntityId().isEmpty())
         accept();
     });
-    lay->addWidget(box);
     refilter();
   }
 
@@ -157,14 +156,13 @@ private:
       if (firstVisible >= 0)
         m_list->selectRow(firstVisible);
     }
-    if (auto *box = findChild<QDialogButtonBox *>())
-      if (auto *ok = box->button(QDialogButtonBox::Ok))
-      {
-        const bool ready = !selectedEntityId().isEmpty();
-        ok->setEnabled(ready);
-        ok->setToolTip(ready ? QString()
-                             : tr("没有可见的匹配实体，请修改搜索或点选一行"));
-      }
+    if (auto *ok = acceptButton())
+    {
+      const bool ready = !selectedEntityId().isEmpty();
+      ok->setEnabled(ready);
+      ok->setToolTip(ready ? QString()
+                           : tr("没有可见的匹配实体，请修改搜索或点选一行"));
+    }
   }
   QLineEdit *m_search = nullptr;
   QTableWidget *m_list = nullptr;
@@ -172,18 +170,19 @@ private:
 };
 
 // ---- D1.5 批量改类型（确认 + 失败明细）----------------------------------------
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT BatchTypeDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT BatchTypeDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit BatchTypeDialog(const QStringList &assetNames, const QStringList &typeVocab,
                            QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("batchTypeDialog"));
-    setWindowTitle(tr("批量改类型"));
+    setHeaderTitle(tr("批量改类型"));
+    setModeBadge(tr("批量"), NoticeKind::Info);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     auto *head = new QLabel(tr("将 %1 个资产的类型改为：").arg(assetNames.size()), this);
     lay->addWidget(head);
     m_names = new QLabel(assetNames.join(QStringLiteral("、")), this);
@@ -199,10 +198,16 @@ public:
     m_note->setWordWrap(true);
     PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
+    // 既有测试经 findChild<QDialogButtonBox *>() 确认批量改类型，保留按钮盒并托管到底座页脚。
+    setAcceptButton(QString());
+    setRejectButton(QString());
+    // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+    if (auto *hiddenAccept = acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+    if (auto *hiddenReject = rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    addFooterWidget(box);
     connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
   }
   void setNote(const QString &n) { m_note->setText(n); }
   QString chosenType() const { return m_combo->currentData().toString(); }
@@ -225,17 +230,17 @@ inline void showBatchFailureDetail(QWidget *parent, const QString &title,
 }
 
 // ---- D1.6 可回收清单对话框（方向 30 收编：占用统计/滞留天数/物理删除）----
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RecycleBinDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RecycleBinDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit RecycleBinDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("recycleBinDialog"));
-    setWindowTitle(tr("可回收清单（软删资产）"));
+    setHeaderTitle(tr("可回收清单（软删资产）"));
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     m_footnote = new QLabel(this);
     m_footnote->setObjectName(QStringLiteral("recycleFootnote"));
     lay->addWidget(m_footnote);
@@ -249,25 +254,20 @@ public:
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->horizontalHeader()->setStretchLastSection(true);
     lay->addWidget(m_table, 1);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    m_restore = new QPushButton(tr("恢复选中"), row);
+    m_restore = new QPushButton(tr("恢复选中"), this);
     m_restore->setObjectName(QStringLiteral("recycleRestoreButton"));
-    m_restoreAll = new QPushButton(tr("全部恢复"), row);
+    m_restoreAll = new QPushButton(tr("全部恢复"), this);
     m_restoreAll->setObjectName(QStringLiteral("recycleRestoreAllButton"));
-    m_purge = new QPushButton(tr("清空记录"), row);
+    m_purge = new QPushButton(tr("清空记录"), this);
     m_purge->setObjectName(QStringLiteral("recyclePurgeButton"));
-    m_purgeSelected = new QPushButton(tr("物理删除选中…"), row);
+    m_purgeSelected = new QPushButton(tr("物理删除选中…"), this);
     m_purgeSelected->setObjectName(QStringLiteral("recyclePurgeSelectedButton"));
-    m_close = new QPushButton(tr("关闭"), row);
-    rl->addWidget(m_restore);
-    rl->addWidget(m_restoreAll);
-    rl->addStretch(1);
-    rl->addWidget(m_purgeSelected);
-    rl->addWidget(m_purge);
-    rl->addWidget(m_close);
-    lay->addWidget(row);
+    addFooterLeadingWidget(m_restore);
+    addFooterLeadingWidget(m_restoreAll);
+    addFooterWidget(m_purgeSelected);
+    addFooterWidget(m_purge);
+    setAcceptButton(QString());
+    m_close = setRejectButton(tr("关闭"));
     connect(m_restore, &QPushButton::clicked, this, [this] { emit restoreRequested(selectedIds()); });
     connect(m_restoreAll, &QPushButton::clicked, this, [this] { emit restoreAllRequested(); });
     connect(m_purge, &QPushButton::clicked, this, [this] {
@@ -292,7 +292,6 @@ public:
                   .arg(ids.size())))
         emit purgeRequested(ids);
     });
-    connect(m_close, &QPushButton::clicked, this, &QDialog::reject);
   }
 
   void loadEntries(const QVector<RecycleEntry> &entries)
@@ -525,17 +524,18 @@ namespace paleo::dataops {
 // ---- D4.7 挂接角色编辑 ------------------------------------------------------------
 // 词表来自 roleRegistry（工程自定义可扩）。应用 = 新角色链接 addLink +
 // 旧链接保留（catalog 无删除/更新 API——确认对话框明示不可撤销，D5.5）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RoleEditDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RoleEditDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit RoleEditDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("roleEditDialog"));
-    setWindowTitle(tr("编辑挂接角色"));
+    setHeaderTitle(tr("编辑挂接角色"));
+    setModeBadge(tr("编辑"), NoticeKind::Info);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     m_info = new QLabel(this);
     m_info->setWordWrap(true);
     lay->addWidget(m_info);
@@ -545,14 +545,10 @@ public:
     m_warn = new QLabel(this);
     m_warn->setObjectName(QStringLiteral("roleEditWarn"));
     m_warn->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(m_warn, [] {
-      return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().warningText.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(m_warn, PaleoTheme::TextRole::Warning);
     lay->addWidget(m_warn);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(tr("保存"));
+    setRejectButton(tr("取消"));
   }
   void loadRole(const QString &role, const QStringList &vocab)
   {

@@ -4,7 +4,9 @@
 #include "catalog/sourcesinkstore.h"
 #include "metadata/layermanifest.h"
 #include "metadata/paleoprojectstore.h"
+#include "qgis/constraintcrs.h"
 #include "qgis/layervocabulary.h"
+#include "qgis/projectnativegrid.h"
 #include "qgis/map2dviewhost.h"
 #include "qgis/mappingreferencecanvas.h"
 #include "qgis/mappingreferenceloader.h"
@@ -38,6 +40,8 @@
 #include <qgsapplication.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
+#include <qgsmaprenderersequentialjob.h>
+#include <qgsmapsettings.h>
 #include <qgsmaptool.h>
 #include <qgsmaptoolcapture.h>
 #include <qgsmaptopixel.h>
@@ -1566,6 +1570,115 @@ class TstSourceSinkQgis : public QObject
       QCOMPARE( seed.origin.mapVersionId, QStringLiteral( "ver-d61-1" ) );
       QCOMPARE( seed.origin.featureUid, QStringLiteral( "uid-d61-hole" ) );
       QCOMPARE( seed.origin.faciesCode, QStringLiteral( "201" ) );
+    }
+
+    void gpkgRoundTripCanonicalCrsAndRegisteredCanvasRender()
+    {
+      // 1) ensureCanonicalStoreCrs 不误改标准地理/投影外部参考层，但规范恢复退化 ENGCRS/LOCAL_CS
+      const QgsCoordinateReferenceSystem storeCrs = paleo::constraintcrs::storeCrs();
+      QVERIFY( storeCrs.isValid() );
+      auto externalProj = std::make_unique<QgsVectorLayer>(
+          QStringLiteral( "Point?crs=EPSG:32650" ), QStringLiteral( "ext" ), QStringLiteral( "memory" ) );
+      QVERIFY( externalProj->isValid() );
+      QVERIFY( !paleo::constraintcrs::ensureCanonicalStoreCrs( externalProj.get() ) );
+      QCOMPARE( externalProj->crs().authid(), QStringLiteral( "EPSG:32650" ) );
+
+      auto degenerated = std::make_unique<QgsVectorLayer>(
+          QStringLiteral( "Point" ), QStringLiteral( "deg" ), QStringLiteral( "memory" ) );
+      QVERIFY( degenerated->isValid() );
+      degenerated->setCrs( QgsCoordinateReferenceSystem::fromWkt(
+          QStringLiteral( R"(LOCAL_CS["Paleo local engineering grid",LOCAL_DATUM["unknown",32767],UNIT["metre",1]])" ) ) );
+      QVERIFY( paleo::constraintcrs::ensureCanonicalStoreCrs( degenerated.get() ) );
+      QCOMPARE( degenerated->crs(), storeCrs );
+
+      // 2) 写入含 1 源 + 1 汇的 GPKG（本地工程网格 WKT2 ENGCRS），往返加载后 CRS 严格等于 storeCrs()
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "p0_registered_render.gpkg" ) );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "P0配准渲染回归" );
+      doc.binding.unitId = QStringLiteral( "unit-p0-reg" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+
+      SourceSink::SourceFeature src;
+      src.id = QStringLiteral( "src-1" );
+      src.name = QStringLiteral( "源 1" );
+      src.point = QPointF( 500000.0, 4000000.0 );
+      src.azimuthDeg = 124.3;
+      doc.sources.append( src );
+
+      SourceSink::SinkFeature snk;
+      snk.id = QStringLiteral( "snk-1" );
+      snk.name = QStringLiteral( "汇 1" );
+      snk.polygon = QPolygonF{
+          QPointF( 500500.0, 3999500.0 ),
+          QPointF( 501500.0, 3999500.0 ),
+          QPointF( 501500.0, 4000500.0 ),
+          QPointF( 500500.0, 4000500.0 ),
+          QPointF( 500500.0, 3999500.0 ) };
+      doc.sinks.append( snk );
+
+      const auto wr = SourceSink::SourceSinkStore::writeGpkg( gpkg, doc );
+      QVERIFY2( wr.hasValue(), qPrintable( wr.message() ) );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      const auto cleanupProj = qScopeGuard( [&] { proj->removeAllMapLayers(); } );
+
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+      QCOMPARE( srcLayer->crs(), storeCrs );
+      QCOMPARE( snkLayer->crs(), storeCrs );
+
+      // 3) 配准画布（EPSG:32650 → EPSG:3857 显式坐标操作）下离屏渲染，必须产出非背景的橙红箭头与蓝色汇面像素
+      paleo::mapreference::PreparedProjectGrid grid;
+      grid.crs = storeCrs;
+      QString gridErr;
+      QVERIFY2( paleo::mapreference::prepareNativeProjectGrid(
+                    grid, QStringLiteral( "EPSG:32650" ), QStringLiteral( "EPSG:3857" ), &gridErr ),
+                qPrintable( gridErr ) );
+      const QgsCoordinateReferenceSystem webMercator( QStringLiteral( "EPSG:3857" ) );
+      const QgsCoordinateTransform toWeb( storeCrs, webMercator, grid.context );
+      QVERIFY( toWeb.isValid() );
+      const QgsRectangle webExtent = toWeb.transformBoundingBox(
+          QgsRectangle( 499500.0, 3999000.0, 502000.0, 4001000.0 ) );
+
+      QgsMapSettings settings;
+      settings.setDestinationCrs( webMercator );
+      settings.setTransformContext( grid.context );
+      settings.setOutputSize( QSize( 320, 240 ) );
+      settings.setBackgroundColor( QColor( 255, 255, 255, 255 ) );
+      settings.setExtent( webExtent );
+      settings.setLayers( QList<QgsMapLayer *>{ srcLayer, snkLayer } );
+
+      QgsMapRendererSequentialJob job( settings );
+      job.start();
+      job.waitForFinished();
+      const QImage img = job.renderedImage();
+      QVERIFY( !img.isNull() );
+
+      int redArrowPixels = 0;
+      int blueSinkPixels = 0;
+      for ( int y = 0; y < img.height(); ++y )
+      {
+        for ( int x = 0; x < img.width(); ++x )
+        {
+          const QColor px = img.pixelColor( x, y );
+          if ( px.alpha() == 0 || ( px.red() > 250 && px.green() > 250 && px.blue() > 250 ) )
+            continue;
+          if ( px.red() > px.blue() + 40 )
+            ++redArrowPixels;
+          else if ( px.blue() > px.red() + 20 )
+            ++blueSinkPixels;
+        }
+      }
+      QVERIFY2( redArrowPixels > 10, "配准画布（EPSG:32650 → EPSG:3857）下未渲染出源箭头像素" );
+      QVERIFY2( blueSinkPixels > 50, "配准画布（EPSG:32650 → EPSG:3857）下未渲染出汇多边形像素" );
     }
 };
 

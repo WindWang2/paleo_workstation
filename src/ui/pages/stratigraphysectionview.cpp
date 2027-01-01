@@ -18,6 +18,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QPushButton>
 #include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QShowEvent>
@@ -94,8 +95,12 @@ StratigraphySectionView::StratigraphySectionView(QWidget *parent)
   emptyLabel->setObjectName(QStringLiteral("stratigraphySectionEmptyLabel"));
   emptyLabel->setAlignment(Qt::AlignCenter);
   PaleoTheme::styleMutedCaption(emptyLabel);
+  auto *emptyLoadBtn = new QPushButton(tr("加载井道图"), m_empty);
+  emptyLoadBtn->setObjectName(QStringLiteral("stratigraphyEmptyLoadBtn"));
+  connect(emptyLoadBtn, &QPushButton::clicked, this, &StratigraphySectionView::loadWellsRequested);
   emptyLay->addStretch(1);
   emptyLay->addWidget(emptyLabel, 0, Qt::AlignHCenter);
+  emptyLay->addWidget(emptyLoadBtn, 0, Qt::AlignHCenter);
   emptyLay->addStretch(1);
 
   auto *cell = new QGridLayout;
@@ -214,7 +219,7 @@ void StratigraphySectionView::buildToolbar(QWidget *bar)
   });
   auto *lay = new QHBoxLayout(bar);
   const int xs = PaleoTheme::tokens().spacingXs;
-  lay->setContentsMargins(xs, xs, xs, xs);
+  lay->setContentsMargins(xs, xs / 2, xs, xs / 2);
   lay->setSpacing(xs);
 
   const auto mkBtn = [bar, lay](const char *obj, const char *icon, const QString &tip) {

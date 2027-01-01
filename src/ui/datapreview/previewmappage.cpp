@@ -2,10 +2,7 @@
 // token 例外：DESIGN 数据符号例外：预览地图固定纸面与视口位置符号（透明蓝），避免背景改变数据读图基准。（tools/ui-token-exceptions.json 精确计数）。
 #include "previewmappage.h"
 #include "../notifications/paleonotify.h"
-#include "../paleodockmanager.h"
 #include "../paleoviewport.h"
-#include <QMainWindow>
-#include <QDockWidget>
 
 #include "../../qgis/previewrendercache.h"
 #include "../../qgis/qgisnativelayerops.h"
@@ -20,6 +17,7 @@
 
 #include "../decorations/paleodecorations.h"
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../shortcuts/shortcutcatalog.h"
 
@@ -31,6 +29,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
@@ -54,6 +53,12 @@ namespace
       return QStringLiteral( "—" );
     return QStringLiteral( "1:%1" ).arg( QLocale().toString( qRound64( scale ) ) ); // 无层时尺度巨大——qRound 溢出 int 即 assert
   }
+  QScrollArea *wrapInScrollArea( QWidget *content, QWidget *parent ) {
+    auto *scroll = new QScrollArea( parent );
+    scroll->setObjectName( QStringLiteral( "previewTocScrollArea" ) );
+    scroll->setWidgetResizable( true ); scroll->setFrameShape( QFrame::NoFrame );
+    scroll->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
+    scroll->setWidget( content ); return scroll; }
 }
 
 // ------------------------------------------------------------- 鹰眼 D3.9 --
@@ -281,35 +286,16 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_toc->setCanvas( m_canvas->canvas() );
   m_identify = new PreviewIdentifyPanel( m_sideTabs );
   m_profile = new PreviewProfilePanel( m_sideTabs );
-  m_sideTabs->addTab( m_toc, QObject::tr( "图层" ) );
+  m_sideTabs->addTab( wrapInScrollArea( m_toc, m_sideTabs ), QObject::tr( "图层" ) );
   m_sideTabs->addTab( m_identify, QObject::tr( "识别" ) );
   m_sideTabs->addTab( m_profile, QObject::tr( "剖面" ) );
 
-  m_dockWorkspace = new QMainWindow(this);
-  m_dockWorkspace->setWindowFlags(Qt::Widget);
-  m_dockWorkspace->setObjectName(QStringLiteral("previewDockWorkspace"));
-  m_dockWorkspace->setWindowTitle(tr("当前预览面板"));
-  m_dockWorkspace->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-  m_dockWorkspace->setCentralWidget(m_mapStack);
-  m_dockManager = new PaleoDockManager(m_dockWorkspace, QStringLiteral("ui/layout/preview"));
-  m_sideDock = new QDockWidget(tr("图层 / 识别 / 剖面"), m_dockWorkspace);
-  m_sideDock->setObjectName(QStringLiteral("previewSideDock"));
-  m_sideDock->setWidget(m_sideTabs);
-  m_dockManager->addDock(Qt::RightDockWidgetArea, m_sideDock);
+  setupWorkspaceSplitters();
   bindSideDockToggle(); setupLiveStylingTab();
-  m_analysisTabs = new QTabWidget(this);
-  m_analysisTabs->setObjectName(QStringLiteral("previewAnalysisTabs"));
-  m_analysisDock = new QDockWidget(tr("统计与分析"), m_dockWorkspace);
-  m_analysisDock->setObjectName(QStringLiteral("previewAnalysisDock"));
-  m_analysisDock->setWidget(m_analysisTabs);
-  m_dockManager->addDock(Qt::BottomDockWidgetArea, m_analysisDock);
-  m_analysisDock->hide();
-  m_dockWorkspace->resizeDocks({m_sideDock}, {240}, Qt::Horizontal);
-  m_dockManager->captureDefaultLayout();
 
   buildStatusBar();
   lay->addWidget(new PaleoToolRow(m_toolBarRow, this));
-  lay->addWidget(m_dockWorkspace, 1);
+  lay->addWidget(m_verticalSplitter, 1);
   lay->addWidget(new PaleoToolRow(m_statusBar, this));
 
   // ---- identify 核心（D7 + D6.4 空间索引缓存）----
@@ -432,6 +418,9 @@ void PreviewMapPage::buildToolBar()
   m_toolBar->setToolButtonStyle( Qt::ToolButtonIconOnly );
   m_toolBar->setIconSize(PaleoIcons::toolbarSize());
   m_toolBar->setMovable( false );
+  // 扩展条带 stretch 且右侧底图状态文字很长时，工具条会被压到 sizeHint 以下而把
+  // 常用工具折进「»」溢出菜单（图 2-3 实测）；Minimum 让工具条至少保持内容宽度。
+  m_toolBar->setSizePolicy( QSizePolicy::Minimum, QSizePolicy::Fixed );
   // 工具条 chrome 走 token（活体注册随主题）。hover 用 border 档（surfaceAlt
   // 底上可见）；checked = 活动地图工具惯例（primary 描边 + surfaceAltRaised
   // 底，同 PaleoTheme::ribbonStyleSheet 的 checked 范式）。#E2E8F0/#E1EFFE
@@ -452,7 +441,7 @@ void PreviewMapPage::buildToolBar()
   m_toolBarExt->setObjectName( QStringLiteral( "previewMapToolBarExt" ) );
   PaleoTheme::applyThemedStyleSheet( m_toolBarExt, [] {
     const auto &t = PaleoTheme::tokens();
-    return QStringLiteral( "background: %1; border-bottom: 1px solid %2;" )
+    return QStringLiteral( "#previewMapToolBarExt { background: %1; border-bottom: 1px solid %2; }" )
         .arg( t.surfaceAlt.name(), t.border.name() );
   } );
   auto *extLay = new QHBoxLayout( m_toolBarExt );
@@ -570,6 +559,7 @@ void PreviewMapPage::buildToolBar()
   bookmarkBtn->setPopupMode( QToolButton::InstantPopup );
   m_bookmarkMenu = new QMenu( bookmarkBtn );
   bookmarkBtn->setMenu( m_bookmarkMenu );
+  paleo::ui::compactButton( bookmarkBtn );
   extLay->addWidget( bookmarkBtn );
 
   // ---- 装饰件菜单（D1.5）----
@@ -594,6 +584,7 @@ void PreviewMapPage::buildToolBar()
   decorToggle( decorMenu, QStringLiteral( "northArrow" ), QObject::tr( "指北针" ), true );
   decorToggle( decorMenu, QStringLiteral( "grid" ), QObject::tr( "网格" ), false );
   decorBtn->setMenu( decorMenu );
+  paleo::ui::compactButton( decorBtn );
   extLay->addWidget( decorBtn );
   extLay->addStretch( 1 );
   m_decor->setScaleBarEnabled( true );
@@ -616,7 +607,7 @@ void PreviewMapPage::buildStatusBar()
   m_statusBar->setObjectName( QStringLiteral( "previewMapStatusBar" ) );
   PaleoTheme::applyThemedStyleSheet( m_statusBar, [] {
     const auto &t = PaleoTheme::tokens();
-    return QStringLiteral( "background: %1; border-top: 1px solid %2;" )
+    return QStringLiteral( "#previewMapStatusBar { background: %1; border-top: 1px solid %2; }" )
         .arg( t.surfaceAlt.name(), t.border.name() );
   } );
   auto *lay = new QHBoxLayout( m_statusBar );
@@ -625,17 +616,14 @@ void PreviewMapPage::buildStatusBar()
 
   m_renderLabel = new QLabel( m_statusBar );
   m_renderLabel->setObjectName( QStringLiteral( "previewRenderLabel" ) );
-  PaleoTheme::applyThemedStyleSheet( m_renderLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral( " font-size: {typography.label}pt;" ));
-  } );
+  m_renderLabel->setFont( PaleoTheme::bodyFont( PaleoTheme::kLabelPt ) );
+  PaleoTheme::styleMutedCaption( m_renderLabel );
   lay->addWidget( m_renderLabel );
 
   m_measureLabel = new QLabel( m_statusBar );
   m_measureLabel->setObjectName( QStringLiteral( "previewMeasureLabel" ) );
-  PaleoTheme::applyThemedStyleSheet( m_measureLabel, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral( "color: %1; font-size: {typography.label}pt;" ))
-        .arg( PaleoTheme::tokens().text.name() );
-  } );
+  m_measureLabel->setFont( PaleoTheme::bodyFont( PaleoTheme::kLabelPt ) );
+  PaleoTheme::styleTextRole( m_measureLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_measureLabel );
 
   lay->addStretch( 1 );
@@ -643,17 +631,13 @@ void PreviewMapPage::buildStatusBar()
   m_scaleLabel = new QLabel( m_statusBar );
   m_scaleLabel->setObjectName( QStringLiteral( "previewScaleLabel" ) );
   m_scaleLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::applyThemedStyleSheet( m_scaleLabel, [] {
-    return QStringLiteral( "color: %1;" ).arg( PaleoTheme::tokens().text.name() );
-  } );
+  PaleoTheme::styleTextRole( m_scaleLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_scaleLabel );
 
   m_coordLabel = new QLabel( m_statusBar );
   m_coordLabel->setObjectName( QStringLiteral( "previewCoordLabel" ) );
   m_coordLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::applyThemedStyleSheet( m_coordLabel, [] {
-    return QStringLiteral( "color: %1;" ).arg( PaleoTheme::tokens().text.name() );
-  } );
+  PaleoTheme::styleTextRole( m_coordLabel, PaleoTheme::TextRole::Normal );
   m_coordLabel->setMinimumWidth( 180 );
   lay->addWidget( m_coordLabel );
 }
@@ -773,9 +757,9 @@ void PreviewMapPage::addAnalysisTab( const QString &title, QWidget *w )
 {
   m_analysisTabs->addTab( w, title );
   if (m_analysisTabs->count() == 1) {
-    m_analysisDock->show();
-    m_dockWorkspace->resizeDocks({m_analysisDock}, {200}, Qt::Vertical);
-    m_dockManager->captureDefaultLayout();
+    m_analysisPanel->show();
+    const int totalH = m_verticalSplitter->height() > 260 ? m_verticalSplitter->height() : 600;
+    m_verticalSplitter->setSizes({totalH - 200, 200});
   }
 }
 
@@ -991,7 +975,7 @@ void PreviewMapPage::setupLiveStylingTab() {
       QStringLiteral("previewLiveStylingWidget"), false);
   m_sideTabs->addTab(m_liveStyling, QObject::tr("样式"));
   connect(m_toc, &PreviewTocPanel::liveStylingRequested, this, [this] {
-    if (m_sideDock) m_sideDock->show();
+    if (m_sidePanel) m_sidePanel->show();
     if (m_sideTabs && m_liveStyling) m_sideTabs->setCurrentWidget(m_liveStyling);
   });
 }

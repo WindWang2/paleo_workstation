@@ -10,6 +10,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include <QMenu>
 #include "paleofiledialog.h"
+#include <QDebug>
 #include <QFileInfo>
 
 void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
@@ -22,8 +23,29 @@ void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
   auto *workflow = m_impl->m_projectSetupWorkflowFactory(this);
   connect(workflow, &ProjectSetupWorkflow::projectHorizonsChanged, this, &PaleoMainWindow::refreshMappingHorizons);
   connect(workflow, &ProjectSetupWorkflow::finished, this, [this, workflow](const QString &summary, bool success) {
-    if (success) PaleoNotify::information(this, tr("工程已创建"), summary);
-    else PaleoNotify::warning(this, tr("工程资料导入结果"), summary);
+    const QString firstLine = summary.section(QLatin1Char('\n'), 0, 0).trimmed();
+    const QString concise = firstLine.size() > 90
+                                ? firstLine.left(89) + QStringLiteral("…")
+                                : firstLine;
+    if (success) {
+      qInfo().noquote() << "[projectsetup]" << summary;
+      PaleoNotify::information(this, tr("工程已创建"), concise.isEmpty() ? summary : concise);
+    } else if (workflow->hasPendingModelPublication() &&
+               PaleoNotify::ask(this, tr("模型发布等待完成"),
+                                summary + QStringLiteral("\n\n") + tr("是否立即重试完成模型发布（无需重新导入）？"),
+                                PaleoNotify::AskButtons::RetryCancel, PaleoNotify::AskDefault::Accept,
+                                PaleoNotify::AskIcon::Warning)) {
+      const auto retryResult = workflow->retryPendingModelPublication();
+      if (retryResult) {
+        emit refreshMappingHorizons();
+        PaleoNotify::information(this, tr("模型发布已完成"), tr("工区数据模型已成功提交，无需重启。"));
+      } else {
+        PaleoNotify::warning(this, tr("模型发布仍被占用"),
+                             retryResult.message().isEmpty() ? summary : retryResult.message());
+      }
+    } else {
+      PaleoNotify::warning(this, tr("工程资料导入结果"), summary);
+    }
     workflow->deleteLater();
   });
   // #798：保存确认提前到打开向导之前。原先在 dialog.exec() accept 之后才弹

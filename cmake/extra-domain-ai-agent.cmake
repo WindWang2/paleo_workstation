@@ -114,7 +114,7 @@ add_paleo_test(tst_aitoolresultview LIBS paleo_ai paleo_services_toolresults pal
 # 方向61：工具调用闭环（tools 上送→tool_calls 执行→role=tool 回灌→终答）。
 # 真 ORT 执行面（夹具小模型 + catalog 声明断言），只在 ORT 构建跑。
 if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_aichattoolloop LIBS paleo_workflow paleo_ai paleo_onnx_fixture MODULE workflow)
+  add_paleo_test(tst_aichattoolloop LIBS paleo_workflow paleo_ai paleo_onnx_fixture Qt6::Widgets MODULE workflow)
   # POSIX 侧 ORT 运行库路径前置（同根 CMakeLists 的 ORT 测试口径；属性放在
   # 本文件是因为测试注册在这里——根文件的 set_tests_properties 先于本 include
   # 执行，放那边会因测试不存在而 configure 失败）。
@@ -571,7 +571,7 @@ target_sources(paleo_app_obj PRIVATE src/app/geostaticwiring.cpp)
 # W3-W8：生产链端到端——真实 tool decode → Host adapter（capture）→
 # TaskService → NativeCppAdapter 数值核 → OperationRecovery/receipt/发布。
 # 与 tst_capability_recovery_native 同口径的模块面。
-add_paleo_test(tst_geostat_atom_operation LIBS paleo_workflow paleo_services paleo_store paleo_algorithms MODULE workflow)
+add_paleo_test(tst_geostat_atom_operation LIBS paleo_workflow paleo_services paleo_store paleo_algorithms Qt6::Widgets MODULE workflow)
 
 # ==== merged from cmake/extra-agent-python-generated.cmake ====
 # Generated programs use the same SDK input, task/operation and publication contracts.
@@ -745,7 +745,7 @@ if(TARGET paleo_ai_onnx)
   target_sources(paleo_ai_onnx PRIVATE src/ai/onnxruntimeprobe.cpp)
 endif()
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-add_paleo_test(tst_p4_onnx_prediction LIBS paleo_workflow paleo_onnx_fixture MODULE workflow)
+add_paleo_test(tst_p4_onnx_prediction LIBS paleo_workflow paleo_onnx_fixture Qt6::Widgets MODULE workflow)
 if(PALEO_HAVE_ORT)
   # 与 paleo-tests.cmake 的 onnx 族同口径：受控 ORT 运行库前置进
   # LD_LIBRARY_PATH（path_list_prepend 不吞 paleo-dev 注入的 deb 前缀）。
@@ -855,7 +855,7 @@ target_sources(paleo_app_obj PRIVATE
 # H5 adapter 单测：真实 CapabilityHost/CapabilityRecovery/OperationLog 本地
 # 工程（tst_capability_recovery_native 的 Host 夹具口径），覆盖门禁/幂等/
 # accept 后调度失败 lookup/已知身份恢复/取消矩阵。
-add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo_store MODULE workflow)
+add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo_store Qt6::Widgets MODULE workflow)
 # H5 面板级测试：审阅面板打开/编辑/重新预检/按钮判定（paleo_ui 最小链接集）。
 # tst_h5_plan_workbench 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。
 # H5 真实装配测试：AppContext + PaleoMainWindow + installConversationPresentation
@@ -953,7 +953,7 @@ target_sources(paleo_ai_obj PRIVATE
 # I5 接线测试：runner 精确分支/readiness 纯路径/availableTools 登记/预算与
 # 世代守卫；真实 controller + loopback 模型端点上的 list→describe→check→
 # 显式原工具调用闭环（检查阶段零执行计数，最后真实执行走原链）。
-add_paleo_test(tst_i5_capabilityinspection_wire LIBS paleo_workflow paleo_ai paleo_services paleo_store MODULE workflow)
+add_paleo_test(tst_i5_capabilityinspection_wire LIBS paleo_workflow paleo_ai paleo_services paleo_store Qt6::Widgets MODULE workflow)
 
 # ==== merged from cmake/extra-i4-agent-semantic-navigation-atoms.cmake ====
 # I4：基于业务身份的井、地震与地图导航原子（六个 paleo.navigation*/

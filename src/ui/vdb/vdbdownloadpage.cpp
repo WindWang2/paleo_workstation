@@ -126,10 +126,7 @@ QWidget *VdbDownloadPage::buildRightPane() {
   m_warning->setObjectName(QStringLiteral("vdbSelectionWarning"));
   m_warning->setWordWrap(true);
   m_warning->setVisible(false);
-  PaleoTheme::applyThemedStyleSheet(m_warning, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QLabel { color: %1; }").arg(t.warning.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_warning, PaleoTheme::TextRole::Warning);
   layout->addWidget(m_warning);
 
   layout->addWidget(buildFiltersBar());

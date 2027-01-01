@@ -15,6 +15,10 @@ class QListWidgetItem;
 class QLabel;
 class QPalette;
 class QPushButton;
+class QAbstractButton;
+class QProgressBar;
+class QScrollArea;
+class QStatusBar;
 class QToolButton;
 class QWidget;
 
@@ -56,6 +60,7 @@ namespace PaleoTheme
   // 造一个胶囊 QLabel：objectName "statusCapsule"，property "capsuleKind"
   // 存枚举 int（测试可断言），居中对齐，样式走 capsuleStyleSheet。
   // nativeRow：原生固定行高拥有纵向留白，胶囊只保留水平 padding。
+  PALEO_UI_KIT_EXPORT void setCapsuleKind(QLabel *label, CapsuleKind kind);
   PALEO_UI_KIT_EXPORT QLabel *capsuleLabel(const QString &text, CapsuleKind kind, QWidget *parent,
                                            bool nativeRow = false);
 
@@ -150,4 +155,14 @@ namespace PaleoTheme
                                                   const QString &bannerObjectName,
                                                   const QString &stopObjectName);
   PALEO_UI_KIT_EXPORT void styleDropZoneOverlay(QWidget *overlay);
+  PALEO_UI_KIT_EXPORT void styleStatusBar(QStatusBar *bar);
+
+  // ---- 工区看板共享样式出口（随主题切换自动重算，零散落 inline QSS）----
+  PALEO_UI_KIT_EXPORT void styleDashboardScrollArea(QScrollArea *scroll, QWidget *body);
+  PALEO_UI_KIT_EXPORT void styleDashboardHeroCard(QWidget *card, const QString &objectName);
+  PALEO_UI_KIT_EXPORT void styleDashboardCard(QWidget *card, bool clickable = false);
+  PALEO_UI_KIT_EXPORT void styleDashboardProgressBar(QProgressBar *bar);
+  PALEO_UI_KIT_EXPORT void styleDashboardTitle(QLabel *label, bool hero = false);
+  PALEO_UI_KIT_EXPORT void styleDashboardActionTile(QAbstractButton *button);
+  PALEO_UI_KIT_EXPORT void styleDashboardEmptyCard(QWidget *card, const QString &objectName);
 } // namespace PaleoTheme

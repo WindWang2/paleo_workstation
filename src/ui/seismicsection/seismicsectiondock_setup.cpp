@@ -18,8 +18,7 @@
 #include <QActionGroup>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -94,10 +93,8 @@ void themedCaptionStyle(QWidget *w)
         PaleoTheme::styleTextRole(w, PaleoTheme::TextRole::Muted);
     }
 }
-void themedComboStyle(QWidget *w)
+void themedComboStyle(QWidget *)
 {
-    if (w)
-        w->setStyleSheet(QString());
 }
 
 QToolButton *displayOptionsButton(QWidget *parent) {
@@ -677,9 +674,10 @@ void SeismicSectionDockWidget::setupDisplayBar(QWidget *parent) {
     });
     connect(m_btnGainCurve, &QToolButton::clicked, this, [this]() {
         // 简易控制点编辑器：每行 "TWT ms, 倍数"
-        QDialog dlg(this);
-        dlg.setWindowTitle(tr("手动增益曲线（TWT ms → 倍数，分段线性）"));
-        auto *form = new QFormLayout(&dlg);
+        PaleoDialog dlg(this);
+        dlg.setHeaderTitle(tr("手动增益曲线（TWT ms → 倍数，分段线性）"));
+        dlg.setAcceptButton(tr("应用"));
+        dlg.setRejectButton(tr("取消"));
         auto *edit = new QTextEdit(&dlg);
         edit->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt));
         QStringList lines;
@@ -687,11 +685,7 @@ void SeismicSectionDockWidget::setupDisplayBar(QWidget *parent) {
             lines << QStringLiteral("%1 %2").arg(node.twtMs, 0, 'f', 0).arg(node.gain, 0, 'f', 2);
         edit->setPlainText(lines.join(QLatin1Char('\n')));
         edit->setPlaceholderText(tr("每行一个控制点：TWT毫秒 倍数\n例如：\n0 1.0\n500 1.5\n1500 3.0"));
-        form->addRow(edit);
-        auto *btnBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-        connect(btnBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-        connect(btnBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-        form->addRow(btnBox);
+        dlg.contentLayout()->addWidget(edit, 1);
         if (dlg.exec() != QDialog::Accepted)
             return;
         std::vector<SectionGainNode> nodes;

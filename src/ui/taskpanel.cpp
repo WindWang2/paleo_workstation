@@ -1,4 +1,6 @@
 // 层：视图
+#include "common/layouthelpers.h"
+#include "common/fitwidth.h"
 #include "paleotheme_tokens.h"
 #include "taskpanel.h"
 
@@ -6,6 +8,8 @@
 #include "../services/paleotaskservice.h"
 #include "../services/algorithmspec.h"
 
+#include <QHBoxLayout>
+#include <QHeaderView>
 #include <QHideEvent>
 #include <QLabel>
 #include <QMenu>
@@ -47,9 +51,13 @@ TaskPanel::TaskPanel(PaleoProjectStore *store, PaleoTaskService *tasks,
                          tr("进度"), tr("剩余"),
                          tr("状态")});
   list->setRootIsDecorated(false);
+  list->header()->setStretchLastSection(false);
   list->setColumnWidth(0, 160);
-  list->setColumnWidth(1, 220);
+  list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
   list->setColumnWidth(2, 120);
+  list->setColumnWidth(3, 84);
+  list->header()->setSectionResizeMode(4, QHeaderView::Fixed);
+  list->setColumnWidth(4, 72);
   lay->addWidget(list, 1);
   m_list = list;
   list->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -187,12 +195,20 @@ void TaskPanel::updateTaskRow(QTreeWidgetItem *row, PaleoTask *task)
   // setText 会被按钮遮挡，二者不能同格共存。
   if (task->running())
   {
-    auto *btn = qobject_cast<QPushButton *>(list->itemWidget(row, 4));
+    auto *cell = list->itemWidget(row, 4);
+    auto *btn = cell ? cell->findChild<QPushButton *>(QStringLiteral("taskCancelBtn")) : nullptr;
     if (!btn)
     {
-      btn = new QPushButton(tr("取消"), list);
+      auto *wrap = new QWidget(list);
+      auto *hl = new QHBoxLayout(wrap);
+      hl->setContentsMargins(PaleoTheme::tokens().spacingXs, 0, PaleoTheme::tokens().spacingXs, 0);
+      hl->setAlignment(Qt::AlignCenter);
+      btn = new QPushButton(tr("取消"), wrap);
       btn->setObjectName(QStringLiteral("taskCancelBtn"));
-      list->setItemWidget(row, 4, btn);
+      paleo::ui::compactButton(btn);
+      paleo::ui::fitWidthAtLeast(btn, 56);
+      hl->addWidget(btn);
+      list->setItemWidget(row, 4, wrap);
       connect(btn, &QPushButton::clicked, task,
               &PaleoTask::requestCancel);
       connect(btn, &QPushButton::clicked, btn, [btn]() {

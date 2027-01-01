@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QTableWidget>
 #include <QVBoxLayout>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
+#include "ui/common/layouthelpers.h"
 
 namespace
 {
@@ -32,6 +32,7 @@ const CategoryRow kCategoryRows[] = {
     {paleo::health::IssueKind::NoVersionAsset, QT_TRANSLATE_NOOP("CatalogHealthDialog", "无版本资产")},
     {paleo::health::IssueKind::InvalidRoleLink, QT_TRANSLATE_NOOP("CatalogHealthDialog", "角色词表违例")},
     {paleo::health::IssueKind::StaleVersion, QT_TRANSLATE_NOOP("CatalogHealthDialog", "过时版本")},
+    {paleo::health::IssueKind::OrphanStaging, QT_TRANSLATE_NOOP("CatalogHealthDialog", "孤儿暂存目录")},
 };
 constexpr int kCategoryCount = sizeof(kCategoryRows) / sizeof(kCategoryRows[0]);
 constexpr int kRecycleRow = kCategoryCount; // 列表第 kCategoryCount 行 = 回收站积压
@@ -50,15 +51,14 @@ QString formatBytes(qint64 bytes)
 } // namespace
 
 CatalogHealthDialog::CatalogHealthDialog(QWidget *parent)
-  : QDialog(parent)
+  : PaleoDialog(parent)
 {
   setObjectName(QStringLiteral("catalogHealthDialog"));
-  setWindowTitle(tr("工区资产体检"));
+  setHeaderTitle(tr("工区资产体检"));
+  setModeBadge(tr("只读"), NoticeKind::Neutral);
   setAccessibleName(windowTitle());
-  setModal(true);
-  paleo::ui::resizeWithinScreen(this, 760, 480);
 
-  auto *lay = new QVBoxLayout(this);
+  auto *lay = contentLayout();
   m_summary = new QLabel(this);
   m_summary->setObjectName(QStringLiteral("healthSummary"));
   m_summary->setWordWrap(true);
@@ -90,14 +90,17 @@ CatalogHealthDialog::CatalogHealthDialog(QWidget *parent)
   PaleoTheme::styleMutedCaption(m_shaState);
   lay->addWidget(m_shaState);
 
-  auto *row = new QWidget(this);
-  auto *rl = new QHBoxLayout(row);
-  rl->setContentsMargins(0, 0, 0, 0);
-  m_refreshBtn = new QPushButton(tr("重新体检"), row);
+  m_refreshBtn = new QPushButton(tr("重新体检"), this);
   m_refreshBtn->setObjectName(QStringLiteral("healthRefreshButton"));
-  m_verifyBtn = new QPushButton(tr("校验外链 SHA-256"), row);
+  paleo::ui::compactButton(m_refreshBtn);
+  m_verifyBtn = new QPushButton(tr("校验外链 SHA-256"), this);
   m_verifyBtn->setObjectName(QStringLiteral("healthVerifyButton"));
-  m_closeBtn = new QPushButton(tr("关闭"), row);
+  paleo::ui::compactButton(m_verifyBtn);
+  addFooterLeadingWidget(m_refreshBtn);
+  addFooterLeadingWidget(m_verifyBtn);
+
+  setAcceptButton(QString());
+  m_closeBtn = setRejectButton(tr("关闭"));
   m_closeBtn->setObjectName(QStringLiteral("healthCloseButton"));
   m_closeBtn->setAccessibleName(m_closeBtn->text());
   m_refreshBtn->setAccessibleName(m_refreshBtn->text());
@@ -106,11 +109,7 @@ CatalogHealthDialog::CatalogHealthDialog(QWidget *parent)
   m_issues->setAccessibleName(tr("体检问题明细"));
   m_summary->setAccessibleName(tr("体检汇总"));
   m_shaState->setAccessibleName(tr("后台检查进度"));
-  rl->addWidget(m_refreshBtn);
-  rl->addWidget(m_verifyBtn);
-  rl->addStretch(1);
-  rl->addWidget(m_closeBtn);
-  lay->addWidget(row);
+  setPreferredSize(780, 500);
 
   connect(m_refreshBtn, &QPushButton::clicked, this, [this] { emit refreshRequested(); });
   // 校验按钮双态：空闲发 verifyShaRequested；运行中壳调 setVerifyRunning(true)
@@ -121,7 +120,6 @@ CatalogHealthDialog::CatalogHealthDialog(QWidget *parent)
     else
       emit verifyShaRequested();
   });
-  connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
   connect(m_categories, &QListWidget::currentRowChanged, this, [this](int row) {
     m_selectedKind = row;
     fillIssueTable();
@@ -156,6 +154,20 @@ void CatalogHealthDialog::setReport(const paleo::health::HealthReport &report,
   rebuildCategoryList();
   if (m_selectedKind < 0 || m_selectedKind > kRecycleRow)
     m_selectedKind = 0;
+  // 有问题但当前分类为 0 时自动定位首个非零问题分类，避免误导。
+  auto rowCountAt = [this](int r) {
+    if (r >= 0 && r < kCategoryCount)
+      return m_report.count(kCategoryRows[r].kind);
+    return (r == kRecycleRow) ? qMax(0, m_recycleCount) : 0;
+  };
+  if (!m_report.issues.isEmpty() && rowCountAt(m_selectedKind) == 0) {
+    for (int i = 0; i < kCategoryCount; ++i) {
+      if (rowCountAt(i) > 0) {
+        m_selectedKind = i;
+        break;
+      }
+    }
+  }
   m_categories->setCurrentRow(m_selectedKind);
   fillIssueTable();
 }

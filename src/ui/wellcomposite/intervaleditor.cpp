@@ -4,7 +4,7 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLineEdit>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -165,14 +165,15 @@ QVector<FaciesIssue> validateFaciesIntervals(const QVector<FaciesInterval> &inte
 // ----------------------------------------------------------------------------
 LithoIntervalDialog::LithoIntervalDialog(const LithologyInterval &initial, double minDepth,
                                          double maxDepth, QWidget *parent)
-  : QDialog(parent), m_initial(initial), m_result(initial), m_minDepth(minDepth), m_maxDepth(maxDepth)
+  : PaleoDialog(parent), m_initial(initial), m_result(initial), m_minDepth(minDepth), m_maxDepth(maxDepth)
 {
   setObjectName(QStringLiteral("wellCompositeLithoDialog"));
-  setWindowTitle(tr("编辑岩性区间"));
+  setHeaderTitle(tr("编辑岩性区间"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
 
-  auto *root = new QVBoxLayout(this);
+  auto *root = contentLayout();
   auto *form = new QFormLayout();
-  form->setLabelAlignment(Qt::AlignRight);
+  paleo::ui::configureFormLayout(form);
 
   m_nameEdit = new QLineEdit(initial.lithoName, this);
   form->addRow(tr("岩性名:"), m_nameEdit);
@@ -194,10 +195,8 @@ LithoIntervalDialog::LithoIntervalDialog(const LithologyInterval &initial, doubl
 
   root->addLayout(form);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void LithoIntervalDialog::accept()
@@ -217,14 +216,15 @@ void LithoIntervalDialog::accept()
 // ----------------------------------------------------------------------------
 FaciesIntervalDialog::FaciesIntervalDialog(const FaciesInterval &initial, double minDepth,
                                            double maxDepth, QWidget *parent)
-  : QDialog(parent), m_initial(initial), m_result(initial), m_minDepth(minDepth), m_maxDepth(maxDepth)
+  : PaleoDialog(parent), m_initial(initial), m_result(initial), m_minDepth(minDepth), m_maxDepth(maxDepth)
 {
   setObjectName(QStringLiteral("wellCompositeFaciesDialog"));
-  setWindowTitle(tr("编辑相区间"));
+  setHeaderTitle(tr("编辑相区间"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
 
-  auto *root = new QVBoxLayout(this);
+  auto *root = contentLayout();
   auto *form = new QFormLayout();
-  form->setLabelAlignment(Qt::AlignRight);
+  paleo::ui::configureFormLayout(form);
 
   m_majorEdit = new QLineEdit(initial.majorFacies, this);
   form->addRow(tr("相:"), m_majorEdit);
@@ -247,10 +247,8 @@ FaciesIntervalDialog::FaciesIntervalDialog(const FaciesInterval &initial, double
 
   root->addLayout(form);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void FaciesIntervalDialog::accept()

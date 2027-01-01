@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbtransferspage.h"
+#include "../common/layouthelpers.h"
 
 #include "../paleotheme.h"
 #include "vdberrortext.h"
@@ -230,6 +231,7 @@ void VdbTransferRecordsPage::fillActions(int row, const QString &transferId, Act
     auto *button = new QPushButton(text, cell);
     button->setAutoDefault(false);
     button->setDefault(false);
+    paleo::ui::compactButton(button);
     connect(button, &QPushButton::clicked, this, [slot] { slot(); });
     layout->addWidget(button);
   };

@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "sourcesinkrotationedit.h"
+#include "sourcesinkgeom_internal.h"
 
 #include "../domain/sourcesink/sourcesinksystem.h"
 
@@ -17,6 +18,7 @@
 #include <QKeyEvent>
 #include <QPainter>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -153,6 +155,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
     explicit SourceSinkRotationEditTool( QgsMapCanvas *canvas, SourceSinkRotationEditSession *session )
       : QgsMapTool( canvas ), m_session( session )
     {
+      mToolName = QObject::tr( "编辑源方位" );
       setCursor( Qt::ArrowCursor );
     }
 
@@ -218,30 +221,84 @@ class SourceSinkRotationEditTool : public QgsMapTool
 
     void canvasPressEvent( QgsMapMouseEvent *e ) override
     {
-      if ( !e || e->button() != Qt::LeftButton )
+      if ( !e )
+        return;
+      if ( e->button() == Qt::MiddleButton && canvas() )
+      {
+        m_panning = true;
+        m_pendingPan = false;
+        setCursor( Qt::ClosedHandCursor );
+        canvas()->panAction( e );
+        return;
+      }
+      if ( e->button() != Qt::LeftButton )
         return;
       const QPointF px = e->pos();
       const int sel = indexOf( m_selectedId );
       if ( sel >= 0 && m_handle && hitsHandleOrBadge( px, sel ) )
       {
         m_dragging = true;
+        m_movingPoint = false;
         m_dragAzimuth = m_sources[sel].azimuthDeg;
-        beginLiveEditCommand( m_sources[sel].id );
+        beginLiveEditCommand( m_sources[sel].id, false );
         return;
       }
       const int hit = hitSource( px );
-      selectSource( hit >= 0 ? m_sources[hit].id : QString() );
+      if ( hit >= 0 )
+      {
+        selectSource( m_sources[hit].id );
+        m_pendingMove = true;
+        m_pressPos = px;
+        return;
+      }
+      m_pendingPan = true;
+      m_pressPos = px;
     }
 
     void canvasMoveEvent( QgsMapMouseEvent *e ) override
     {
       if ( !e )
         return;
+      if ( m_panning && canvas() )
+      {
+        canvas()->panAction( e );
+        return;
+      }
+      if ( m_pendingPan && canvas() && std::hypot( e->pos().x() - m_pressPos.x(), e->pos().y() - m_pressPos.y() ) > 4.0 )
+      {
+        m_pendingPan = false;
+        m_panning = true;
+        setCursor( Qt::ClosedHandCursor );
+        canvas()->panAction( e );
+        return;
+      }
       const int sel = indexOf( m_selectedId );
+      if ( m_pendingMove && sel >= 0 &&
+           std::hypot( e->pos().x() - m_pressPos.x(), e->pos().y() - m_pressPos.y() ) > 4.0 )
+      {
+        m_pendingMove = false;
+        m_dragging = true;
+        m_movingPoint = true;
+        m_dragPoint = m_sources[sel].canvasPoint;
+        beginLiveEditCommand( m_sources[sel].id, true );
+        setCursor( Qt::SizeAllCursor );
+      }
       if ( !m_dragging || sel < 0 )
       {
-        if ( sel >= 0 && m_handle )
-          setCursor( hitsHandleOrBadge( e->pos(), sel ) ? Qt::OpenHandCursor : Qt::ArrowCursor );
+        if ( sel >= 0 && m_handle && hitsHandleOrBadge( e->pos(), sel ) )
+          setCursor( Qt::OpenHandCursor );
+        else if ( hitSource( e->pos() ) >= 0 )
+          setCursor( Qt::SizeAllCursor );
+        else
+          setCursor( Qt::ArrowCursor );
+        return;
+      }
+      if ( m_movingPoint )
+      {
+        const QgsPointXY mp = toMapCoordinates( e->pos() );
+        m_dragPoint = QPointF( mp.x(), mp.y() );
+        previewLayerPosition( m_sources[sel], m_dragPoint );
+        refreshOverlay();
         return;
       }
       double az = azimuthFromScreenDrag( pixelOf( canvas(), m_sources[sel].canvasPoint ), e->pos(),
@@ -257,44 +314,57 @@ class SourceSinkRotationEditTool : public QgsMapTool
     {
       if ( !e )
         return;
+      if ( m_panning && ( e->button() == Qt::MiddleButton || e->button() == Qt::LeftButton ) )
+      {
+        m_panning = false; setCursor( Qt::ArrowCursor );
+        if ( canvas() ) canvas()->panActionEnd( e->pos() );
+        refreshOverlay(); return;
+      }
       if ( e->button() == Qt::RightButton )
       {
-        if ( m_dragging )
-          cancelDrag();
-        else
-          selectSource( QString() );
+        m_pendingPan = false; m_pendingMove = false;
+        if ( m_dragging ) cancelDrag(); else selectSource( QString() );
         return;
       }
-      if ( e->button() != Qt::LeftButton || !m_dragging )
+      if ( e->button() != Qt::LeftButton ) return;
+      if ( m_pendingPan ) { m_pendingPan = false; selectSource( QString() ); return; }
+      m_pendingMove = false;
+      if ( !m_dragging )
         return;
       const int sel = indexOf( m_selectedId );
+      const bool wasMoving = m_movingPoint;
       m_dragging = false;
+      m_movingPoint = false;
+      setCursor( Qt::ArrowCursor );
       if ( sel < 0 )
       {
-        // 拖曳中选中源被 setSources 移除：回滚已改的图层编辑缓冲（QG-07-F06）。
         rollbackPreview();
         refreshOverlay();
         return;
       }
-      const double az = normalizeAzimuthDeg( m_dragAzimuth );
       const QString id = m_sources[sel].id;
+      if ( wasMoving )
+      {
+        const QPointF pt = m_dragPoint;
+        const bool moved = std::hypot( pt.x() - m_sources[sel].canvasPoint.x(),
+                                       pt.y() - m_sources[sel].canvasPoint.y() ) > 1e-6;
+        finishLiveCommand( moved );
+        if ( moved )
+        {
+          m_sources[sel].canvasPoint = pt;
+          if ( m_session )
+            m_session->notifyPositionEdited( id, pt );
+        }
+        refreshOverlay();
+        return;
+      }
+      const double az = normalizeAzimuthDeg( m_dragAzimuth );
       const bool changed = std::abs( az - m_sources[sel].azimuthDeg ) > 1e-9;
       if ( m_liveCommandOpen && m_liveLayer )
       {
+        finishLiveCommand( changed );
         if ( changed )
-        {
-          m_liveLayer->endEditCommand();
-          m_liveLayer->triggerRepaint();
           m_sources[sel].azimuthDeg = az;
-        }
-        else
-        {
-          m_liveLayer->destroyEditCommand();
-        }
-        m_liveCommandOpen = false;
-        m_liveLayer = nullptr;
-        m_liveFid.reset();
-        m_liveAzIdx = -1;
       }
       else
       {
@@ -417,6 +487,11 @@ class SourceSinkRotationEditTool : public QgsMapTool
 
     void cancelDrag()
     {
+      m_movingPoint = false;
+      m_pendingMove = false;
+      m_pendingPan = false;
+      m_panning = false;
+      setCursor( Qt::ArrowCursor );
       if ( !m_dragging )
         return;
       m_dragging = false;
@@ -457,7 +532,17 @@ class SourceSinkRotationEditTool : public QgsMapTool
       return m_editStarter ? m_editStarter( vl ) : vl->startEditing();
     }
 
-    void beginLiveEditCommand( const QString &featureId )
+    void finishLiveCommand( bool commit )
+    {
+      if ( m_liveCommandOpen && m_liveLayer )
+      {
+        if ( commit ) { m_liveLayer->endEditCommand(); m_liveLayer->updateExtents(); m_liveLayer->triggerRepaint(); }
+        else m_liveLayer->destroyEditCommand();
+      }
+      m_liveCommandOpen = false; m_liveLayer = nullptr; m_liveFid.reset(); m_liveAzIdx = -1;
+    }
+
+    void beginLiveEditCommand( const QString &featureId, bool moveGeom )
     {
       m_liveCommandOpen = false;
       m_liveLayer = nullptr;
@@ -468,13 +553,36 @@ class SourceSinkRotationEditTool : public QgsMapTool
         return;
       const auto fidOpt = findFid( vl, featureId );
       const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
-      if ( !fidOpt || azIdx < 0 )
+      if ( !fidOpt || ( !moveGeom && azIdx < 0 ) )
         return;
-      vl->beginEditCommand( QObject::tr( "旋转源方位角" ) );
+      vl->beginEditCommand( moveGeom ? QObject::tr( "移动源点位置" ) : QObject::tr( "旋转源方位角" ) );
       m_liveLayer = vl;
       m_liveFid = *fidOpt;
       m_liveAzIdx = azIdx;
       m_liveCommandOpen = true;
+    }
+
+    void previewLayerPosition( const RotationEditSource &s, const QPointF &canvasPt )
+    {
+      Q_UNUSED( s );
+      if ( !m_liveCommandOpen || !m_liveLayer || !m_liveFid || !canvas() )
+        return;
+      QgsPointXY layerPt( canvasPt.x(), canvasPt.y() );
+      const auto canvasCrs = canvas()->mapSettings().destinationCrs();
+      const auto layerCrs = m_liveLayer->crs();
+      if ( canvasCrs.isValid() && layerCrs.isValid() && canvasCrs != layerCrs )
+      {
+        try
+        {
+          QgsCoordinateTransform xf( canvasCrs, layerCrs, canvas()->mapSettings().transformContext() );
+          if ( xf.isValid() )
+            layerPt = xf.transform( layerPt );
+        }
+        catch ( const QgsCsException & ) { return; }
+      }
+      QgsGeometry geom = QgsGeometry::fromPointXY( layerPt );
+      m_liveLayer->changeGeometry( *m_liveFid, geom );
+      m_liveLayer->triggerRepaint();
     }
 
     void writeLiveAzimuthStep( const QString &featureId, double az )
@@ -533,7 +641,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
       {
         if ( vl->isEditable() )
           return;
-        if ( !vl->startEditing() )
+        if ( !ensureLayerEditable( vl ) )
           return;
         m_previewLayer = vl;
       }
@@ -576,8 +684,9 @@ class SourceSinkRotationEditTool : public QgsMapTool
       }
       const RotationEditSource &s = m_sources[sel];
       const double az = currentAzimuth( sel );
-      const QgsPointXY center( s.canvasPoint.x(), s.canvasPoint.y() );
-      const QPointF c = pixelOf( canvas(), s.canvasPoint );
+      const QPointF curPt = ( m_dragging && m_movingPoint ) ? m_dragPoint : s.canvasPoint;
+      const QgsPointXY center( curPt.x(), curPt.y() );
+      const QPointF c = pixelOf( canvas(), curPt );
       const QPointF hPx = c + rotationHandlePixelOffset( az, handleRadiusPx( canvas() ) );
       const QPointF hMap = mapOfPixel( canvas(), hPx );
 
@@ -632,7 +741,8 @@ class SourceSinkRotationEditTool : public QgsMapTool
     QVector<RotationEditSource> m_sources;
     QString m_selectedId;
     bool m_active = false;
-    bool m_dragging = false;
+    bool m_dragging = false, m_movingPoint = false, m_pendingMove = false, m_pendingPan = false, m_panning = false;
+    QPointF m_pressPos, m_dragPoint;
     double m_dragAzimuth = 0.0;
     QgsVertexMarker *m_handle = nullptr;
     QgsVertexMarker *m_ring = nullptr;
@@ -667,6 +777,11 @@ void SourceSinkRotationEditSession::setLayerEditStarter(
 void SourceSinkRotationEditSession::notifyAzimuthEdited( const QString &sourceId, double azimuthDeg )
 {
   emit azimuthEdited( sourceId, azimuthDeg );
+}
+
+void SourceSinkRotationEditSession::notifyPositionEdited( const QString &sourceId, const QPointF &canvasPoint )
+{
+  emit positionEdited( sourceId, canvasPoint );
 }
 
 void SourceSinkRotationEditSession::notifyNumericAzimuthRequested( const QString &sourceId )
@@ -750,5 +865,124 @@ QPointF SourceSinkRotationEditSession::handlePixelPosition() const
     return QPointF( std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() );
   return m_tool->handlePixelPosition();
 }
+
+namespace qgis_detail
+{
+
+class SourceDragPreviewItem final : public QgsMapCanvasItem
+{
+  public:
+    explicit SourceDragPreviewItem( QgsMapCanvas *canvas )
+      : QgsMapCanvasItem( canvas )
+    {
+      m_font.setPointSizeF( 8.5 );
+      m_font.setBold( true );
+      setZValue( 96 );
+    }
+
+    void setDragState( const QPointF &originMap, const QPointF &targetMap, double azimuthDeg )
+    {
+      m_origin = QgsPointXY( originMap.x(), originMap.y() );
+      m_target = QgsPointXY( targetMap.x(), targetMap.y() );
+      m_text = QStringLiteral( "%1°" ).arg( normalizeAzimuthDeg( azimuthDeg ), 0, 'f', 1 );
+      updatePosition();
+    }
+
+    void updatePosition() override
+    {
+      prepareGeometryChange();
+      const QPointF p0 = toCanvasCoordinates( m_origin );
+      const QPointF p1 = toCanvasCoordinates( m_target );
+      setPos( p0 );
+      m_delta = p1 - p0;
+      const QFontMetricsF fm( m_font );
+      const QSizeF ts = fm.size( Qt::TextSingleLine, m_text );
+      const double len = std::hypot( m_delta.x(), m_delta.y() );
+      const QPointF dir = len >= 1.0 ? ( m_delta / len ) : QPointF( 0.0, -1.0 );
+      const QPointF badgeCenter = m_delta + dir * 20.0;
+      m_badgeRect = QRectF( badgeCenter.x() - ts.width() / 2.0 - 5.0,
+                            badgeCenter.y() - ts.height() / 2.0 - 2.0,
+                            ts.width() + 10.0, ts.height() + 4.0 );
+      QRectF bounds( -10.0, -10.0, 20.0, 20.0 );
+      bounds = bounds.united( QRectF( m_delta.x() - 18.0, m_delta.y() - 18.0, 36.0, 36.0 ) );
+      bounds = bounds.united( m_badgeRect );
+      m_bounds = bounds.adjusted( -4.0, -4.0, 4.0, 4.0 );
+      update();
+    }
+
+    QRectF boundingRect() const override { return m_bounds; }
+
+  protected:
+    void paint( QPainter *painter ) override
+    {
+      if ( !painter )
+        return;
+      painter->save();
+      painter->setRenderHint( QPainter::Antialiasing, true );
+      const double len = std::hypot( m_delta.x(), m_delta.y() );
+      if ( len >= 1.5 )
+      {
+        const QPointF u = m_delta / len;
+        const QPointF perp( -u.y(), u.x() );
+        const double headLen = std::clamp( len * 0.32, 9.0, 15.0 );
+        const double headHalfW = headLen * 0.48;
+        const QPointF shaftEnd = m_delta - u * ( headLen * 0.65 );
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 4.2, Qt::SolidLine, Qt::RoundCap ) );
+        painter->drawLine( QPointF( 0.0, 0.0 ), shaftEnd );
+        painter->setPen( QPen( QColor( QStringLiteral( "#D94E28" ) ), 2.4, Qt::SolidLine, Qt::RoundCap ) );
+        painter->drawLine( QPointF( 0.0, 0.0 ), shaftEnd );
+        QPolygonF head;
+        head << m_delta
+             << ( m_delta - u * headLen + perp * headHalfW )
+             << ( m_delta - u * headLen - perp * headHalfW );
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
+        painter->setBrush( QColor( QStringLiteral( "#D94E28" ) ) );
+        painter->drawPolygon( head );
+      }
+      // 起点白色圆心锚点（压在箭杆起点之上）
+      painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.8 ) );
+      painter->setBrush( QColor( QStringLiteral( "#FFFFFF" ) ) );
+      painter->drawEllipse( QPointF( 0.0, 0.0 ), 4.5, 4.5 );
+      if ( !m_text.isEmpty() && len >= 1.5 )
+      {
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.0 ) );
+        painter->setBrush( QColor( 255, 255, 255, 238 ) );
+        painter->drawRoundedRect( m_badgeRect, 3.0, 3.0 );
+        painter->setFont( m_font );
+        painter->setPen( QColor( QStringLiteral( "#6E220E" ) ) );
+        painter->drawText( m_badgeRect, Qt::AlignCenter, m_text );
+      }
+      painter->restore();
+    }
+
+  private:
+    QgsPointXY m_origin;
+    QgsPointXY m_target;
+    QPointF m_delta;
+    QString m_text;
+    QFont m_font;
+    QRectF m_badgeRect;
+    QRectF m_bounds{ -14.0, -14.0, 28.0, 28.0 };
+};
+
+SourceDragPreviewItem *createSourceDragPreviewItem( QgsMapCanvas *canvas )
+{
+  return canvas ? new SourceDragPreviewItem( canvas ) : nullptr;
+}
+
+void updateSourceDragPreviewItem( SourceDragPreviewItem *item, const QPointF &originMap,
+                                  const QPointF &targetMap, double azimuthDeg )
+{
+  if ( item )
+    item->setDragState( originMap, targetMap, azimuthDeg );
+}
+
+void destroySourceDragPreviewItem( SourceDragPreviewItem *&item )
+{
+  delete item;
+  item = nullptr;
+}
+
+} // namespace qgis_detail
 
 } // namespace SourceSink

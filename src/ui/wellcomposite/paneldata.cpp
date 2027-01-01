@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QToolButton>
 #include <cmath>
+#include <limits>
 
 namespace WellComposite
 {
@@ -255,6 +256,23 @@ void WellCompositePanel::setupTracksFromData(const ComprehensiveWellData &data)
   m_canvas->setTracks(TrackOps::defaultLayoutTracks(data, m_scaleCombo->currentText()));
 
   m_canvas->setScaleRatio(m_scaleCombo->currentText());
+
+  // 首个有效测井曲线深度显著深于井口（>30 m）时自动滚动到有效段上方 5 m，
+  // 避免打开默认 0~52.5 m 全空白道。
+  double firstValidDepth = std::numeric_limits<double>::infinity();
+  for (const auto &curve : data.continuousCurves) {
+    const qsizetype n = qMin(curve.depths.size(), curve.values.size());
+    for (qsizetype i = 0; i < n; ++i) {
+      const float v = curve.values.at(i);
+      const float d = curve.depths.at(i);
+      if (std::isfinite(d) && std::isfinite(v) && v > -900.0f) {
+        if (d < firstValidDepth) firstValidDepth = d;
+        break;
+      }
+    }
+  }
+  if (std::isfinite(firstValidDepth) && firstValidDepth - data.minDepth > 30.0)
+    m_canvas->setScrollDepth(qMax(data.minDepth, firstValidDepth - 5.0));
 }
 
 } // namespace WellComposite

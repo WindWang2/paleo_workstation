@@ -73,14 +73,13 @@ QString sourceText(const QString &source)
 
 WellAttachmentPanel::WellAttachmentPanel(
     DataCatalog *cat, const paleo::dataops::RecycleBin *recycle, QWidget *parent)
-  : QDialog(parent), m_recycle(recycle)
+  : PaleoDialog(parent), m_recycle(recycle)
 {
   setObjectName(QStringLiteral("wellAttachmentPanel"));
   setModal(false);
-  setWindowTitle(tr("井附件管理"));
+  setHeaderTitle(tr("井附件管理"));
   buildUi();
-  // R7 #887：不再钉 720×420 最小尺寸（大屏无法缩到内容）；最小由布局 sizeHint 决定，720×420 仅作默认并按所在屏收紧。
-  paleo::ui_detail::resizeWithinScreen(this, QSize(720, 420).expandedTo(minimumSizeHint()));
+  setPreferredSize(720, 420);
   // 锚深编辑走 catalog mutator（changed() 触发 refresh）；软删不落
   // catalog（sidecar），由属主在命令完成后显式调 refresh()。
   setCatalog(cat);
@@ -90,12 +89,7 @@ WellAttachmentPanel::~WellAttachmentPanel() = default;
 
 void WellAttachmentPanel::buildUi()
 {
-  auto *lay = new QVBoxLayout(this);
-  lay->setContentsMargins(PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd,
-                          PaleoTheme::tokens().spacingMd);
-  lay->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *lay = contentLayout();
 
   m_wellBox = new QComboBox(this);
   m_wellBox->setObjectName(QStringLiteral("wellAttachmentWellBox"));
@@ -143,35 +137,30 @@ void WellAttachmentPanel::buildUi()
           &WellAttachmentPanel::syncRowButtons);
   lay->addWidget(m_table, 1);
 
-  auto *btnRow = new QWidget(this);
-  auto *btnLay = new QHBoxLayout(btnRow);
-  btnLay->setContentsMargins(0, 0, 0, 0);
-  btnLay->setSpacing(PaleoTheme::tokens().spacingXs);
-  m_editBtn = new QPushButton(tr("编辑锚深…"), btnRow);
+  m_editBtn = new QPushButton(tr("编辑锚深…"), this);
   m_editBtn->setObjectName(QStringLiteral("wellAttachmentEditBtn"));
   connect(m_editBtn, &QPushButton::clicked, this, [this] {
     const int row = m_table->currentRow();
     if (row >= 0)
       openEditorForRow(row);
   });
-  m_clearBtn = new QPushButton(tr("清除锚定"), btnRow);
+  m_clearBtn = new QPushButton(tr("清除锚定"), this);
   m_clearBtn->setObjectName(QStringLiteral("wellAttachmentClearBtn"));
   connect(m_clearBtn, &QPushButton::clicked, this, [this] {
     const int row = m_table->currentRow();
     if (row >= 0)
       clearAnchorForRow(row);
   });
-  m_removeBtn = new QPushButton(tr("移除附件…"), btnRow);
+  m_removeBtn = new QPushButton(tr("移除附件…"), this);
   m_removeBtn->setObjectName(QStringLiteral("wellAttachmentRemoveBtn"));
   m_removeBtn->setToolTip(tr("移入可回收清单（软删，可撤销；磁盘文件保留）"));
   connect(m_removeBtn, &QPushButton::clicked, this,
           &WellAttachmentPanel::removeSelected);
-  auto *closeBtn = new QPushButton(tr("关闭"), btnRow);
-  connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-  for (auto *b : {m_editBtn, m_clearBtn, m_removeBtn, closeBtn})
-    btnLay->addWidget(b);
-  btnLay->addStretch(1);
-  lay->addWidget(btnRow);
+  addFooterLeadingWidget(m_editBtn);
+  addFooterLeadingWidget(m_clearBtn);
+  addFooterLeadingWidget(m_removeBtn);
+  setAcceptButton(QString());
+  setRejectButton(tr("关闭"));
 
   m_status = new QLabel(this);
   m_status->setObjectName(QStringLiteral("wellAttachmentStatus"));

@@ -71,6 +71,7 @@
 
 // ---- 项目内依赖（照 datapreviewtabs.cpp 的 include 列表，不逐个编译错误补）----
 #include "datapreviewtabs.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../../domain/sectiontrace.h" // SegyTrace（方向 59：previewdoc.h 瘦身后直取）
 #include "../../services/lasdoctypes.h"           // LasCurve/LasDoc（经 services 门面，PR-3.3 不再直连 io/）
@@ -301,10 +302,10 @@ inline QLabel *stateLabel(const QString &text, QWidget *parent, bool error = fal
     l->setObjectName(objectName); // I4：typed 导航正文状态回读标记
   l->setAlignment(Qt::AlignCenter);
   l->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(l, [error] {
-    return error ? QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().errorText))
-                 : PaleoTheme::mutedCaptionStyleSheet();
-  });
+  if (error)
+    PaleoTheme::styleTextRole(l, PaleoTheme::TextRole::Error);
+  else
+    PaleoTheme::styleMutedCaption(l);
   l->setObjectName(objectName.isEmpty() ? QStringLiteral("stateText") : objectName);
   return l;
 }
@@ -312,9 +313,7 @@ inline QLabel *stateLabel(const QString &text, QWidget *parent, bool error = fal
 inline QLabel *warnLabel(const QString &text, QWidget *parent)
 {
   auto *l = new QLabel(text, parent);
-  PaleoTheme::applyThemedStyleSheet(l, [] {
-    return QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().warningText));
-  });
+  PaleoTheme::styleTextRole(l, PaleoTheme::TextRole::Warning);
   l->setWordWrap(true);
   return l;
 }
@@ -353,9 +352,7 @@ inline QFont monoFont()
 inline QLabel *valueLabel(const QString &text, QWidget *parent, bool mono = false)
 {
   auto *v = new QLabel(text, parent);
-  PaleoTheme::applyThemedStyleSheet(v, [] {
-    return QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().text));
-  });
+  PaleoTheme::styleTextRole(v, PaleoTheme::TextRole::Normal);
   if (mono)
   {
     v->setFont(monoFont());

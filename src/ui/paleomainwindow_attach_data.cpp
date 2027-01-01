@@ -31,7 +31,13 @@
 #include "pages/pagepanels.h"
 #include "pages/dataops/dataopsimportqueue.h"
 #include "pages/datalist.h"
+#include "ui/host/activeviewtracker.h"
 #include "ui/host/viewregistry.h"
+#include "ui/workspace/workspacelayoutpresets.h"
+#include "datapreview/workspacedashboardsnapshot.h"
+#include "ui/host/ipaleoshellhost.h"
+#include "ui/host/iprojectsaveparticipant.h"
+#include "ui/host/shellhookregistry.h"
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/folderimport.h"
 
@@ -42,8 +48,8 @@
 #include <qgslayertreelayer.h>
 #include <qgsmessagelog.h>
 
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "paleodialog.h"
+#include <QAction>
 #include <QFileDialog>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -371,7 +377,9 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
               });
 
       connect(preview, &DataPreviewTabs::requestShowOnMainCanvas, this, [this]() {
-        if (m_impl->m_workspaceStack)
+        if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+          m_impl->m_workspaceDocuments->activateOpenView(QString(), QStringLiteral("compose"));
+        else if (m_impl->m_workspaceStack)
           m_impl->m_workspaceStack->setCurrentIndex(0);
       });
       connectPreviewContext(dataPage, preview);
@@ -623,11 +631,11 @@ void PaleoMainWindow::openReferenceSplitPicker()
       QStringLiteral("geojson"),             QStringLiteral("vector"),
       QStringLiteral("raster"),              QStringLiteral("shapefile")};
 
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("referenceSplitPickerDialog"));
-  dlg.setWindowTitle(tr("同屏对比与参考图层"));
-  dlg.resize(520, 480);
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("同屏对比与参考图层"));
+  dlg.setPreferredSize(520, 480);
+  auto *lay = dlg.contentLayout();
   auto *filter = new QLineEdit(&dlg);
   filter->setObjectName(QStringLiteral("refPickerFilterEdit"));
   filter->setPlaceholderText(tr("筛选视图、平面图或参考资料…"));
@@ -679,22 +687,18 @@ void PaleoMainWindow::openReferenceSplitPicker()
     }
   });
 
-  auto *btnRow = new QHBoxLayout;
   auto *newMapBtn = new QPushButton(tr("新建联动 2D 对比图"), &dlg);
   newMapBtn->setObjectName(QStringLiteral("refPickerNewMap2DBtn"));
   auto *overlayBtn = new QPushButton(tr("叠加为平面图层"), &dlg);
   overlayBtn->setObjectName(QStringLiteral("refPickerOverlayBtn"));
   overlayBtn->setEnabled(false);
-  auto *splitBtn = new QPushButton(tr("右侧同屏打开"), &dlg);
+  dlg.addFooterLeadingWidget(newMapBtn);
+  dlg.addFooterWidget(overlayBtn);
+  dlg.setRejectButton(tr("关闭"));
+  auto *splitBtn = dlg.setAcceptButton(tr("右侧同屏打开"));
   splitBtn->setObjectName(QStringLiteral("refPickerSplitRightBtn"));
   splitBtn->setEnabled(false);
-  auto *closeBtn = new QPushButton(tr("关闭"), &dlg);
-  btnRow->addWidget(newMapBtn);
-  btnRow->addStretch(1);
-  btnRow->addWidget(overlayBtn);
-  btnRow->addWidget(splitBtn);
-  btnRow->addWidget(closeBtn);
-  lay->addLayout(btnRow);
+  splitBtn->disconnect(&dlg);
 
   const auto syncButtons = [tree, overlayBtn, splitBtn] {
     QTreeWidgetItem *cur = tree->currentItem();
@@ -731,7 +735,6 @@ void PaleoMainWindow::openReferenceSplitPicker()
       openAssetSplitRight(id);
     dlg.accept();
   });
-  connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
   dlg.exec();
 }
 
@@ -783,6 +786,117 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
   connect(dataPage, &DataPage::projectDashboardActivated, preview, &DataPreviewTabs::openProjectDashboard);
   if (!m_impl->m_projectSvc) return;
   preview->setProject(m_impl->m_projectSvc->project());
+
+  paleo::dashboard::WorkspaceDashboardHostContext dashHost;
+  QPointer<PaleoMainWindow> self(this);
+  QPointer<DataPage> dataPagePtr(dataPage);
+  QPointer<DataPreviewTabs> previewPtr(preview);
+
+  dashHost.projectInfoProvider = [self]() -> paleo::dashboard::WorkspaceDashboardProjectInfo {
+    paleo::dashboard::WorkspaceDashboardProjectInfo info;
+    if (!self || !self->m_impl || !self->m_impl->m_projectSvc) return info;
+    auto *projSvc = self->m_impl->m_projectSvc;
+    info.projectPath = projSvc->projectPath();
+    info.projectOpen = !info.projectPath.isEmpty();
+    info.readOnly = self->isProjectReadOnly();
+    // 与关窗/切工程保存询问同口径：QgsProject 工程级脏状态 + 地层未保存解释
+    //（编辑中的矢量图层改动本身也会把 QgsProject 标脏，这里保留兜底）。
+    info.hasUnsavedChanges = projSvc->isProjectDirty() || !projSvc->dirtyEditableVectorLayers().isEmpty();
+    auto *stratSave = self->m_impl->m_shellHooks
+        ? static_cast<paleo::host::IProjectSaveParticipant *>(self->m_impl->m_shellHooks->findUiBridgeRaw(
+              QString::fromLatin1(paleo::host::UiBridgeIds::kStratigraphySaveParticipant)))
+        : nullptr;
+    if (stratSave && stratSave->hasUnsavedChanges()) info.hasUnsavedChanges = true;
+    if (auto *qgsProj = projSvc->project()) {
+      const QString auth = qgsProj->crs().authid();
+      if (!auth.isEmpty()) info.crsDisplay = auth;
+    }
+    if (auto *layerSvc = self->m_impl->m_layerSvc) {
+      const auto decls = layerSvc->declared();
+      info.declaredLayerCount = decls.size();
+      int inst = 0;
+      for (const auto &d : decls) {
+        if (layerSvc->isInstantiated(d.layerId)) ++inst;
+      }
+      info.instantiatedLayerCount = inst;
+      info.activeHorizon = layerSvc->activeHorizon();
+    }
+    return info;
+  };
+  dashHost.viewInfoProvider = [self]() -> paleo::dashboard::WorkspaceDashboardViewInfo {
+    paleo::dashboard::WorkspaceDashboardViewInfo info;
+    if (!self || !self->m_impl) return info;
+    if (auto *docs = self->m_impl->m_workspaceDocuments) {
+      const auto open = docs->openViews();
+      info.openViewCount = open.size();
+      for (const auto &entry : open) {
+        if (!entry.title.isEmpty()) info.openViewTitles << entry.title;
+        if (entry.active && info.activeViewTitle.isEmpty()) info.activeViewTitle = entry.title;
+      }
+    }
+    if (auto *tracker = self->activeViewTracker()) {
+      if (auto *v = tracker->activeView()) {
+        if (!v->title().isEmpty()) info.activeViewTitle = v->title();
+      }
+    }
+    return info;
+  };
+  dashHost.errorHub = ErrorHub::global();
+  for (const auto &preset : paleo::workspace::WorkspaceLayoutPresets::builtinPresets()) {
+    dashHost.layoutPresets.append({preset.id, preset.name});
+  }
+  dashHost.onOpenProject = [self] { if (self) self->promptOpenProject(); };
+  dashHost.onNewProject = [self] { if (self) self->promptNewProjectFromFolder(); };
+  dashHost.onImportData = [self] {
+    if (!self) return;
+    self->showPage(QStringLiteral("data"));
+    if (auto *act = self->findChild<QAction *>(QStringLiteral("ribbonImportFiles"))) {
+      act->trigger();
+    }
+  };
+  dashHost.onOpenMainMap = [self] { if (self) self->showPage(QStringLiteral("compose")); };
+  dashHost.onOpenDataGraph = [self] { if (self) self->openDataGraph({}, {}, {}); };
+  dashHost.onOpenHealthCheck = [self, dataPagePtr] {
+    if (!self || !dataPagePtr) return;
+    self->showPage(QStringLiteral("data"));
+    if (auto *list = dataPagePtr->listPanel()) list->showHealthCheck();
+  };
+  dashHost.onOpenErrorHistory = [self] { if (self) self->showErrorHistory(); };
+  dashHost.onOpenAsset = [previewPtr](const QString &assetId) {
+    if (previewPtr && !assetId.isEmpty()) previewPtr->openAsset(assetId);
+  };
+  dashHost.onApplyLayoutPreset = [self](const QString &presetId) {
+    if (self) self->applyWorkspaceLayoutPreset(presetId);
+  };
+  dashHost.onResetLayout = [self] { if (self) self->resetWorkspaceLayout(); };
+  // view.dashboard 工厂视图经宿主桥获得同一份上下文与变更广播。
+  auto *dashBridge = paleo::dashboard::WorkspaceDashboardHostBridge::ensureFor(this);
+  dashBridge->setHostContext(dashHost);
+  preview->setDashboardHostContext(std::move(dashHost));
+
+  QPointer<paleo::dashboard::WorkspaceDashboardHostBridge> bridgePtr(dashBridge);
+  const auto notifyDash = [previewPtr, bridgePtr] {
+    if (previewPtr) previewPtr->notifyDashboardDataChanged();
+    if (bridgePtr) bridgePtr->notifyDataChanged();
+  };
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectDirtyChanged, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectClosed, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectWritten, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::mapConfigurationChanged, preview, notifyDash);
+  connect(this, &PaleoMainWindow::projectReadOnlyChanged, preview, notifyDash);
+  if (m_impl->m_layerSvc) {
+    connect(m_impl->m_layerSvc, &QgisLayerService::layerDeclared, preview, notifyDash);
+    connect(m_impl->m_layerSvc, &QgisLayerService::layerInstantiated, preview, notifyDash);
+    connect(m_impl->m_layerSvc, &QgisLayerService::horizonReleased, preview, notifyDash);
+  }
+  if (m_impl->m_workspaceDocuments) {
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::openViewsChanged, preview, notifyDash);
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, preview, notifyDash);
+  }
+  if (auto *tracker = activeViewTracker()) {
+    connect(tracker, &paleo::workspace::ActiveViewTracker::activeViewChanged, preview, notifyDash);
+  }
   const auto schedule = [this, dataPage, preview] {
     const auto session = m_impl->m_projectSvc->sessionId();
     const auto page = currentPage();

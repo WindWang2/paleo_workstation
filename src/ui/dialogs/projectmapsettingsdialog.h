@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <QDialog>
+#include "../paleodialog.h"
 #include "qgis/qgisprojectservice.h"
 #include <QVector>
 class QCheckBox;
@@ -12,7 +12,7 @@ class PaleoCrsSelector;
 class PaleoCoordinateEditor;
 
 // 收集参数并发出保存意图，持久化和坐标操作由工程服务负责。
-class PALEO_SHELL_EXPORT ProjectMapSettingsDialog : public QDialog
+class PALEO_SHELL_EXPORT ProjectMapSettingsDialog : public PaleoDialog
 {
   Q_OBJECT
 public:

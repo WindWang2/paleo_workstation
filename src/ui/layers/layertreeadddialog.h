@@ -4,7 +4,7 @@
 #include "domain/paleoexport.h"
 #include "qgis/qgisauxiliarylayerhelper.h"
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -27,7 +27,7 @@ class QgisProjectService;
 //   3) 外部矢量 / 栅格文件（.gpkg / .shp / .geojson / .tif）
 //   4) 在线底图切片（XYZ）
 // 严格零 Qgs* 符号泄露，底层加载委托 QgisAuxiliaryLayerHelper。
-class PALEO_DOMAIN_UI_WELLS_EXPORT LayerTreeAddDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT LayerTreeAddDialog : public PaleoDialog
 {
     Q_OBJECT
 

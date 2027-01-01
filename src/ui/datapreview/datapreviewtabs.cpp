@@ -1,5 +1,6 @@
 // 层：视图
 #include "datapreviewtabs.h"
+#include "../common/layouthelpers.h"
 #include "../mapoutputtitle_internal.h"
 #include "domain/mapproductcaption.h"
 
@@ -598,6 +599,7 @@ QWidget *DataPreviewTabs::failureState(const QString &assetId, const QString &re
   btn->setObjectName(QStringLiteral("retryBtn"));
   connect(btn, &QPushButton::clicked, box,
           [this, assetId] { rebuildAssetTab(assetId); });
+  paleo::ui::compactButton(btn);
   l->addWidget(btn, 0, Qt::AlignHCenter);
   l->addStretch(1);
   return box;

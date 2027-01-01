@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 #include <QCheckBox>
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -21,18 +21,19 @@ namespace paleo::dataops
 // applyRequested 信号出壳（壳走 applyPendingResolutions，单事务）。零匹配/
 // 多候选的未决不进表——那些没有「恰好一口井」可归（与导入同一判据，不猜），
 // 由底部说明句如实告知剩余未决数。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PendingLinkDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PendingLinkDialog : public PaleoDialog
 {
   Q_OBJECT
   public:
     explicit PendingLinkDialog(QWidget *parent = nullptr)
-      : QDialog(parent)
+      : PaleoDialog(parent)
     {
       setObjectName(QStringLiteral("pendingLinkDialog"));
-      setWindowTitle(tr("未决链接批量归位"));
+      setHeaderTitle(tr("未决链接批量归位"));
+      setModeBadge(tr("批量"), NoticeKind::Info);
       setModal(true);
-      paleo::ui::resizeWithinScreen(this, 720, 420);
-      auto *lay = new QVBoxLayout(this);
+      setPreferredSize(720, 420);
+      auto *lay = contentLayout();
       m_note = new QLabel(this);
       m_note->setObjectName(QStringLiteral("pendingLinkNote"));
       m_note->setWordWrap(true);
@@ -43,17 +44,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PendingLinkDialog : public QDialog
       m_table->verticalHeader()->setVisible(false);
       m_table->horizontalHeader()->setStretchLastSection(true);
       lay->addWidget(m_table, 1);
-      auto *row = new QWidget(this);
-      auto *rl = new QHBoxLayout(row);
-      rl->setContentsMargins(0, 0, 0, 0);
-      m_applyBtn = new QPushButton(tr("归位选中项"), row);
+      m_applyBtn = setAcceptButton(tr("归位选中项"));
       m_applyBtn->setObjectName(QStringLiteral("pendingApplyButton"));
-      m_closeBtn = new QPushButton(tr("关闭"), row);
-      rl->addWidget(m_applyBtn);
-      rl->addStretch(1);
-      rl->addWidget(m_closeBtn);
-      lay->addWidget(row);
-      connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
+      m_applyBtn->disconnect(this);
+      m_closeBtn = setRejectButton(tr("关闭"));
       connect(m_applyBtn, &QPushButton::clicked, this, [this] {
         QVector<int> idx;
         for (int i = 0; i < m_checks.size(); ++i)

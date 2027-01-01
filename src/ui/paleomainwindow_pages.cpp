@@ -256,7 +256,8 @@ void PaleoMainWindow::showPage(const QString &pageId)
   // 数据管理页是列表面（数据列表 + 中央预览文档），其余四页是画布面。井上
   // 图层状态不受影响——回到画布页照常看图。W4：数据页的中央区由文档类决定
   //（当前文档或地图），这里不再切到预览组件。
-  if (m_impl->m_workspaceStack &&
+  const bool nativeDock = m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode();
+  if (!nativeDock && m_impl->m_workspaceStack &&
       (pageId != QLatin1String("data") || toMap ||
        (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->currentSurface() == QLatin1String("compose"))))
     m_impl->m_workspaceStack->setCurrentIndex(pageId == QLatin1String("correlation") ? 2 : 0);
@@ -326,6 +327,14 @@ void PaleoMainWindow::syncTaskStatus()
   if (!stage.isEmpty()) text += tr(" · %1").arg(status->fontMetrics().elidedText(
       stage, Qt::ElideRight, status->fontMetrics().horizontalAdvance(tr("正在处理数据 100%"))));
   status->setText(text);
+  const QString tone = details.isEmpty() ? QStringLiteral("muted") : QString();
+  if (status->property("statusTone").toString() != tone) {
+    status->setProperty("statusTone", tone);
+    if (status->style()) {
+      status->style()->unpolish(status);
+      status->style()->polish(status);
+    }
+  }
   status->setToolTip(details.isEmpty() ? tr("打开任务中心") : details.join(QLatin1Char('\n')));
   status->setAccessibleName(tr("任务中心 · %1").arg(text));
 }

@@ -1057,6 +1057,7 @@
         "src/qgis/evidencemapadapter.cpp",
         "src/qgis/faciespartitiontool.cpp",
         "src/qgis/faciespartitiontool.h",
+        "src/qgis/faciespartitiontoolfactory.h",
         "src/qgis/identifytool.cpp",
         "src/qgis/layoutpreview.cpp",
         "src/qgis/layoutpreview.h",

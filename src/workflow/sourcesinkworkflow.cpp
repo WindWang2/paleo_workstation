@@ -302,7 +302,7 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForUnit( const QString &unitId
   if ( !bindRes )
     return paleo::VoidResult::error( bindRes.code(), bindRes.message() );
 
-  const FrameworkBinding binding = bindRes.value();
+  const FrameworkBinding &binding = bindRes.value();
   const QString workingPath = store.workingCopyPath( unitId );
   SystemDocument doc;
   bool recoveredDraft = false;
@@ -374,7 +374,7 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
   if ( !loadRes )
     return paleo::VoidResult::error( loadRes.code(), loadRes.message() );
 
-  const SystemDocument committedDoc = loadRes.value();
+  const SystemDocument &committedDoc = loadRes.value();
   // 切换至另一单元前先刷盘并分离旧单元活编辑会话，避免草稿恢复分支提前返回时静默丢失旧单元未保存编辑。
   if ( m_nativeSession && m_nativeSession->isAttached() &&
        m_nativeSession->unitId() != committedDoc.binding.unitId )

@@ -247,7 +247,7 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
   connect(m_styleBtn, &QToolButton::toggled, this, &Map2DView::setStylePanelVisible);
 
   for (auto it = m_miniToolBtns.cbegin(); it != m_miniToolBtns.cend(); ++it) {
-    const QString toolId = it.key();
+    const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
       if (m_host)
         m_host->activateTool(toolId);
@@ -471,7 +471,7 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
   row->addWidget(syncBtn);
 
   for (auto it = m_ctxToolBtns.cbegin(); it != m_ctxToolBtns.cend(); ++it) {
-    const QString toolId = it.key();
+    const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
       if (m_host)
         m_host->activateTool(toolId);

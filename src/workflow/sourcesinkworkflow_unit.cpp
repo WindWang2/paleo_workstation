@@ -20,7 +20,7 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForStratigraphicUnit(
   if ( !bindRes )
     return paleo::VoidResult::error( bindRes.code(), bindRes.message() );
 
-  const FrameworkBinding binding = bindRes.value();
+  const FrameworkBinding &binding = bindRes.value();
   const QString unitKey = binding.unitId;
   SourceSinkStore store( m_catalog, m_projectDir );
   const QString existingId = store.assetIdForUnit( unitKey );

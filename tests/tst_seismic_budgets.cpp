@@ -443,6 +443,26 @@ private slots:
     QVERIFY2(fifthRan.load(), "Task deadlocked: semaphore permit was leaked on exception!");
   }
 
+  // F5-4：startBounded 创建失败（无 taskService / taskAdded 观察者销毁任务）
+  // 不得泄漏在途计数。
+  void startBoundedFailureLeaksNoActive()
+  {
+    SeismicTaskService noService(nullptr, 16);
+    PaleoTask *none = noService.startBounded(
+        QStringLiteral("no-svc"), [](PaleoTask *) { return QString(); });
+    QVERIFY(none == nullptr);
+    QCOMPARE(noService.activeTaskCount(), 0);
+
+    PaleoTaskService tasks;
+    SeismicTaskService svc(&tasks, 16);
+    connect(&tasks, &PaleoTaskService::taskAdded, &tasks,
+            [](PaleoTask *task) { delete task; });
+    PaleoTask *gone = svc.startBounded(
+        QStringLiteral("destroyed"), [](PaleoTask *) { return QString(); });
+    QVERIFY(gone == nullptr);
+    QCOMPARE(svc.activeTaskCount(), 0);
+  }
+
 private:
   QString bigSgy_;
 };

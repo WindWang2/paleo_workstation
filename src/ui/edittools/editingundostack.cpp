@@ -85,8 +85,11 @@ bool PaleoUndoStack::setLayer( QgsVectorLayer *layer )
   // API — destroyed() fires from ~QObject with parts of the object already
   // gone. Qt auto-severs the stack connections as the dying layer's children
   // (the QUndoStack among them) are deleted.
-  connect( layer, &QObject::destroyed, this, [this]
+  connect( layer, &QObject::destroyed, this, [this, layer]
   {
+    // 同一 destroyed 派发中若前面的回调已切到新图层，不得清空新图层的借用指针。
+    if ( mLayer && mLayer.data() != layer )
+      return;
     mLayer = nullptr; // the QPointer has self-nulled; make it explicit
     mStack = nullptr; // child of the layer — dies with it
     emit canUndoChanged( false );

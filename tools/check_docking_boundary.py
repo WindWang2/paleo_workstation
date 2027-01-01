@@ -23,6 +23,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS, CPP_HEADER_EXTENSIONS
+
 CPP_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 
 ADS_HEADERS = (
@@ -63,7 +65,7 @@ def scan_repo(root: Path):
         return [f"missing src directory: {src_dir}"]
 
     for p in sorted(src_dir.rglob("*")):
-        if p.suffix not in (".h", ".hpp", ".cpp") or not p.is_file():
+        if p.suffix not in CPP_EXTENSIONS or not p.is_file():
             continue
         rel = p.relative_to(root).as_posix()
         raw = p.read_text(encoding="utf-8", errors="replace")
@@ -73,7 +75,7 @@ def scan_repo(root: Path):
         )
         in_docking = rel.startswith("src/ui/docking/")
         in_chrome = rel.startswith("src/ui/chrome/")
-        is_header = p.suffix in (".h", ".hpp")
+        is_header = p.suffix in CPP_HEADER_EXTENSIONS
 
         if not in_docking:
             m = ADS_INC_RE.search(code)

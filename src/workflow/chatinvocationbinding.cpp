@@ -39,7 +39,7 @@ QString admittedDigest(const QString &tool, const QJsonObject &arguments) {
 
 bool invocationMatchesBinding(const ChatToolCall &call, const QJsonObject &row) {
   if (row.value("callId") != call.id || row.value("toolName") != call.name ||
-      !call.argumentsWithinBudget())
+      call.argumentsMalformed || !call.argumentsWithinBudget())
     return false;
   const auto parsed = QJsonDocument::fromJson(call.argumentsJson.toUtf8());
   if (!parsed.isObject())
@@ -73,6 +73,7 @@ QString validateInvocationRetry(const ChatSession &session, qsizetype userIndex)
   const auto turn = session.messages[userIndex].hostTurnId;
   for (qsizetype index = userIndex + 1; index < session.messages.size(); ++index)
     for (const auto &call : session.messages[index].toolCalls) {
+      if (call.argumentsMalformed) return "malformed_arguments";
       const auto spec = aiToolSpec(call.name);
       const auto arguments = QJsonDocument::fromJson(call.argumentsJson.toUtf8()).object();
       const auto effects = spec.effectsForArguments(arguments);
@@ -98,6 +99,7 @@ QString bindInvocations(ChatSession &session, const QString &turn, const QString
   if (!knownTurn) return "pi_invocation_turn_unavailable";
   auto bindings = session.hostToolBindings; auto normalized = calls; QSet<QString> ids;
   for (auto &call : normalized) {
+    if (call.argumentsMalformed) return "malformed_arguments";
     if (!safeId(call.id) || ids.contains(call.id) || !call.argumentsWithinBudget() || call.name.size() > 128)
       return "pi_invocation_binding_invalid";
     ids.insert(call.id); QJsonParseError error;

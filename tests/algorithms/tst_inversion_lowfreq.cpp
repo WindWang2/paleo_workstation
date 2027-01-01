@@ -107,6 +107,8 @@ private slots:
   void movingMissingHorizonFallsBackToLayerMean();
   // #1656：轨迹样反解出 NaN 时必须在取整前丢弃，不得吸附到 0 号格。
   void movingCellRejectsNonFiniteInverseBeforeRounding();
+  // 回退模式直井缺失阻抗必须保持 NaN（不得被移动平均邻样均值填平）。
+  void verticalWellPreservesMissingImpedanceInFallback();
 };
 
 void TestInversionLowFreq::movingWellUsesActualSamplePosition(){
@@ -180,6 +182,30 @@ void TestInversionLowFreq::movingCellRejectsNonFiniteInverseBeforeRounding()
   QCOMPARE(result.layerImpedance.size(), size_t(2));
   QVERIFY2(!std::isfinite(result.layerImpedance[0]),
            "非有限连续反解必须先失败，不能经 llround 吸附进 0 号格");
+}
+
+void TestInversionLowFreq::verticalWellPreservesMissingImpedanceInFallback()
+{
+  LowFreqModelInput in = baseGrid();
+  LowFreqWellTrace w;
+  w.x = 0.0;
+  w.y = 0.0;
+  w.impedance.assign(std::size_t(in.nS), 5000.0f);
+  for (int i = 50; i < 55; ++i)
+    w.impedance[std::size_t(i)] = kNan;
+  in.wells.push_back(w);
+
+  const LowFreqModelResult r = lowFreqImpedance(in);
+  QVERIFY2(r.ok, r.reason.c_str());
+  QCOMPARE(r.layersUsed, 0);
+  std::vector<float> trace(std::size_t(in.nS));
+  lowFreqTraceAt(r, 0, 0, trace.data());
+  for (int i = 50; i < 55; ++i)
+    QVERIFY2(std::isnan(trace[std::size_t(i)]),
+             qPrintable(QString("样 %1 缺失应保持 NaN").arg(i)));
+  QVERIFY(std::isfinite(trace[10]));
+  QVERIFY(std::fabs(double(trace[10]) - 5000.0) < 1e-3);
+  QVERIFY(std::isfinite(trace[90]));
 }
 
 void TestInversionLowFreq::layeredAtWellMatchesWellLowFreq()

@@ -21,6 +21,7 @@ class QgsMapLayer;
 class QgsMessageBar;
 class QgsProject;
 class QgsVectorLayer;
+class QgisEditingService;
 
 // 共享的 QGIS 原生图层操作封装（属性对话框、样式剪贴板/QML、过滤、CRS、
 // 切换编辑、另存矢量、复制图层及统一右键动作注入）。
@@ -79,7 +80,8 @@ class PALEO_DATA_GIS_GUI_EXPORT QgisNativeLayerOps
     static bool openSetCrsDialog(QgsMapLayer *layer, QgsMapCanvas *canvas,
                                  QWidget *parent);
     static bool toggleVectorEditing(QgsVectorLayer *layer, QgsMapCanvas *canvas,
-                                    QWidget *parent, QString *feedback = nullptr);
+                                    QWidget *parent, QString *feedback = nullptr,
+                                    QgisEditingService *editingSvc = nullptr);
     static bool exportVectorLayerAs(QgsVectorLayer *layer, QWidget *parent,
                                     QString *feedback = nullptr);
 
@@ -95,5 +97,6 @@ class PALEO_DATA_GIS_GUI_EXPORT QgisNativeLayerOps
         bool allowProjectMutations,
         bool includeStyleQml = true,
         const std::function<void(const QString &)> &feedbackCb = {},
-        const std::function<void()> &openLiveStylingCb = {});
+        const std::function<void()> &openLiveStylingCb = {},
+        QgisEditingService *editingSvc = nullptr);
 };

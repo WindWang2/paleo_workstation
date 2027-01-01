@@ -3291,6 +3291,50 @@ class TestPanelsDataOps : public QObject
         QVERIFY(clearEntriesEnabled);
     }
 
+    void recycleRestoreRefreshesMainList()
+    {
+        // F6-3：恢复只改 recycle sidecar，不触 catalog.changed；主列表必须
+        // 立即刷新（恢复后的资产不再被 isRemoved 过滤隐藏）并通知实体面板。
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        DataImportService svc(nullptr, nullptr);
+        svc.setProjectDir(dir.path());
+        PreviewDocService doc(&svc);
+        CatalogAsset asset;
+        asset.id = QStringLiteral("ast-recycle");
+        asset.type = QStringLiteral("seismic");
+        asset.displayName = QStringLiteral("free.sgy");
+        QVERIFY(svc.catalog()->addAsset(asset));
+        DataListPanel panel(nullptr, nullptr);
+        panel.setDocService(&doc);
+        panel.refreshAssetTable();
+        panel.selectAllVisibleAssets();
+        QVERIFY(panel.currentAssetSelection().contains(asset.id));
+
+        QVERIFY(panel.opsContext().recycle);
+        panel.opsContext().recycle->remove(asset.id, asset.type, asset.displayName,
+                                           QStringLiteral("测试软删"));
+        QVERIFY(panel.opsContext().recycle->save());
+        panel.refreshAssetTable();
+        panel.selectAllVisibleAssets();
+        QVERIFY(!panel.currentAssetSelection().contains(asset.id)); // 软删隐藏
+
+        QSignalSpy entitySpy(&panel, &DataListPanel::entityRefreshRequested);
+        driveModalNextTick([&](QWidget *w) {
+            if (auto *t = w->findChild<QTableWidget *>(QStringLiteral("recycleBinTable")))
+                t->selectRow(0);
+            if (auto *restore = w->findChild<QPushButton *>(QStringLiteral("recycleRestoreButton")))
+                restore->click();
+            if (auto *dlg = qobject_cast<QDialog *>(w))
+                dlg->accept();
+        });
+        panel.showRecycleBin();
+        QVERIFY(!panel.opsContext().recycle->isRemoved(asset.id));
+        panel.selectAllVisibleAssets();
+        QVERIFY(panel.currentAssetSelection().contains(asset.id)); // 主列表立即可见
+        QVERIFY(entitySpy.count() >= 1);
+    }
+
     void dataops_d10_tagStoreLimits()
     {
         using namespace paleo::dataops;

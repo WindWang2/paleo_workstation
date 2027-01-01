@@ -159,7 +159,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     QgisEditingService *editSvc, QgisLayoutService *layoutSvc,
     PaleoTaskService *taskSvc)
 {
-  m_impl->m_editSvc = editSvc; // closeEvent 的保存/放弃编辑走服务（busy 挂账随终态清）
+  m_impl->m_editSvc = editSvc; if (m_impl->m_projectSvc) m_impl->m_projectSvc->setEditingService(editSvc); // closeEvent 的保存/放弃编辑走服务（busy 挂账随终态清）
   // G05：约束编辑保存成功 → 提示下游影响已可分析（不自动改动任何成果版本；
   // 状态栏指路，分析与重算由用户在证据面板/数据图谱发起）。
   if (editSvc)

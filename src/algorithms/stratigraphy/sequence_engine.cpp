@@ -212,8 +212,12 @@ std::vector<Path> beamDynamicProgram(
       }
     }
     if (proposals.empty()) {
-      if (!censoredFinished.empty())
+      if (!censoredFinished.empty()) {
+        // 当前层无可延续转移：上一 level 的 paths 缺层且无 censored 标记，
+        // 不能作为完整路径返回，只保留已封口的 censoredFinished。
+        paths.clear();
         break;
+      }
       throw std::runtime_error("no ordered sequence path survived");
     }
     std::stable_sort(proposals.begin(), proposals.end(), [](const auto &left, const auto &right) {

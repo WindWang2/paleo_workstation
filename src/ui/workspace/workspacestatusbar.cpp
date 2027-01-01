@@ -118,6 +118,28 @@ QString metricsFromLiveView(const QString &viewInstanceId) {
   return {};
 }
 
+QObject *liveViewSource(const QString &viewInstanceId) {
+  if (viewInstanceId.isEmpty() || !QApplication::instance()) {
+    return nullptr;
+  }
+  const QWidgetList widgets = QApplication::allWidgets();
+  for (QWidget *widget : widgets) {
+    if (!widget ||
+        widget->property("paleo.viewInstanceId").toString() != viewInstanceId) {
+      continue;
+    }
+    if (!dynamic_cast<const IPaleoView *>(widget)) {
+      continue;
+    }
+    if (widget->metaObject()->indexOfSignal(
+            "statusReadoutChanged(paleo::workspace::ViewStatusReadout)") < 0) {
+      continue;
+    }
+    return widget;
+  }
+  return nullptr;
+}
+
 } // namespace
 
 LinkageChannelPill::LinkageChannelPill(QWidget *parent) : QToolButton(parent) {
@@ -309,6 +331,7 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
   const QString previousMetrics = m_metricsLabel ? m_metricsLabel->text() : QString();
   m_activeViewTypeId = viewTypeId;
   m_activeViewInstanceId = viewInstanceId;
+  bindActiveViewReadout(viewInstanceId);
   if (m_channelPill) {
     m_channelPill->setChannel(channel);
   }
@@ -321,8 +344,9 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
       const QString placeholder =
           defaultMetricsPlaceholder(viewTypeId, active3DCount, max3DCount);
       QString text;
-      // 「已选 0 行」/「只读 / 文档视图」不能盖掉视图里已经有的读数。
-      if (claimsSelectionOrDocument(viewTypeId)) {
+      // 「已选 0 行」/「只读 / 文档视图」不能盖掉视图里已经有的读数；
+      // 井/剖面等无占位文案的视图直接取实时读数，避免标签一直隐藏。
+      if (claimsSelectionOrDocument(viewTypeId) || placeholder.isEmpty()) {
         text = metricsFromLiveView(viewInstanceId);
       }
       if (text.isEmpty() && sameView && claimsSelectionOrDocument(viewTypeId) &&
@@ -339,8 +363,29 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
   syncReadoutSeparator();
 }
 
+void WorkspaceStatusBarController::bindActiveViewReadout(const QString &viewInstanceId) {
+  QObject *source = liveViewSource(viewInstanceId);
+  if (source == m_readoutSource.data()) {
+    return;
+  }
+  if (m_readoutConn) {
+    QObject::disconnect(m_readoutConn);
+  }
+  m_readoutConn = QMetaObject::Connection();
+  m_readoutSource = source;
+  if (source) {
+    m_readoutConn = connect(source,
+                            SIGNAL(statusReadoutChanged(paleo::workspace::ViewStatusReadout)),
+                            this, SLOT(updateReadout(paleo::workspace::ViewStatusReadout)));
+  }
+}
+
 void WorkspaceStatusBarController::updateReadout(const ViewStatusReadout &readout) {
   if (!m_metricsLabel) {
+    return;
+  }
+  // 只接受当前活跃视图的读数（旧活跃视图/后台复合窗格的残余连接一律忽略）。
+  if (sender() && sender() != m_readoutSource.data()) {
     return;
   }
   const bool isMap2d = m_activeViewTypeId.isEmpty() ||
@@ -357,7 +402,7 @@ void WorkspaceStatusBarController::updateReadout(const ViewStatusReadout &readou
 }
 
 void WorkspaceStatusBarController::updateFromLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_metricsLabel || m_metricsLabel->isHidden()) {
+  if (!m_metricsLabel) {
     return;
   }
   if (event.kind != LinkageEventKind::SpatialCursor &&
@@ -367,30 +412,35 @@ void WorkspaceStatusBarController::updateFromLinkageEvent(const ViewLinkageEvent
   if (m_channelPill && event.channel != m_channelPill->channel()) {
     return;
   }
+  QString text;
   if (m_activeViewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
     const QString twt = event.hasTwtMs ? QString::number(event.twtMs, 'f', 1) : QStringLiteral("—");
     const QString pos = event.traceFraction >= 0.0 && event.traceFraction <= 1.0
                             ? QString::number(event.traceFraction * 100.0, 'f', 1) + QLatin1Char('%')
                             : QStringLiteral("—");
-    m_metricsLabel->setText(
-        tr("位置 %1 · TWT %2 ms · Map X %3, Y %4")
-            .arg(pos)
-            .arg(twt)
-            .arg(QString::number(event.worldX, 'f', 1))
-            .arg(QString::number(event.worldY, 'f', 1)));
+    text = tr("位置 %1 · TWT %2 ms · Map X %3, Y %4")
+               .arg(pos)
+               .arg(twt)
+               .arg(QString::number(event.worldX, 'f', 1))
+               .arg(QString::number(event.worldY, 'f', 1));
   } else if (m_activeViewTypeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
     const QString twt = event.hasTwtMs ? QString::number(event.twtMs, 'f', 1) : QStringLiteral("—");
-    m_metricsLabel->setText(
-        tr("X %1 · Y %2 · TWT %3 ms")
-            .arg(QString::number(event.worldX, 'f', 1))
-            .arg(QString::number(event.worldY, 'f', 1))
-            .arg(twt));
+    text = tr("X %1 · Y %2 · TWT %3 ms")
+               .arg(QString::number(event.worldX, 'f', 1))
+               .arg(QString::number(event.worldY, 'f', 1))
+               .arg(twt);
   } else if (m_activeViewTypeId == QLatin1String(ViewTypeIds::kWellComposite) ||
              m_activeViewTypeId == QLatin1String(ViewTypeIds::kWellSection)) {
     if (event.hasMdMeters) {
-      m_metricsLabel->setText(tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 2)));
+      text = tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 2));
     }
   }
+  if (text.isEmpty()) {
+    return;
+  }
+  m_metricsLabel->setText(text);
+  m_metricsLabel->setVisible(true);
+  syncReadoutSeparator();
 }
 
 void WorkspaceStatusBarController::syncUndoStep(bool available, const QString &description) {

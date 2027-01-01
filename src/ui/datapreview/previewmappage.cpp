@@ -301,6 +301,8 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   // ---- identify 核心（D7 + D6.4 空间索引缓存）----
   m_identifyCore = new PreviewIdentifyCore( this );
   m_identify->flashHandler = [this]( QgsMapLayer *layer, const QgsFeatureIds &ids ) {
+    if ( !layer )
+      return;
     if ( auto *vl = qobject_cast<QgsVectorLayer *>( layer ) )
       m_canvas->canvas()->flashFeatureIds( vl, ids ); // D7.2 定位闪烁
   };
@@ -678,6 +680,7 @@ void PreviewMapPage::removeMapLayer( QgsMapLayer *layer )
   m_canvas->removeLayer( layer );
   m_toc->removeLayer( layer );
   m_identifyCore->dropIndex( layer );
+  m_identify->dropResultsForLayer( layer );
   m_canvas->canvas()->refresh();
   if ( m_overview )
     m_overview->syncLayers( m_canvas->layers() );
@@ -687,6 +690,7 @@ void PreviewMapPage::clearMapLayers()
 {
   for ( QgsMapLayer *l : m_canvas->layers() )
     m_identifyCore->dropIndex( l );
+  m_identify->dropResultsForLayer( nullptr );
   m_canvas->setLayers( {} );
   m_toc->clear();
   m_canvas->canvas()->refresh();

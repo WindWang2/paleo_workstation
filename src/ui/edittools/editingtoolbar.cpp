@@ -124,7 +124,7 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
   for ( const auto &layer : std::as_const( mLayers ) )
     if ( layer )
     {
-      disconnect( layer, nullptr, this, nullptr );
+      disconnect( layer, nullptr, this, nullptr ); mWatchedSessionLayers.remove( layer.data() );
       disconnect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::refreshUndoActions );
       disconnect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::updateStateLabel );
     }
@@ -137,11 +137,12 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
     if ( !layer )
       continue;
     mLayers.append( layer );
-    connect( layer, &QObject::destroyed, this, [this] {
+    connect( layer, &QObject::destroyed, this, [this, layer, id = layer->id()] {
+      mManagedSessions.remove( layer ); mWatchedSessionLayers.remove( layer );
+      if ( mActiveEditTool && mActiveToolTargetLayerId == id ) installTool( nullptr );
+      if ( mEditLayer.isNull() ) { mHighlightConnections.clear(); mEditHighlight.reset(); }
       { const QSignalBlocker block( mLayerCombo ); mLayerCombo->clear(); }
-      installTool( nullptr );
-      refreshCombo();
-      updateActionStates();
+      refreshCombo(); updateActionStates();
     } );
     connect( layer, &QgsVectorLayer::editCommandEnded, this, &PaleoEditingToolbar::refreshUndoActions );
     connect( layer, &QgsVectorLayer::readOnlyChanged, this, &PaleoEditingToolbar::updateActionStates );
@@ -156,6 +157,7 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
     } );
     connect( layer, &QgsVectorLayer::selectionChanged, this, [this] { updateActionStates(); } );
   }
+  for ( QgsVectorLayer *vl : std::as_const( mManagedSessions ) ) if ( vl ) trackManagedSession( vl );
   if ( isEditing() )
   {
     mHighlightConnections.append( connect( mEditLayer, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); } ) );
@@ -563,7 +565,7 @@ void PaleoEditingToolbar::buildUi()
   } );
 }
 
-void PaleoEditingToolbar::installTool( QgsMapTool *tool )
+void PaleoEditingToolbar::installTool( QgsMapTool *tool, QgsVectorLayer *targetLayer )
 {
   mRetiredTools.removeIf( []( const QPointer<QgsMapTool> &p ) { return p.isNull(); } );
   if ( mActiveEditTool )
@@ -584,6 +586,7 @@ void PaleoEditingToolbar::installTool( QgsMapTool *tool )
     mActiveEditTool = tool;
     mCanvas->setMapTool( tool );
   }
+  mActiveToolTargetLayerId = ( tool && targetLayer ) ? targetLayer->id() : QString();
 }
 
 void PaleoEditingToolbar::refreshCombo( bool allowFallback )
@@ -835,7 +838,7 @@ void PaleoEditingToolbar::onEditToolTriggered()
   tool->setProperty( "paleo-action", QVariant::fromValue( action ) );
   tool->setAction( action );
   mCanvas->setCurrentLayer( target );
-  installTool( tool );
+  installTool( tool, target );
 }
 
 bool PaleoEditingToolbar::startEditing()

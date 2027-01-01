@@ -24,6 +24,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 CPP_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 APPLY_THEMED_RE = re.compile(r"\bapplyThemedStyleSheet\s*\(")
 SET_STYLE_RE = re.compile(r"\bsetStyleSheet\s*\(")
@@ -52,7 +54,7 @@ def scan_repo(root: Path):
     ui_dir = root / "src" / "ui"
     if ui_dir.is_dir():
         for p in sorted(ui_dir.rglob("*")):
-            if p.suffix not in (".h", ".cpp") or not p.is_file():
+            if p.suffix not in CPP_EXTENSIONS or not p.is_file():
                 continue
             rel = p.relative_to(root).as_posix()
             if rel in EXEMPT_BUDGET_FILES:
@@ -74,7 +76,7 @@ def scan_repo(root: Path):
     src_dir = root / "src"
     if src_dir.is_dir():
         for p in sorted(src_dir.rglob("*")):
-            if p.suffix not in (".h", ".cpp") or not p.is_file():
+            if p.suffix not in CPP_EXTENSIONS or not p.is_file():
                 continue
             rel = p.relative_to(root).as_posix()
             if rel in QLEMENTINE_ALLOWED_FILES:

@@ -63,10 +63,16 @@ bool parseXml(const QString &path, LasHeaderInfo &header, QList<LasCurve> &curve
         return true;
       });
   flush();
-  if (!workbook.ok || !workbook.issues.isEmpty()) {
+  // F1-3：行/单元格级非致命 issue（含空工作表「没有表头行」）如实透传进
+  // issues，不拒收整簿——与 WellComposite::parseComprehensiveWellXml 同口径；
+  // 只有文件级失败（!workbook.ok）才整文件失败。
+  if (!workbook.ok) {
     if (detail.isEmpty()) detail = workbook.error + workbook.issues.join(QLatin1Char('\n'));
     return fail(path, 0, detail, error, issues);
   }
+  if (issues)
+    for (const QString &message : workbook.issues)
+      issues->append({LasIssue::Severity::Warning, LasIssue::Category::Format, 0, message});
   // Header-only discrete sheets are normal in exported comprehensive documents.
   // They contribute no samples; a workbook without any populated curve still fails.
   sets.removeIf([](const Samples &samples) { return samples.index.isEmpty(); });

@@ -5,6 +5,7 @@
 #include "../services/paleotaskservice.h"
 #include <QPointer>
 #include <QVariantList>
+#include <functional>
 #include "domain/stratigraphicunit.h"
 class DataCatalog;
 class QgisLayerService;
@@ -19,6 +20,16 @@ public:
   ~WellFaciesWorkflow() override;
   WellFaciesConfig config() const { return m_config; }
   void configure(const WellFaciesConfig &config, bool persist = true);
+  // 测试注入口：替代系统钥匙串的可用性与异步写（生产默认走 WellFaciesKeyStore）。
+  struct KeychainHooks {
+    std::function<bool()> available;
+    std::function<void(QObject *, const QByteArray &,
+                       std::function<void(bool, const QString &)>)>
+        write;
+  };
+  void setKeychainHooksForTesting(const KeychainHooks &hooks) {
+    m_keychainHooks = hooks;
+  }
   void setData(const WellComposite::ComprehensiveWellData &data);
   void selectModel(const QString &id);
   void refreshModels();
@@ -76,7 +87,8 @@ private:
   qlonglong m_analysisWellId=0;
   void updateInput(bool restoreCache = true);
   void loadKeyFromKeychain();
-  int m_configGeneration = 0; // configure() 递增：迟到的钥匙串读结果不覆盖新配置
+  int m_configGeneration = 0; // configure() 递增：迟到的钥匙串读/写结果不覆盖新配置
+  KeychainHooks m_keychainHooks;
   QString cachePath(const WellFaciesRun &run) const;
   QString projectDir() const;
   QString publishAttributes(const WellFaciesResult &result);

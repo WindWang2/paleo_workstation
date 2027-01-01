@@ -1,6 +1,7 @@
 // 层：数据
 #include "projectboundary.h"
 #include "dataimport_internal.h"
+#include "metadata/gdalreg_internal.h" // F1-4：幂等注册（裸 GDALAllRegister 非线程安全）
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <gdal_priv.h>
@@ -9,7 +10,7 @@
 namespace paleo::dataimport_detail {
 QString importProjectBoundary(FamilyContext &ctx)
 {
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   auto *ds = static_cast<GDALDataset *>(GDALOpenEx(ctx.sourcePath.toUtf8().constData(), GDAL_OF_VECTOR | GDAL_OF_READONLY, nullptr, nullptr, nullptr));
   if (!ds) return QObject::tr("无法读取测区范围矢量");
   QVector<CatalogEntity> areas;

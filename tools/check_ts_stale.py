@@ -22,6 +22,8 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+from check_module_sources import CPP_EXTENSIONS
+
 TR_RE = re.compile(
     r'\b(?:(?:tr|QT_TR_NOOP)\s*\(|QT_TRANSLATE_NOOP\s*\(\s*"[^"]*"\s*,|translate\s*\(\s*"[^"]*"\s*,)\s*'
     r'((?:"(?:[^"\\]|\\.)*"\s*)+)')
@@ -44,7 +46,7 @@ def src_literals(root, invisible=None):
     out = set()
     for d, _, files in os.walk(os.path.join(root, 'src')):
         for f in files:
-            if not f.endswith(('.cpp', '.h', '.hpp', '.cc')):
+            if not f.endswith(CPP_EXTENSIONS):
                 continue
             try:
                 text = open(os.path.join(d, f), encoding='utf-8', errors='replace').read()

@@ -117,6 +117,37 @@ private slots:
     QCOMPARE(layer.featureCount(), 0); // buffer discarded
   }
 
+  // (b2) 缓冲已由调用方提交（commitChanges(false)）：releaseCommittedEdit 只
+  // 收尾会话、释放 busy 并发出 editCommitted；仍有脏缓冲时拒绝收尾。
+  void releaseCommittedEditFinishesManagedSession()
+  {
+    PaleoProjectStore store;
+    QgisEditingService svc(&store);
+    QSignalSpy committedSpy(&svc, &QgisEditingService::editCommitted);
+
+    QgsVectorLayer layer(QStringLiteral("Point?crs=EPSG:4326"), QStringLiteral("pts"), QStringLiteral("memory"));
+    QVERIFY(layer.isValid());
+    QVERIFY(svc.beginEdit(&layer));
+    QVERIFY(store.layerBusy(layer.id()));
+
+    QgsFeature f(layer.fields());
+    f.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(5.0, 6.0)));
+    QVERIFY(layer.addFeature(f));
+    // 未清缓冲时拒绝（应由 commitEdit 正常提交）
+    QVERIFY(!svc.releaseCommittedEdit(&layer));
+    QVERIFY(layer.isEditable());
+    QVERIFY(store.layerBusy(layer.id()));
+
+    QVERIFY(layer.commitChanges(false)); // 显式事务路径已落盘，缓冲清空但仍编辑
+    QVERIFY(layer.isEditable());
+    QVERIFY(svc.releaseCommittedEdit(&layer));
+    QVERIFY(!layer.isEditable());
+    QVERIFY(!store.layerBusy(layer.id()));
+    QVERIFY(!svc.isServiceSession(&layer));
+    QCOMPARE(committedSpy.count(), 1);
+    QCOMPARE(layer.featureCount(), 1);
+  }
+
   // (c) commit 失败的 busy 语义（合并后精化版，见 qgiseditingservice.cpp
   // commitEdit「orphanEdit」）：真失败保留活编辑会话供重试/回滚；无编辑态
   // 的孤儿 edit 标记即清；他人 owner（processing 等）永不被提交错误释放。

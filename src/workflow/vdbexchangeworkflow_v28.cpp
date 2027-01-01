@@ -262,8 +262,13 @@ bool projectXy(const VdbExchangeWorkflow::OutboundSource &source,
 }
 
 bool writeBytesAtomic(const QString &path, const QByteArray &bytes, QString *error) {
-  QFile out(path);
-  if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(bytes) != bytes.size()) {
+  QSaveFile out(path);
+  if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size()) {
+    if (error) *error = out.errorString();
+    out.cancelWriting();
+    return false;
+  }
+  if (!out.commit()) {
     if (error) *error = out.errorString();
     return false;
   }
@@ -341,9 +346,15 @@ paleo::VoidResult convertAsciiHorizonToVdbJson(const VdbExchangeWorkflow::Outbou
   QFile in(source.assetPath);
   if (!in.open(QIODevice::ReadOnly | QIODevice::Text))
     return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), in.errorString(), {});
-  QFile out(path);
-  if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+  QSaveFile out(path);
+  if (!out.open(QIODevice::WriteOnly))
     return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), out.errorString(), {});
+  const auto ioError = [&out, &path] {
+    const QString detail = out.errorString();
+    out.cancelWriting(); // 写盘失败不留半截 JSON：临时件丢弃，目标也不留残件
+    QFile::remove(path);
+    return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), detail, {});
+  };
   const bool is2d = source.typeCode == QLatin1String("VDB_315") || source.typeCode == QLatin1String("VDB_316");
   const QString strata = source.well.trimmed().isEmpty()
                              ? QFileInfo(source.assetPath).completeBaseName()
@@ -356,7 +367,7 @@ paleo::VoidResult convertAsciiHorizonToVdbJson(const VdbExchangeWorkflow::Outbou
       QRegularExpression::CaseInsensitiveOption);
   const QRegularExpression wsRe(QStringLiteral(R"(\s+)"));
 
-  out.write("[");
+  if (out.write("[") != 1) return ioError();
   int writtenCount = 0;
   while (!in.atEnd()) {
     const QString line = QString::fromUtf8(in.readLine()).trimmed();
@@ -396,14 +407,19 @@ paleo::VoidResult convertAsciiHorizonToVdbJson(const VdbExchangeWorkflow::Outbou
       if (!ilText.isEmpty()) obj.insert(QStringLiteral("Inline"), ilText);
       if (!xlText.isEmpty()) obj.insert(QStringLiteral("Crossline"), xlText);
     }
-    if (writtenCount > 0) out.write(",");
-    out.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    const QByteArray row = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    if (writtenCount > 0 && out.write(",") != 1) return ioError();
+    if (out.write(row) != row.size()) return ioError();
     ++writtenCount;
   }
-  out.write("]\n");
-  if (writtenCount == 0)
+  if (writtenCount == 0) {
+    out.cancelWriting();
+    QFile::remove(path);
     return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"),
                                     QStringLiteral("层位文件无可用坐标点（需已设置工程大地参考）"), {});
+  }
+  if (out.write("]\n") != 2) return ioError();
+  if (!out.commit()) return ioError();
   return paleo::VoidResult::ok(paleo::Unit{});
 }
 

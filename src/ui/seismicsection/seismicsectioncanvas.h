@@ -7,6 +7,7 @@
 #include <vector>
 #include <glm/glm.hpp>
 
+#include "domain/faultset.h"
 #include "domain/seismic/nicestep.h"
 #include "domain/seismic/sectionwellprojector.h"
 #include "domain/seismic/seismicsectionobject.h"
@@ -188,7 +189,10 @@ public:
     // highlighted = 该棒所属断层在 SelectionContext 联动中被选中。
     struct FaultStickDisplay
     {
-        QVector<QPair<double, double>> points; // (traceFrac 0..1, twtMs)
+        QVector<QPair<double, double>> points; // (traceFrac 0..1, twtMs 或 depth)
+        // 棒纵向域：Depth 棒绘制时经时深模型换算回 TWT 再走统一映射；
+        // UI 轴单位（verticalUnit）只是刻度显示，不决定棒域。
+        paleo::fault::VerticalDomain verticalDomain = paleo::fault::VerticalDomain::TwtMs;
         bool highlighted = false;
     };
     void setFaultStickOverlays(const QVector<FaultStickDisplay> &sticks);

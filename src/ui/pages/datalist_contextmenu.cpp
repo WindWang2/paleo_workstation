@@ -91,25 +91,47 @@ void DataListPanel::appendSingleWellEntityContextActions(QMenu *menu, const QStr
   const CatalogEntity ent = m_doc->catalog()->entityById(entityId);
   if (ent.entityType != QLatin1String("well"))
     return;
+  // 实体菜单没有树节点的 UserRole+4：模型井 id 从实体 extra 取（与树节点
+  // 同源，F6-5）；无模型井的目录井保持 0。
+  const qlonglong modelWellId =
+      ent.extra.value(QStringLiteral("areaModelWellId")).toLongLong();
   QMenu *openWith = menu->addMenu(tr("打开方式"));
   openWith->setObjectName(QStringLiteral("wellEntityOpenWithMenu"));
   const QString wellName = m_entityOv.displayName(ent);
   auto *openChart = openWith->addAction(tr("单井柱状图"));
-  connect(openChart, &QAction::triggered, this, [this, wellName, entityId] {
+  connect(openChart, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
+    if (modelWellId > 0)
+    {
+      emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("chart"));
+      return;
+    }
+    // 无模型井 id：与树双击回退同口径，打开该井首个已决关联资产（实体 id
+    // 不是资产 id，直接当资产打开必然静默失败）。
+    if (DataCatalog *cat = m_doc ? m_doc->catalog() : nullptr)
+      for (const EntityAssetLink &l : cat->linksForEntity(entityId))
+        if (!l.unresolved && !l.assetId.isEmpty())
+        {
+          emit assetWellActivated(l.assetId, entityId);
+          emit assetFocusRequested(l.assetId);
+          return;
+        }
     emit modelWellOpenModeRequested(0, wellName, entityId, QStringLiteral("chart"));
   });
   auto *openSection = openWith->addAction(tr("连井剖面"));
-  connect(openSection, &QAction::triggered, this, [this, wellName, entityId] {
-    emit modelWellOpenModeRequested(0, wellName, entityId, QStringLiteral("well_section"));
+  connect(openSection, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
+    emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("well_section"));
   });
   auto *openCorr = openWith->addAction(tr("地层对比"));
-  connect(openCorr, &QAction::triggered, this, [this, wellName, entityId] {
-    emit modelWellOpenModeRequested(0, wellName, entityId, QStringLiteral("correlation"));
+  connect(openCorr, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
+    emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("correlation"));
   });
-  appendOverlayToOpenViewsSubmenu(
-      menu,
-      DataItemRef{QString::fromLatin1(DataItemKinds::kModelWell), entityId, {}, {}},
-      QStringLiteral("well_head"));
+  // 叠加子菜单按数值模型井 id 建 DataItemRef（加载器做 toLongLong）；
+  // 无模型井 id 时跳过，避免生成必然解析失败的无效项。
+  if (modelWellId > 0)
+    appendOverlayToOpenViewsSubmenu(
+        menu,
+        DataItemRef{QString::fromLatin1(DataItemKinds::kModelWell), QString::number(modelWellId), {}, {}},
+        QStringLiteral("well_head"));
   menu->addSeparator();
 }
 

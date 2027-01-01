@@ -386,6 +386,41 @@ private slots:
    wf.removeLink(id);QVERIFY(wf.document().links.empty());
    wf.undo();QCOMPARE(wf.document().links.size(),size_t(1));
   }
+  void reorderWellsJoinsUndoRedoAndRestoresOrder() {
+   // 井序重排必须走同一 undo/redo 快照栈，且快照恢复要还原井序（否则脏态/顺序错位）。
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
+   StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   QCOMPARE(wf.document().wells.size(),size_t(2));
+   QCOMPARE(wf.document().wells[0].wellId,fixture.first);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.second);
+   QVERIFY(!wf.hasUnsavedChanges());
+   wf.reorderWells({fixture.second,fixture.first});
+   QCOMPARE(wf.document().wells[0].wellId,fixture.second);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.first);
+   QVERIFY(wf.hasUnsavedChanges());
+   QVERIFY(wf.canUndo());
+   wf.undo();
+   QCOMPARE(wf.document().wells[0].wellId,fixture.first);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.second);
+   QVERIFY(!wf.hasUnsavedChanges());
+   wf.redo();
+   QCOMPARE(wf.document().wells[0].wellId,fixture.second);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.first);
+   QVERIFY(wf.hasUnsavedChanges());
+   wf.undo();
+   // 先编辑再重排：撤销一次回到重排前井序（仍脏），再撤销回到已保存修订（干净）。
+   wf.editCycle(fixture.first,"lower","Lower",4,-1);
+   wf.reorderWells({fixture.second,fixture.first});
+   QCOMPARE(wf.document().wells[0].wellId,fixture.second);
+   wf.undo();
+   QCOMPARE(wf.document().wells[0].wellId,fixture.first);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.second);
+   QVERIFY(wf.hasUnsavedChanges());
+   wf.undo();
+   QCOMPARE(wf.document().wells[0].wellId,fixture.first);
+   QCOMPARE(wf.document().wells[1].wellId,fixture.second);
+   QVERIFY(!wf.hasUnsavedChanges());
+  }
   void mergeCycleWithLowerFirstKeepsLinkReview() {
    // #1383：cycles 向量中下盘排在上盘前时 erase(下盘) 使上盘迭代器失效——
    // 合并后触及合并旋回的确认链接必须转 review，不能因悬空 id 静默留在 confirmed。

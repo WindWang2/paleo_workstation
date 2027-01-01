@@ -57,6 +57,12 @@ void WellCompositePanel::onIntervalSelected(double top, double bottom)
 
 void WellCompositePanel::onPinCreateRequested(double depth)
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   PaleoPrompt::TextOptions opt;
   opt.allowEmpty = true; // 与原 QInputDialog 一致：允许空标注文字
   const auto entered = PaleoPrompt::getText(this, tr("添加深度标注"),
@@ -77,6 +83,12 @@ void WellCompositePanel::onPinCreateRequested(double depth)
 
 void WellCompositePanel::onPinEditRequested(int pinIndex)
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   QList<DepthPin> pins = m_canvas->pins();
   if (pinIndex < 0 || pinIndex >= pins.size())
     return;
@@ -102,6 +114,12 @@ void WellCompositePanel::onPinEditRequested(int pinIndex)
 
 void WellCompositePanel::clearPins()
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   m_canvas->setPins({});
   if (m_store)
   {
@@ -112,6 +130,12 @@ void WellCompositePanel::clearPins()
 
 void WellCompositePanel::addPinAt(double depth, const QString &text)
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   QList<DepthPin> pins = m_canvas->pins();
   DepthTools::addPin(&pins, depth, text);
   m_canvas->setPins(pins);
@@ -138,16 +162,20 @@ void WellCompositePanel::onBookmarkMenuAboutToShow()
   QMenu *menu = m_btnBookmarks->menu();
   menu->clear();
 
-  QAction *actAdd = menu->addAction(tr("在视口顶部添加书签…"));
-  connect(actAdd, &QAction::triggered, this, [this]() {
-    PaleoPrompt::TextOptions opt;
-    opt.allowEmpty = true; // 与原 QInputDialog 一致：允许空书签名
-    const auto entered = PaleoPrompt::getText(this, tr("添加书签"),
-                                              tr("书签名（深度 %1）:")
-                                                  .arg(DepthTools::formatDepthWithUnit(m_canvas->visibleTopDepth(), m_depthFeet)), opt);
-    if (entered)
-      addBookmark(*entered, m_canvas->visibleTopDepth());
-  });
+  const bool locked = readOnlyActive();
+  if (!locked)
+  {
+    QAction *actAdd = menu->addAction(tr("在视口顶部添加书签…"));
+    connect(actAdd, &QAction::triggered, this, [this]() {
+      PaleoPrompt::TextOptions opt;
+      opt.allowEmpty = true; // 与原 QInputDialog 一致：允许空书签名
+      const auto entered = PaleoPrompt::getText(this, tr("添加书签"),
+                                                tr("书签名（深度 %1）:")
+                                                    .arg(DepthTools::formatDepthWithUnit(m_canvas->visibleTopDepth(), m_depthFeet)), opt);
+      if (entered)
+        addBookmark(*entered, m_canvas->visibleTopDepth());
+    });
+  }
 
   if (!m_bookmarks.isEmpty())
   {
@@ -158,16 +186,25 @@ void WellCompositePanel::onBookmarkMenuAboutToShow()
           bm.name, DepthTools::formatDepthWithUnit(bm.depth, m_depthFeet)));
       connect(act, &QAction::triggered, this, [this, name = bm.name]() { jumpToBookmark(name); });
     }
-    menu->addSeparator();
-    QAction *actClear = menu->addAction(tr("清除全部书签"));
-    connect(actClear, &QAction::triggered, this, [this]() {
-      setBookmarks({});
-    });
+    if (!locked)
+    {
+      menu->addSeparator();
+      QAction *actClear = menu->addAction(tr("清除全部书签"));
+      connect(actClear, &QAction::triggered, this, [this]() {
+        setBookmarks({});
+      });
+    }
   }
 }
 
 bool WellCompositePanel::addBookmark(const QString &name, double depth)
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return false;
+  }
   if (DepthTools::addBookmark(&m_bookmarks, name, depth) < 0)
     return false;
   if (m_store)
@@ -180,6 +217,12 @@ bool WellCompositePanel::addBookmark(const QString &name, double depth)
 
 void WellCompositePanel::setBookmarks(const QList<DepthBookmark> &bms)
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   m_bookmarks = bms;
   if (m_store)
   {

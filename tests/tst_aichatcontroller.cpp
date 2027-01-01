@@ -61,7 +61,7 @@ class FakeLlmServer : public QObject {
   Q_OBJECT
 public:
   enum class Mode { Stream, CoreToolCall, ToolCalls, ToolCallsEmptyIds, ToolCallsHang, Unauthorized, Slow, PlainJson,
-                    TooManyCalls, HugeArguments, FourCalls };
+                    MalformedArguments, TooManyCalls, HugeArguments, FourCalls };
 
   bool start(Mode mode) {
     m_mode = mode;
@@ -161,6 +161,19 @@ private:
                   QByteArray::number(body.size()) + "\r\n\r\n" + body);
       return;
     }
+    if (m_mode == Mode::MalformedArguments) {
+      // F9-7：非流式应答里 arguments 为非 string/object（null）——必须如实
+      // 拒绝为 malformed_arguments，不得降级成 "{}" 无参调用执行。
+      const QByteArray body =
+        "{\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":"
+        "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"bad-1\","
+        "\"type\":\"function\",\"function\":{\"name\":\"paleo.clear_well_selection\","
+        "\"arguments\":null}}]}}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}";
+      sock->write("HTTP/1.1 200 OK\r\nConnection: close\r\n"
+                  "Content-Type: application/json\r\nContent-Length: " +
+                  QByteArray::number(body.size()) + "\r\n\r\n" + body);
+      return;
+    }
     // 流式：不写 Content-Length（分块写、写完关连接），让 readyRead 多次触发。
     sock->write("HTTP/1.1 200 OK\r\nConnection: close\r\n"
                 "Content-Type: text/event-stream\r\n\r\n");
@@ -203,6 +216,7 @@ private slots:
   // #588 B.14：stream=true 而服务端回普通 JSON——必须解析出内容，不许把
   // 零增量当成功收尾（空答复冒充成功）。
   void plainJsonReplyUnderStreamFlagIsParsedNotSwallowed();
+  void malformedNonStreamArgumentsRejectedBeforeExecution();
   void idleTimeoutIsClassifiedAsTimeout();
   void cancelDropsEmptyAssistantPlaceholder();
   void cancelDuringStreamingAfterToolFramesKeepsProtocol();
@@ -502,6 +516,30 @@ void TestAiChatController::plainJsonReplyUnderStreamFlagIsParsedNotSwallowed() {
   QCOMPARE(deltas.join(QString()), QStringLiteral("石灰岩"));
   QVERIFY2(errors.isEmpty(),
            "合法应答不得报错（空答复冒充成功与误报都不允许）");
+}
+
+// F9-7：非流式应答的 arguments 类型非法（null）不得被 fromJson 改写成 "{}"
+// 当成无参工具执行；整轮如实拒绝为 malformed_arguments。
+void TestAiChatController::malformedNonStreamArgumentsRejectedBeforeExecution() {
+  FakeLlmServer server;
+  QVERIFY(server.start(FakeLlmServer::Mode::MalformedArguments));
+  PiTestChatController controller;
+  controller.setConfig(baseConfig(server.endpoint()));
+  m_createdSessions.append(controller.session().id);
+  QSignalSpy errors(&controller, &AiChatController::errorOccurred);
+  QSignalSpy started(&controller, &AiChatController::toolExecutionStarted);
+  controller.sendUserText(QStringLiteral("清空选择"));
+  QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }),
+           "畸形实参应答必须收尾");
+  QVERIFY2(errors.size() >= 1, "畸形 arguments 必须如实报错");
+  QCOMPARE(errors.at(0).at(0).toString(), QStringLiteral("malformed_arguments"));
+  QCOMPARE(started.size(), 0); // 不得进入工具执行相
+  const QVector<ChatMessage> messages = controller.messages();
+  QVERIFY(!messages.isEmpty());
+  QCOMPARE(messages.last().role, ChatRole::Assistant);
+  QVERIFY(messages.last().toolCalls.isEmpty());
+  QVERIFY(messages.last().content.contains(
+      QStringLiteral("[malformed_arguments]")));
 }
 
 void TestAiChatController::idleTimeoutIsClassifiedAsTimeout() {

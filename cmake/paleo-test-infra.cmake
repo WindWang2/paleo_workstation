@@ -420,6 +420,9 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_i18n.py)
   add_test(NAME i18n_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_i18n.py --selftest)
+  # F9-6：clang-tidy 增量门禁的同名头路径解析自检（纯 Python，无需 clang-tidy）。
+  add_test(NAME check_tidy_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_tidy.py --selftest)
   add_test(NAME ui_tokens COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_tokens.py)
   add_test(NAME ui_tokens_strict COMMAND ${PALEO_PYTHON3}
@@ -540,6 +543,7 @@ if(PALEO_PYTHON3)
                        qss_budget qss_budget_strict qss_budget_selftest
                        docking_boundary docking_boundary_selftest
                        i18n i18n_selftest ui_tokens ui_tokens_strict ui_tokens_selftest
+                       check_tidy_selftest
                        file_budget file_budget_strict file_budget_selftest
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
@@ -565,6 +569,7 @@ if(PALEO_PYTHON3)
       qss_budget qss_budget_strict qss_budget_selftest
       docking_boundary docking_boundary_selftest
       i18n i18n_selftest
+      check_tidy_selftest
       ui_tokens ui_tokens_strict ui_tokens_selftest
       file_budget file_budget_strict file_budget_selftest
       signal_ownership signal_ownership_selftest

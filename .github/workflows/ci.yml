@@ -170,6 +170,7 @@ jobs:
           python3 tools/check_l10n.py --selftest
           python3 tools/check_i18n.py
           python3 tools/check_i18n.py --selftest
+          python3 tools/check_tidy.py --selftest
           python3 tools/check_ts_stale.py
           python3 tools/check_ts_stale.py --selftest
           python3 tools/sync_en_ts_skeleton.py --check

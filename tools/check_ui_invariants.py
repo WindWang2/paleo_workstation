@@ -29,6 +29,8 @@ import tempfile
 import sys
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS, CPP_TU_EXTENSIONS
+
 MOTION_TOKENS = ("QPropertyAnimation", "QVariantAnimation", "QEasingCurve")
 HEX_RE = re.compile(r"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b")
 RESIZEGL_DEF_RE = re.compile(r"::\s*resizeGL\s*\(")
@@ -94,7 +96,7 @@ def scan(root: Path):
     # #232：头文件同属扫描面（.h 里的 setStyleSheet/动画同样要过闸）；
     # 旧的 "*.?pp" 只匹配 .cpp/.hpp，漏掉全部 .h。
     files = sorted(p for p in ui_root.rglob("*")
-                   if p.is_file() and p.suffix in (".cpp", ".hpp", ".h"))
+                   if p.is_file() and p.suffix in CPP_EXTENSIONS)
     if not files:
         raise FileNotFoundError(f"scan root has no sources: {ui_root}")
     for path in files:
@@ -122,7 +124,7 @@ def scan(root: Path):
                 if hx:
                     violations.append((f"{rel}:qss-hex",
                                        f"{rel}:{start}: {hx.group()}"))
-        if path.suffix == ".cpp" and rel not in EXEMPT_FILES:
+        if path.suffix in CPP_TU_EXTENSIONS and rel not in EXEMPT_FILES:
             violations.extend(scan_resizegl_dpr(text, rel))
         # #420：motion 规则与 gl-dpr 同口径剥注释——注释里提及
         # QPropertyAnimation 等词不算违规。剥除时保留换行维持行号。

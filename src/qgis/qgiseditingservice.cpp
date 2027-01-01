@@ -300,6 +300,25 @@ bool QgisEditingService::commitEdit(QgsVectorLayer *layer, QString *error)
   return true;
 }
 
+bool QgisEditingService::releaseCommittedEdit(QgsVectorLayer *layer)
+{
+  if (!layer || !layer->isEditable())
+    return true;
+  if (m_constraintSessions.contains(layer) || layer->isModified())
+    return false;
+  const bool managed = m_serviceSessions.contains(layer);
+  if (!layer->commitChanges(true))
+    return false;
+  m_serviceSessions.remove(layer);
+  if (managed)
+  {
+    if (m_store)
+      m_store->releaseLayerBusy(busyKey(layer), QStringLiteral("edit"));
+    emit editCommitted(layer->id());
+  }
+  return true;
+}
+
 bool QgisEditingService::rollbackEdit(QgsVectorLayer *layer)
 {
   if (!layer)

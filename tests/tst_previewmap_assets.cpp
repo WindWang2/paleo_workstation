@@ -130,6 +130,7 @@ class TestPreviewMapAssets : public QObject
     void robustExtremaScaleOnSyntheticGrids();
     void rasterRequestFailureStillCallsReady();
     void statesHelpersContract();
+    void previewStateIsolatedPerProjectSameAssetId();
     void documentTabNotMapFramework();
     void wellHeadMapLabelToggleWorks();
     void mapProductRasterPagePreview();
@@ -1483,6 +1484,46 @@ void TestPreviewMapAssets::statesHelpersContract()
   QCOMPARE(PreviewStateMemory::bookmarks(QStringLiteral("k")).size(), 1);
   QVERIFY(PreviewStateMemory::removeBookmark(QStringLiteral("k"), QStringLiteral("v1")));
   QVERIFY(PreviewStateMemory::bookmarks(QStringLiteral("k")).isEmpty());
+}
+
+void TestPreviewMapAssets::previewStateIsolatedPerProjectSameAssetId()
+{
+  // F6-6：两个工程各自从 ast-1 起编——预览页的状态记忆键必须带工程维度，
+  // 否则 A 工程 ast-1 的书签/TOC 状态会套到 B 工程同号资产上。
+  PreviewStateMemory::clearAll();
+  QTemporaryDir tmpA;
+  QTemporaryDir tmpB;
+  QVERIFY(tmpA.isValid() && tmpB.isValid());
+  QString err;
+  const QString geo = fixture(QStringLiteral("facies.geojson"));
+  QString aId;
+  {
+    auto a = makeStack(tmpA.filePath(QStringLiteral("proj")));
+    QVERIFY(a);
+    aId = a->importSvc->importProjectFile(geo, &err);
+    QVERIFY2(!aId.isEmpty(), qPrintable(err));
+    a->preview->openAsset(aId);
+    auto *pageA = a->preview->findChild<PreviewMapPage *>(QStringLiteral("faciesPreviewPage"));
+    QVERIFY(pageA);
+    pageA->resize(640, 480);
+    pageA->show();
+    QCoreApplication::processEvents();
+    pageA->mapCanvas()->setViewExtent(QgsRectangle(0, 0, 100, 100));
+    pageA->addBookmarkNamed(QStringLiteral("A 工程书签"));
+    QCOMPARE(pageA->bookmarkCount(), 1);
+  }
+  {
+    auto b = makeStack(tmpB.filePath(QStringLiteral("proj")));
+    QVERIFY(b);
+    const QString bId = b->importSvc->importProjectFile(geo, &err);
+    QVERIFY2(!bId.isEmpty(), qPrintable(err));
+    QCOMPARE(bId, aId); // 同号资产（裸 id 碰撞是缺陷前提）
+    b->preview->openAsset(bId);
+    auto *pageB = b->preview->findChild<PreviewMapPage *>(QStringLiteral("faciesPreviewPage"));
+    QVERIFY(pageB);
+    QCOMPARE(pageB->bookmarkCount(), 0); // B 工程不得看到 A 工程同号资产的书签
+  }
+  PreviewStateMemory::clearAll();
 }
 
 void TestPreviewMapAssets::documentTabNotMapFramework()

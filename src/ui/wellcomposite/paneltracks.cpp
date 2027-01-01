@@ -337,6 +337,13 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
 {
   if (trackIndex < 0 || trackIndex >= m_canvas->trackCount())
     return;
+  if (readOnlyActive())
+  {
+    // F7-1：只读下拒绝道配置/曲线覆盖层 sidecar 写入入口。
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
 
   const auto track = m_canvas->tracks().at(trackIndex); // 拷贝 shared_ptr：后续跨 exec()
   if (!track->documentTrackId().isEmpty())
@@ -417,7 +424,7 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
     // D3.12：曲线覆盖层落 sidecar（此前只读不写，重开即丢）。
     // 合并口径：sidecar 已有条目保留，本次对话框的差量叠加进去——曲线未改时
     // 不产生差量，原有覆盖层不会被清空。
-    if (m_store && !spec.curveNames().isEmpty())
+    if (m_store && !spec.curveNames().isEmpty() && !readOnlyActive())
     {
       QVariantMap merged = m_store->curveOverrides();
       const QVariantMap edited = spec.curveOverrides();

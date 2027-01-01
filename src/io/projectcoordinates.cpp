@@ -1,6 +1,7 @@
 // 层：数据
 #include "projectcoordinates.h"
 #include "../metadata/atomicfile.h" // paleoReplaceFile：发布用替换语义（不预删目标）
+#include "metadata/gdalreg_internal.h" // F1-4：幂等注册（裸 GDALAllRegister 非线程安全）
 #include "algorithms/projectgeotiff.h"
 #include "segyformat.h"
 #include "segytextheader.h"
@@ -64,7 +65,7 @@ QString coordinateWkt(const QString &crs) {
   const auto result = QString::fromUtf8(wkt); CPLFree(wkt); return result;
 }
 bool projectRasterFile(const QString &path, const QString &target, QString *error, const QString &source) {
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   if (!source.isEmpty()) {
     // #859：此处以 GA_Update 原地写来源 CRS 声明——path 必须是私有暂存副本
     // （调用方 dataimport_geodata 传 staged），绝不能传用户的外部源文件。

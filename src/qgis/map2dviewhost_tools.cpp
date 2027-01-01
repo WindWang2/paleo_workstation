@@ -167,7 +167,7 @@ void Map2DViewHost::runIdentifyAtPoint(double x, double y) {
   QHash<QgsVectorLayer *, QgsFeatureIds> toFlash;
   for (const auto &h : hits) {
     if (!h.isRaster && h.featureId >= 0) {
-      if (auto *vl = qobject_cast<QgsVectorLayer *>(h.layer))
+      if (auto *vl = qobject_cast<QgsVectorLayer *>(h.layer.data()))
         toFlash[vl].insert(h.featureId);
     }
   }
@@ -187,7 +187,7 @@ void Map2DViewHost::runIdentifyInRect(double minX, double minY, double maxX, dou
   QHash<QgsVectorLayer *, QgsFeatureIds> toFlash;
   for (const auto &h : hits) {
     if (!h.isRaster && h.featureId >= 0) {
-      if (auto *vl = qobject_cast<QgsVectorLayer *>(h.layer))
+      if (auto *vl = qobject_cast<QgsVectorLayer *>(h.layer.data()))
         toFlash[vl].insert(h.featureId);
     }
   }

@@ -131,20 +131,30 @@ QgsPointXY cellCenter(const CellGrid &g, int x, int y) {
 // 更慢但无界内存保护）。fallback 记 sampled_fallback 口径。
 constexpr qint64 kMaxBlockCells = 1048576;
 
+// QgsRasterDataProvider::sample 对 nodata 像元照常返回哨兵且 ok=true，需按
+// provider 的源 nodata 配置显式屏蔽（与块路径 block->isNoData 及
+// previewidentify/previewrasteranalysis 同口径）。
+bool sampleValid(QgsRasterDataProvider *provider, const QgsPointXY &p, double *out) {
+  if (!provider)
+    return false;
+  bool ok = false;
+  const double v = provider->sample(p, 1, &ok);
+  if (!ok || !std::isfinite(v))
+    return false;
+  if (provider->sourceHasNoDataValue(1) && v == provider->sourceNoDataValue(1))
+    return false;
+  *out = v;
+  return true;
+}
+
 struct RasterRead {
   bool fallback = false;
   QgsRasterDataProvider *provider = nullptr;
   std::unique_ptr<QgsRasterBlock> block;
   int originX = 0, originY = 0;
   bool valueAt(int x, int y, const QgsPointXY &p, double *out) const {
-    if (fallback || !block) {
-      bool ok = false;
-      const double v = provider->sample(p, 1, &ok);
-      if (!ok || !std::isfinite(v))
-        return false;
-      *out = v;
-      return true;
-    }
+    if (fallback || !block)
+      return sampleValid(provider, p, out);
     const int i = (y - originY) * block->width() + (x - originX);
     if (block->isNoData(i))
       return false;
@@ -220,11 +230,8 @@ CellOutcome decideAt(const QList<ResolvedInput> &inputs, const QList<int> &codes
       bool ok = false;
       if (reads && (*reads)[i].provider)
         ok = (*reads)[i].valueAt(cellX, cellY, p, &v);
-      else {
-        bool sampled = false;
-        v = r->dataProvider()->sample(p, 1, &sampled);
-        ok = sampled;
-      }
+      else
+        ok = sampleValid(r->dataProvider(), p, &v);
       if (!ok || !std::isfinite(v))
         continue;
       int code;

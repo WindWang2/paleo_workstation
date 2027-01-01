@@ -187,14 +187,18 @@ QString xyzUri(const Source &source)
   return QString::fromUtf8(uri.encodedUri());
 }
 
-QgsMapLayer *createLayer(const Source &source, QObject *parent, QString *error)
+namespace {
+QgsMapLayer *buildXyzLayer(const QString &title, const QString &url, int zmax,
+                           QObject *parent, QString *error)
 {
-  if (source.url.isEmpty()) return nullptr;
+  if (url.isEmpty()) return nullptr;
   auto *network = QgsNetworkAccessManager::instance();
   if (!network->cache()) network->setupDefaultProxyAndCache();
-  const auto title = QObject::tr("在线底图：%1").arg(source.title);
+  Source source;
+  source.url = url;
+  source.zmax = zmax;
   // file:// 模板若走 wms/xyz，层可以 isValid 但不同步解本地瓦片，block() 得到 nan。
-  const bool localTemplate = source.url.startsWith(QLatin1String("file:"), Qt::CaseInsensitive);
+  const bool localTemplate = url.startsWith(QLatin1String("file:"), Qt::CaseInsensitive);
   auto *layer = !localTemplate && QgsProviderRegistry::instance()->providerMetadata(QStringLiteral("wms"))
       ? new QgsRasterLayer(xyzUri(source), title, QStringLiteral("wms")) : nullptr;
   // 裁剪的 vendored QGIS 可能没有 WMS 插件；由 QGIS 的 GDAL provider
@@ -209,6 +213,22 @@ QgsMapLayer *createLayer(const Source &source, QObject *parent, QString *error)
     return nullptr;
   }
   layer->setParent(parent);
+  return layer;
+}
+} // namespace
+
+QgsMapLayer *createXyzLayer(const QString &title, const QString &url, int zmax,
+                            QObject *parent)
+{
+  return buildXyzLayer(title, url, zmax, parent, nullptr);
+}
+
+QgsMapLayer *createLayer(const Source &source, QObject *parent, QString *error)
+{
+  if (source.url.isEmpty()) return nullptr;
+  auto *layer = buildXyzLayer(QObject::tr("在线底图：%1").arg(source.title), source.url,
+                              source.zmax, parent, error);
+  if (!layer) return nullptr;
   layer->setCustomProperty(QStringLiteral("paleoOnlineBasemap"), source.id);
   layer->setCustomProperty(QStringLiteral("paleoBasemap"), true); // 全图范围不计入（XYZ 范围是全球）
   layer->setCustomProperty(QStringLiteral("paleoBasemapAttribution"), source.attribution);

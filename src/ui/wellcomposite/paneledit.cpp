@@ -20,16 +20,13 @@ namespace WellComposite
 void WellCompositePanel::setEditMode(bool on)
 {
   if (m_boundaryAnnotationMode) on = m_boundaryAnnotationEditable;
-  if (m_editSession && m_editSession->isReadOnly() && on)
+  if (readOnlyActive() && on)
   {
     // D3.15 只读降级：拒绝进入并给出原因
     m_btnEdit->blockSignals(true);
     m_btnEdit->setChecked(false);
     m_btnEdit->blockSignals(false);
-    PaleoNotify::information(this, tr("不可编辑"),
-                             m_editSession->readOnlyReason().isEmpty()
-                                 ? tr("当前资产为只读（原始版本，或路径未授权）。")
-                                 : m_editSession->readOnlyReason());
+    PaleoNotify::information(this, tr("不可编辑"), readOnlyMessage());
     return;
   }
   m_canvas->setEditMode(on);
@@ -40,11 +37,59 @@ bool WellCompositePanel::editMode() const
   return m_canvas->editMode();
 }
 
+// F7-1：只读态（工程只读由 WellCompositeView::setReadOnly 下发；资产只读经
+// EditSession）。两者任一成立都拒绝附属 sidecar 写入并刷新控件可用态。
+void WellCompositePanel::setReadOnly(bool readOnly, const QString &reason)
+{
+  m_readOnly = readOnly;
+  m_readOnlyReason = readOnly ? reason : QString();
+  if (readOnly)
+    setEditMode(false);
+  if (m_editSession)
+    m_editSession->setReadOnly(readOnly, m_readOnlyReason);
+  refreshReadOnlyControls();
+}
+
+bool WellCompositePanel::readOnlyActive() const
+{
+  return m_readOnly || (m_editSession && m_editSession->isReadOnly());
+}
+
+QString WellCompositePanel::readOnlyMessage() const
+{
+  if (!m_readOnlyReason.isEmpty())
+    return m_readOnlyReason;
+  if (m_editSession && !m_editSession->readOnlyReason().isEmpty())
+    return m_editSession->readOnlyReason();
+  return m_readOnly ? tr("当前工程为只读状态，无法写入井组合附属数据。")
+                    : tr("当前资产为只读（原始版本，或路径未授权）。");
+}
+
+void WellCompositePanel::refreshReadOnlyControls()
+{
+  const bool locked = readOnlyActive();
+  if (m_btnEdit)
+  {
+    m_btnEdit->blockSignals(true);
+    if (locked)
+      m_btnEdit->setChecked(false);
+    m_btnEdit->blockSignals(false);
+    m_btnEdit->setEnabled(!locked && !m_boundaryAnnotationMode);
+  }
+  if (m_btnSaveDerived)
+    m_btnSaveDerived->setEnabled(!locked && !m_boundaryAnnotationMode);
+  // 道配置/曲线覆盖层写入口：只读下禁用（openCurveConfigDialog /
+  // onTrackConfigRequested 入口亦有守卫）。
+  if (m_btnConfigCurves)
+    m_btnConfigCurves->setEnabled(!locked);
+  // 书签按钮保留可用（跳转只读安全），菜单内的添加/清除写动作按只读态隐藏。
+}
+
 void WellCompositePanel::setBoundaryAnnotationMode(bool on, bool editable)
 {
   m_boundaryAnnotationMode = on;
   m_boundaryAnnotationEditable = on && editable;
-  m_btnEdit->setEnabled(!on);
+  m_btnEdit->setEnabled(!on && !readOnlyActive());
   m_btnSaveDerived->setVisible(!on);
   // 并排比较中读数换行不得改变某一井的道体起点，避免基准面像素错位。
   if (on) m_lblStatus->setFixedHeight(m_lblStatus->fontMetrics().lineSpacing()*2);
@@ -54,6 +99,12 @@ void WellCompositePanel::setBoundaryAnnotationMode(bool on, bool editable)
 
 bool WellCompositePanel::saveDerived()
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return false;
+  }
   if (!m_editSession || !m_editSession->isDirty())
     return false;
 
@@ -193,6 +244,15 @@ bool WellCompositePanel::persistSidecar()
 {
   if (!m_store)
     return false;
+  if (readOnlyActive())
+  {
+    // F7-1：只读工程/只读会话不得写 <源>.wc.json（逻辑只读边界，非文件系统
+    // 只读）。入口统一拒绝并给状态行提示，调用方保留未持久化态。
+    const QString reason = readOnlyMessage();
+    if (m_lblStatus)
+      m_lblStatus->setText(reason);
+    return false;
+  }
   QString blocked;
   if (agentSidecarWriteBlocked(&blocked))
   {
@@ -216,7 +276,7 @@ bool WellCompositePanel::persistSidecar()
 
 void WellCompositePanel::saveSidecar()
 {
-  if (!m_store)
+  if (!m_store || readOnlyActive())
     return;
   m_store->setPins(m_canvas->pins());
   m_store->setBookmarks(m_bookmarks);

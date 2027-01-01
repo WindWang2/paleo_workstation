@@ -6,6 +6,7 @@
 #include "outsourceworkbook.h"
 #include "welltabletext.h"
 #include "sectiontopscsv.h"
+#include "metadata/gdalreg_internal.h" // F1-4：幂等注册（worker 线程裸 GDALAllRegister 非线程安全）
 #include <QByteArray>
 #include <QFileInfo>
 #include <QStringList>
@@ -28,7 +29,7 @@ WorkbookReadResult vectorOrText(const QString &path, int rowLimit = 1000001, boo
   // issue-810：累计格数预算（与 SpreadsheetML/xlsx 的 4M 格同口径）——行数
   // 闸挡不住「行数 × 列填充宽」的乘积放大，宽表可把整表 QString 撑到 GB 级。
   qint64 cellBudget = kMaxWellTableCells;
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   // finding-59：CPL 错误栈是进程全局的。上次失败留下的记录不能把这次好表拒掉。
   CPLErrorReset();
   auto *ds = static_cast<GDALDataset *>(GDALOpenEx(path.toUtf8().constData(), GDAL_OF_VECTOR | GDAL_OF_READONLY, nullptr, nullptr, nullptr));

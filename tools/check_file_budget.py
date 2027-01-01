@@ -34,6 +34,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
     sys.stderr.reconfigure(errors="replace")
@@ -159,13 +161,13 @@ def iter_functions(stripped):
 
 
 def iter_source_files(root):
-    """src 下每个顶层目录的 .h/.cpp（#1122）。不扫 src 根上的散文件。"""
+    """src 下每个顶层目录的 C/C++ 源码（#1122/F9-4 统一扩展名词表）。不扫 src 根上的散文件。"""
     src = root / "src"
     if not src.is_dir():
         return
     for top in sorted(p for p in src.iterdir() if p.is_dir()):
         for path in sorted(top.rglob("*")):
-            if path.is_file() and path.suffix in (".h", ".cpp"):
+            if path.is_file() and path.suffix in CPP_EXTENSIONS:
                 yield path
 
 
@@ -336,6 +338,11 @@ def selftest():
     check_tree("超长行收缩严格红", {"src/algorithms/wide.cpp": wide},
                "src/algorithms/wide.cpp:long:2\n", True, 1)
     check_tree("短行不误伤", {"src/domain/a.cpp": "int x = 1;\n"}, "# empty\n", True, 0)
+    # F9-4：.hpp/.cc/.cxx 等非 .h/.cpp 扩展名同样纳入规模闸。
+    check_tree("hpp 新超标文件红", {"src/ui/big.hpp": big_file}, "# empty\n", False, 1)
+    check_tree("cc 新超标函数红", {"src/io/f.cc": fn_201}, "# empty\n", False, 1)
+    check_tree("cxx 冻结等值严格绿", {"src/workflow/big.cxx": big_file},
+               f"src/workflow/big.cxx:file:{FILE_LIMIT + 1}\n", True, 0)
 
     # 启发式夹具：控制流/lambda/初始化列表不误计，类内成员函数与命名空间
     # 内自由函数要计。

@@ -114,7 +114,8 @@ void DataListPanel::applyListFilter()
   }
 
   // 树形视图过滤（P3：按可见 id 集 + 文本匹配递归）。
-  const bool filtering = !m_query.isEmpty();
+  const bool filtering = !m_query.isEmpty() ||
+      property("paleo.page.filterUnresolved").toBool();
   if (!m_viewStack || m_viewStack->currentIndex() == 0)
     applyFilterToTree(visibleIds, filtering);
 

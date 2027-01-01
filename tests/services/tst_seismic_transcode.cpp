@@ -644,6 +644,43 @@ private slots:
     QVERIFY(error.contains(QStringLiteral("L1")));
     QVERIFY(QFileInfo(obsolete).exists());
   }
+
+  // F5-5：3D 切片以 .sf3c.meta 为 Dataset 注册键；按 workspace base 失效必须命中。
+  void invalidateDatasetClearsWorkspaceMetaEntry()
+  {
+    QTemporaryDir dir;
+    const QString sgy = dir.filePath(QStringLiteral("inv.sgy"));
+    QVERIFY(writeStandardSegy(sgy, 2, 2, 64));
+    const auto transcoded = engine::TranscodeSegyToWorkspace(
+        toPath(sgy), toPath(sgy), engine::TranscodeOptions{}, nullptr, {});
+    QVERIFY2(transcoded.status.ok(), transcoded.status.message.c_str());
+    const QString meta = sgy + QStringLiteral(".sf3c.meta");
+    QVERIFY(QFileInfo::exists(meta));
+
+    Fixture fix;
+    const qint64 baseMem = fix.seismic.estimatedMemoryBytes();
+    bool finished = false, ok = false;
+    engine::VoxelWindowRequest req;
+    req.inlineBegin = 1000; req.xlineBegin = 2000;
+    req.inlineCount = 1; req.xlineCount = 1; req.sampleCount = 1;
+    PaleoTask *task = fix.seismic.startVoxelWindow(
+        meta, req, [&](bool success, const engine::VoxelWindow &, const QString &) {
+          finished = true; ok = success;
+        });
+    QVERIFY(task != nullptr);
+    QVERIFY(fix.waitFor([&]() { return finished; }));
+    QVERIFY2(ok, "workspace dataset voxel read failed");
+    const qint64 entryBytes = qint64(256 + 64) * 1024 * 1024;
+    QVERIFY(fix.seismic.estimatedMemoryBytes() >= baseMem + entryBytes);
+    // 模拟转码重写：meta 的 size/mtime 变化后，按旧 stat 算出的键已无法命中旧条目。
+    {
+      QFile f(meta);
+      QVERIFY(f.open(QIODevice::Append));
+      QVERIFY(f.write("\n") == 1);
+    }
+    fix.seismic.invalidateDataset(sgy); // 按 workspace base 失效
+    QVERIFY(fix.seismic.estimatedMemoryBytes() < baseMem + entryBytes);
+  }
 };
 
 PALEO_QTEST_MAIN(TestSeismicTranscode)

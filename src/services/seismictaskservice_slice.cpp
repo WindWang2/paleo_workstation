@@ -187,6 +187,7 @@ PaleoTask *SeismicTaskService::startSliceExtraction(
 
   // quiet：切片提取是视口交互内嵌取数，不拉起任务中心。
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/true); // D6.4 ≤4 并发闸
+  if (!task) { if (onFinished) onFinished(false, nullptr, tr("任务提交失败")); return nullptr; }
   connect(task, &PaleoTask::finished, this, [this, task, key, cacheOverview, outImage, onFinished]() {
     if (task->state() == PaleoTask::State::Succeeded)
     {
@@ -222,15 +223,13 @@ PaleoTask *SeismicTaskService::startSectionExtraction(
 {
   if (!volume || !volume->IsIndexComplete())
   {
-    if (onFinished)
-      onFinished(false, nullptr, SeismicSectionExtractionStats{}, tr("地震体未完成索引，无法提取剖面"));
+    if (onFinished) onFinished(false, nullptr, SeismicSectionExtractionStats{}, tr("地震体未完成索引，无法提取剖面"));
     return nullptr;
   }
 
   if (!taskService_)
   {
-    if (onFinished)
-      onFinished(false, nullptr, SeismicSectionExtractionStats{}, QStringLiteral("PaleoTaskService not set"));
+    if (onFinished) onFinished(false, nullptr, SeismicSectionExtractionStats{}, QStringLiteral("PaleoTaskService not set"));
     return nullptr;
   }
 
@@ -320,6 +319,7 @@ PaleoTask *SeismicTaskService::startSectionExtraction(
 
   // quiet：剖面条拖动是交互内嵌取数，不拉起任务中心。
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/true); // D6.4 ≤4 并发闸
+  if (!task) { if (onFinished) onFinished(false, nullptr, *outStats, tr("任务提交失败")); return nullptr; }
   connect(task, &PaleoTask::finished, this,
           [this, task, outImage, outStats, onFinished, volume, pathPoints, options,pinned]() {
     if (task->state() == PaleoTask::State::Succeeded)
@@ -479,9 +479,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       {
         SeismicAttrResult r;
         r.error = QStringLiteral("%1 %2 处于测网边缘，无双侧 ±%3 邻线，相干不可用")
-                      .arg(isInline ? QStringLiteral("inline") : QStringLiteral("crossline"))
-                      .arg(lineValue)
-                      .arg(normalHalf);
+                      .arg(isInline ? QStringLiteral("inline") : QStringLiteral("crossline")).arg(lineValue).arg(normalHalf);
         onFinished(false, r);
       }
       return nullptr;
@@ -636,6 +634,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       return result->error;
     }
 
+    const auto cancelled = [task]() { return task->cancelRequested(); };
     if (kind == SeismicAttrKind::Coherence)
     {
       // 组装法向窗小体：布局 [(lineIdx * width + x) * height + row]（row 空间
@@ -663,7 +662,9 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
           params.coherenceWeighting == 1
               ? paleo::seisattr::CoherenceWeightMode::InverseDistance
               : paleo::seisattr::CoherenceWeightMode::Equal,
-          coh.data());
+          coh.data(), /*progress=*/{}, cancelled);
+      if (cancelled())
+        return QString();
       // 中线输出即目标线属性图（同 row-major 布局）。
       // 中线（il=normalHalf）出图：coh 逐道连续 [x][row] → 图像行主序 [row][x]，
       // 与组装侧对称的第二次转置（平铺拷贝会行列互换——轮2 教训二连）。
@@ -679,7 +680,6 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       // 列间独立——parallelFor 只向同一任务池借空位（忙池本地退化，不裸开线程）；
       // 进度按全分片原子列计数单调上报；取消全分片协作（原子标志）。
       const SgySliceImage &src = slices[0];
-      const auto cancelled = [task]() { return task->cancelRequested(); };
 
       // 单列：读列（翻时间序）→ 核 → 写回（翻回 row 序）。
       auto processColumn = [&](int x) {
@@ -769,11 +769,11 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
   };
 
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/false);
+  if (!task) { if (onFinished) { SeismicAttrResult r; r.attrId = result->attrId; r.sectionType = result->sectionType;
+    r.sectionIndex = result->sectionIndex; r.error = QStringLiteral("任务提交失败"); onFinished(false, r); } return nullptr; }
   connect(task, &PaleoTask::finished, this, [task, result, onFinished]() {
-    if (!onFinished)
-      return;
-    if (task->state() == PaleoTask::State::Succeeded)
-      onFinished(true, *result);
+    if (!onFinished) return;
+    if (task->state() == PaleoTask::State::Succeeded) onFinished(true, *result);
     else if (task->state() == PaleoTask::State::Cancelled)
     {
       SeismicAttrResult r;
@@ -784,7 +784,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       onFinished(false, r);
     }
     else
-      onFinished(false, *result);
+      onFinished(false, withTaskError(*result, task));
   });
   return task;
 }
@@ -809,21 +809,23 @@ QString SeismicTaskService::registerAttributeSliceAsset(
   asset.format = QStringLiteral("sattr");
   asset.displayName = QStringLiteral("%1 %2 %3（地震属性）").arg(result.attrId, sectionKey).arg(result.sectionIndex);
 
-  // finding-95：剖面属性登记幂等——先按参数指纹查找已登记且产物在盘的版本，命中即
-  // 复用（不重写文件、不重复建版本行）；未命中且默认同名文件已被占用时改写带短
-  // paramHash 的新文件名，保证所有历史版本 path 的字节与 sha256 均不被覆盖。
+  // finding-95/F5-2：剖面属性登记幂等——参数指纹含源版本与源文件身份，命中即复用
+  // （不重写/不重复建版本行）；未命中且默认名被占则改写带短 paramHash 的新名。
   QCryptographicHash ph(QCryptographicHash::Sha256);
-  ph.addData("paleo-attr-section-v1\n");
+  ph.addData("paleo-attr-section-v2\n");
   ph.addData(result.attrId.toUtf8() + "\n" + sectionKey.toUtf8() + "\n" + QByteArray::number(result.sectionIndex) + "\n");
+  const QFileInfo srcInfo(sourceSgyPath);
+  ph.addData(sourceSgyPath.toUtf8() + "\n" + seismicVersionId.toUtf8() + "\n");
+  ph.addData(srcInfo.absoluteFilePath().toUtf8() + "\n" + QByteArray::number(srcInfo.size()) + "," +
+             QByteArray::number(srcInfo.lastModified().toMSecsSinceEpoch()) + "," + QByteArray::number(srcInfo.metadataChangeTime().toMSecsSinceEpoch()) + "\n");
   ph.addData(QByteArray::number(params.windowHalfSamples) + "," + QByteArray::number(params.coherenceIlHalf) + "," +
              QByteArray::number(params.coherenceXlHalf) + "," + QByteArray::number(params.coherenceTimeHalf) + "," +
              QByteArray::number(params.coherenceWeighting) + "\n");
   const QString paramHash = QString::fromLatin1(ph.result().toHex());
   for (const CatalogVersion &cand : catalog->versionsForAsset(asset.id))
-  {
-    if (cand.extra.value(QStringLiteral("param_hash")).toString() == paramHash && QFileInfo::exists(cand.path))
+    if (cand.extra.value(QStringLiteral("param_hash")).toString() == paramHash &&
+        cand.parentVersionIds.contains(seismicVersionId) && QFileInfo::exists(cand.path))
       return cand.path;
-  }
 
   QString fileName = QStringLiteral("%1_%2_%3.sattr").arg(result.attrId, sectionKey).arg(result.sectionIndex);
   if (QFileInfo::exists(outputDir + QLatin1Char('/') + fileName))
@@ -857,18 +859,16 @@ QString SeismicTaskService::registerAttributeSliceAsset(
     return QString();
   }
   catalog->addAsset(asset);
-
+  int nextVersionNumber = 1; for (const CatalogVersion &old : catalog->versionsForAsset(asset.id)) nextVersionNumber = std::max(nextVersionNumber, old.versionNumber + 1);
   CatalogVersion v;
   v.id = QStringLiteral("ver_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
   v.assetId = asset.id;
-  v.stage = QStringLiteral("DERIVED");
-  v.versionNumber = 1;
+  v.stage = QStringLiteral("DERIVED"); v.versionNumber = nextVersionNumber;
   v.managed = false; // 外链：产物在调用方指定目录
   v.path = filePath;
   v.sourceUri = seismicAssetId;
   v.sha256 = sha256OfFile(filePath);
-  v.fileName = fileName;
-  v.parentVersionIds = QStringList{seismicVersionId};
+  v.fileName = fileName; v.parentVersionIds = QStringList{seismicVersionId};
   v.extra.insert(QStringLiteral("origin"), QStringLiteral("seismic-attributes"));
   v.extra.insert(QStringLiteral("attrId"), result.attrId);
   v.extra.insert(QStringLiteral("section"), sectionKey);

@@ -107,6 +107,31 @@ private slots:
     QCOMPARE(doc.curveNames, QStringList({"深度", "GR"}));
   }
 
+  // F1-3：真正空工作表（无表头行）只产生非致命 issue，不得整簿拒收。
+  void emptyWorksheetDoesNotInvalidateContinuousLog()
+  {
+    QTemporaryDir dir;
+    const auto path = dir.filePath("empty-sheet.xml");
+    QVERIFY(write(path, workbook(
+        xmlSheet(QStringLiteral("说明"), {}) +
+        xmlSheet(QStringLiteral("备注"), {{QString(), QString()}}) +
+        xmlSheet(QStringLiteral("测井曲线"), {{"井号", "深度", "GR"}, {"A1", "100", "2"}}))));
+    LasHeaderInfo header;
+    QVERIFY2(WellLogRead::parseHeader(path, header), "empty sheets must not reject the workbook");
+    QList<LasIssue> issues;
+    const auto doc = WellLogRead::parseDoc(path, &issues);
+    QVERIFY2(doc.ok, qPrintable(doc.error));
+    QCOMPARE(doc.curveNames, QStringList({"深度", "GR"}));
+    bool sawEmptyHeaderIssue = false;
+    for (const auto &issue : issues)
+    {
+      QVERIFY(issue.severity != LasIssue::Severity::Error);
+      if (issue.message.contains(QStringLiteral("没有表头行")))
+        sawEmptyHeaderIssue = true;
+    }
+    QVERIFY(sawEmptyHeaderIssue);
+  }
+
   void spreadsheetLargerThanLegacyByteLimit()
   {
     QTemporaryDir dir;

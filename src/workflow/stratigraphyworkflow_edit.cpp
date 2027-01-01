@@ -52,6 +52,24 @@ void StratigraphyWorkflow::State::restore(const Geometry &state) {
       }
     }
   }
+  // 快照按当时井序记录：撤回/重做与 reorderWells 共用同一快照栈，必须还原井序。
+  std::vector<size_t> order;
+  order.reserve(state.wells.size());
+  for (const auto &item : state.wells) {
+    for (size_t i = 0; i < document.wells.size(); ++i) {
+      if (document.wells[i].wellId == item.id) {
+        order.push_back(i);
+        break;
+      }
+    }
+  }
+  if (order.size() == document.wells.size()) {
+    std::vector<paleo::data::WellInterpretation> ordered;
+    ordered.reserve(order.size());
+    for (const size_t i : order)
+      ordered.push_back(std::move(document.wells[i]));
+    document.wells = std::move(ordered);
+  }
   document.links = state.links;
   revision = state.revision;
   // WF-13-F22：撤回/重做回到已保存修订时恢复干净态，不再无条件置 dirty=true。
@@ -240,8 +258,8 @@ void StratigraphyWorkflow::reorderWells(const QList<qlonglong> &order) {
       return;
     reordered[size_t(i)] = *it;
   }
+  d->remember();
   d->document.wells = std::move(reordered);
-  d->advanceRevision();
   emit changed();
 }
 

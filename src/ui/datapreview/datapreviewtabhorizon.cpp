@@ -261,7 +261,7 @@ QWidget *DataPreviewTabs::buildHorizonContent(
   auto *page = new PreviewMapPage(host);
   page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
   page->setObjectName(QStringLiteral("horizonPreviewPage"));
-  page->setAssetKey(assetId);
+  page->setAssetKey(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId));
   page->setRenderCacheIdentity(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId), chosen.id);
   page->mapCanvas()->canvas()->setObjectName(QStringLiteral("horizonMapCanvas"));
   page->decorations()->setObjectName(QStringLiteral("horizonDecorManager"));
@@ -571,7 +571,7 @@ QWidget *DataPreviewTabs::buildRawHorizonContent(
         *PreviewRasterAnalysis::rampPreset(QStringLiteral("depthBlues")));
     auto *page = new PreviewMapPage(host);
     page->setObjectName(QStringLiteral("horizonPreviewPage"));
-    page->setAssetKey(assetId);
+    page->setAssetKey(cacheAsset);
     page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
     page->adoptStatusCaption(status); // 摘要并入预览状态条，画布上方不再多占一行
     page->setRenderCacheIdentity(cacheAsset, version.id + QStringLiteral("-raw-grid"));

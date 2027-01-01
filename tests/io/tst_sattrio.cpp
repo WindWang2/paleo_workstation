@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include <QDataStream>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QtEndian>
@@ -315,6 +316,9 @@ private slots:
     QVERIFY2(writer.finish(info.valueMin, info.valueMax, info.validCells, &err),
              qPrintable(err));
     QCOMPARE(writer.inlinesWritten(), qint64(7));
+    // F1-6：finish 成功后所有权已释放——abort 不得删除完整产物。
+    writer.abort();
+    QVERIFY(QFileInfo::exists(path));
 
     // 文件层：SATV 魔数（容器身份由魔数区分剖面 SATR）
     QFile f(path);
@@ -493,6 +497,9 @@ private slots:
       QVERIFY(w2.writeInline(trace.data(), &err));
       QVERIFY(!w2.finish(0.0, 1.0, 1, &err)); // 少一条
       QVERIFY(err.contains(QStringLiteral("未写满")));
+      // F1-6：finish 失败已关闭文件，abort 仍须按契约删除残件。
+      w2.abort();
+      QVERIFY(!QFileInfo::exists(tempDir_.filePath(QStringLiteral("vol_short.sattr"))));
     }
     {
       SattrVolumeWriter w3;

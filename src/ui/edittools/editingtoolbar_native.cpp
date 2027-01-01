@@ -451,7 +451,7 @@ bool PaleoEditingToolbar::activateNativeTool( QAction *action, Tool toolEnum )
   tool->setProperty( "paleo-action", QVariant::fromValue( action ) );
   tool->setAction( action );
   mCanvas->setCurrentLayer( target );
-  installTool( tool );
+  installTool( tool, target );
   return true;
 }
 

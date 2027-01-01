@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 # Windows 控制台缺省 cp1252 无法编码中文输出（CI 上 UnicodeEncodeError 即
 # 失败）——与 tools/check_layering.py 同款守卫。
 if hasattr(sys.stdout, "reconfigure"):
@@ -128,7 +130,7 @@ def run(src_dir):
     violations = []
     scanned = 0
     for path in sorted(root.rglob("*")):
-        if path.suffix not in (".cpp", ".h", ".hpp"):
+        if path.suffix not in CPP_EXTENSIONS:
             continue
         if "vendor" in path.parts:
             continue
@@ -161,6 +163,16 @@ def selftest():
     expected = {("setText", "未翻译"), ("setText", "raw"), ("QLabel", "标题"),
                 ("setTabText", "页签"), ("QMessageBox", "警告")}
     ok = found == expected
+    # F9-4：.cc/.cxx/.hpp 等非 .cpp/.h 扩展名同样进入 run() 扫描面。
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "u.cc").write_text('l->setText("未翻译cc");\n', encoding="utf-8")
+        (Path(td) / "v.cxx").write_text('l->setText("未翻译cxx");\n', encoding="utf-8")
+        (Path(td) / "w.hpp").write_text('l->setText("未翻译hpp");\n', encoding="utf-8")
+        run_lits = {(v[2], v[3]) for v in run(td)}
+        for lit in ("未翻译cc", "未翻译cxx", "未翻译hpp"):
+            if ("setText", lit) not in run_lits:
+                print(f"selftest: run() 未扫描扩展名夹具 {lit}", file=sys.stderr)
+                ok = False
     if not ok:
         print(f"selftest mismatch: found={found} expected={expected}", file=sys.stderr)
     return ok

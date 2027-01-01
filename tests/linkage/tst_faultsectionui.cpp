@@ -118,6 +118,8 @@ private slots:
     void pickUndoRemovesStickAndOverlay();
     void standaloneFaultSegmentUndo();
     void arbitrarySectionIdentityIsStable();
+    void faultStickOverlayFollowsStickDomainNotAxisUnit();
+    void arbitraryExtractionFailureClearsStaleState();
     void selectionHighlightOnCanvas();
     void panelTreeAndCutIntent();
     void fullLoopSaveAndReopenRestores();
@@ -303,6 +305,88 @@ void TestFaultSectionUi::arbitrarySectionIdentityIsStable()
     QCOMPARE(m_ctl.faultSet().sticksForSection(other).size(), 0);
     QCOMPARE(dock->canvas()->faultStickOverlays().size(), 0);
 
+    delete dock;
+}
+
+// F7-3：棒叠加不按 UI 轴单位（verticalUnit 只是刻度显示）过滤；画布拾取
+// 恒记 TWT 域，Depth 域棒随自身 verticalDomain 携带回显（绘制侧换算 TWT）。
+void TestFaultSectionUi::faultStickOverlayFollowsStickDomainNotAxisUnit()
+{
+    auto *dock = makeIlDock();
+    dock->addFaultFromCanvas(kStickPoints);
+    QCOMPARE(dock->canvas()->faultStickOverlays().size(), 1);
+    QCOMPARE(dock->canvas()->faultStickOverlays().at(0).verticalDomain,
+             VerticalDomain::TwtMs);
+
+    // 深度单位模式：已有 TWT 棒仍显示；新拾取棒（pixelToTime 仍为 TWT）也显示。
+    dock->canvas()->setVerticalUnit(seismic::SectionVerticalUnit::DepthMeters);
+    const QVector<QPair<double, double>> second = {{0.0, 200.0}, {1.0, 420.0}};
+    dock->addFaultFromCanvas(second);
+    QCOMPARE(dock->canvas()->faultStickOverlays().size(), 2);
+    QCOMPARE(dock->canvas()->faultStickOverlays().at(1).verticalDomain,
+             VerticalDomain::TwtMs);
+
+    // 深度域棒（FaultSet 序列化/外部写入）：两种轴单位下都回显，域随棒携带。
+    FaultStick deep;
+    deep.section.kind = FaultSectionRef::Inline;
+    deep.section.index = 120;
+    deep.section.displayName = QStringLiteral("IL 120");
+    deep.points = {{0.0, 500.0}, {1.0, 600.0}};
+    deep.verticalDomain = VerticalDomain::Depth;
+    const auto added = m_ctl.addStick(deep);
+    QVERIFY(!added.first.isEmpty());
+    QCOMPARE(dock->canvas()->faultStickOverlays().size(), 3);
+    bool hasDepth = false;
+    for (const auto &d : dock->canvas()->faultStickOverlays())
+        if (d.verticalDomain == VerticalDomain::Depth)
+        {
+            hasDepth = true;
+            QCOMPARE(d.points, deep.points);
+        }
+    QVERIFY(hasDepth);
+
+    // 切回 TWT 轴单位并触发刷新：深度棒不得被过滤掉。
+    dock->canvas()->setVerticalUnit(seismic::SectionVerticalUnit::TwoWayTimeMs);
+    m_ctl.selectFaults({added.first}, QStringLiteral("fault_panel"));
+    QCOMPARE(dock->canvas()->faultStickOverlays().size(), 3);
+    delete dock;
+}
+
+// F7-4：任意线提取失败须与切片失败路径对齐——清旧图 + 原因态、回滚预置的
+// 任意线身份/路线、刷新解释叠加，失败后不再有任意线剖面身份可拾取断层。
+void TestFaultSectionUi::arbitraryExtractionFailureClearsStaleState()
+{
+    const QString sgy = m_dir->filePath("arbfail.sgy");
+    QVERIFY2(writeTestSegy(sgy, 6, 6, 64), "写测试 SEG-Y");
+    auto volume = std::make_shared<seismic::SgyVolume>();
+    std::string loadErr;
+    QVERIFY2(volume->Load(sgy.toStdString(), loadErr), loadErr.c_str());
+
+    seismic::SeismicTaskService svc(nullptr); // 无任务池：任意线提取同步失败
+    auto *dock = new seismic::SeismicSectionDockWidget;
+    dock->setTaskService(&svc);
+    dock->setFaultController(&m_ctl);
+
+    // 旧剖面（IL 120）已有图像与身份：模拟此前成功显示的切片。
+    dock->canvas()->setSectionData(makeSlice(8, 64));
+    dock->canvas()->setSectionRef(inlineRef(120, 2000, 2007));
+    QVERIFY(dock->canvas()->hasData());
+
+    const std::vector<glm::ivec2> path = {{1000, 2000}, {1002, 2003}};
+    QSignalSpy doneSpy(dock, &seismic::SeismicSectionDockWidget::sectionExtractionFinished);
+    dock->extractSectionFromVolumeAsync(volume, path, QStringLiteral("任意线A"));
+    QCOMPARE(doneSpy.size(), 1); // 同步失败回调
+    QVERIFY(!doneSpy.takeFirst().at(0).toBool());
+
+    QVERIFY(!dock->canvas()->hasData());          // 旧切片图不再冒充失败结果
+    QVERIFY(!dock->canvas()->noDataReason().isEmpty());
+    QVERIFY(dock->currentSectionTitle().contains(QStringLiteral("失败")));
+    paleo::fault::FaultSectionRef section;
+    QVERIFY(!dock->currentFaultSection(&section)); // 失败路径不再是剖面身份
+    QVERIFY(dock->currentPathPoints().empty());
+    QVERIFY(!dock->hasRoute());
+    dock->addFaultFromCanvas(kStickPoints);
+    QCOMPARE(m_ctl.faultSet().faultCount(), 0);    // 无身份 → 拾取被拒
     delete dock;
 }
 

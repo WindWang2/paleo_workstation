@@ -5,7 +5,7 @@ Milestone 5 Quality Gate (R5, Acceptance Criteria)
 
 Checks:
   1. 0 未翻译项：无 <translation type="unfinished">，无缺失/空白 <translation> 节点（源文非空时）。
-  2. 100% 占位符多重集恒等：源文与译文中 %1..%9 与 %n 出现频次完全一致（Multiset equality）。
+  2. 100% 占位符多重集恒等：源文与译文中 %1..%99（1–2 位）与 %n 出现频次完全一致（Multiset equality）。
   3. 术语表零冲突与正向抽检：
      - 术语表规范完备性：glossary-zh-CN.md 存在且包含 >=120 条地质/桌面专业术语。
      - 绝对禁用词命中：禁止出现 25 项硬裁决明令禁止的误译/假朋友。
@@ -49,8 +49,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TS_PATH = REPO_ROOT / "translations" / "paleo_zh_CN.ts"
 DEFAULT_GLOSSARY_PATH = REPO_ROOT / "translations" / "glossary-zh-CN.md"
 
-# 占位符匹配正则：%1 到 %9 以及 %n
-PLACEHOLDER_RE = re.compile(r'%[1-9]|%n')
+# 占位符匹配正则：Qt 占位符 %1..%99（1–2 位，无前导零）以及 %n
+PLACEHOLDER_RE = re.compile(r'%[1-9][0-9]?|%n')
 
 # 行业权威裁决绝对禁用词汇（源自 translations/glossary-zh-CN.md 第2节硬裁决与第3节主表）
 BANNED_TERMS = [
@@ -387,6 +387,21 @@ def selftest() -> int:
             '<context><name>TestCtx</name><message><source>Save &amp;&amp; &amp;Close</source><translation>保存并关闭</translation></message></context>',
             "accelerator_mismatch"
         ),
+        (
+            "17. 多位数占位符 %10 误写为 %1 不得判等",
+            '<context><name>TestCtx</name><message><source>%7%8%9%10</source><translation>%7%8%9%1</translation></message></context>',
+            "placeholder_mismatch"
+        ),
+        (
+            "18. 单占位符 %1 误写为多位数 %10 不得判等",
+            '<context><name>TestCtx</name><message><source>Open file %1</source><translation>打开文件 %10</translation></message></context>',
+            "placeholder_mismatch"
+        ),
+        (
+            "19. 多位数占位符 %10 正确对应不误报",
+            '<context><name>TestCtx</name><message><source>Range %1 to %10</source><translation>范围 %1 至 %10</translation></message></context>',
+            None
+        ),
     ]
 
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -614,7 +629,7 @@ def main(argv=None) -> int:
     print("\n[2/3] 参数占位符恒等检查:")
     print(f"  - 包含占位符消息数: {placeholder_messages}")
     print(f"  - 占位符多重集不匹配数: 0")
-    print("  -> PASS: 100% 占位符多重集恒等 (%1..%9, %n)")
+    print("  -> PASS: 100% 占位符多重集恒等 (%1..%99, %n)")
 
     print("\n[3/3] 地质与桌面术语表合规性审计:")
     print(f"  - 术语表词条数: {glossary_terms} (>= 120 要求达成)")

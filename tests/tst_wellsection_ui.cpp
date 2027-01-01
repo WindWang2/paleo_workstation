@@ -4,6 +4,7 @@
 #include <QtTest>
 #include <QApplication>
 #include <QDir>
+#include <QFontMetricsF>
 #include <QGraphicsView>
 #include <QLabel>
 #include <QListWidget>
@@ -1561,6 +1562,50 @@ class TestWellSectionUi : public QObject
       // 越界方向键不动。
       QTest::keyClick(header, Qt::Key_Right);
       QCOMPARE(header->focusedColumn(), 2);
+    }
+
+    // F7-6：多曲线道版头高度须容纳 N 个等分子格各自完整的 name+scale
+    // 行数（N × 每曲线最大行数），不得按 sum/N 少算致子格高度不足、题注
+    // 被 cell clip 裁切。
+    void multiCurveHeaderHeightFitsSubCells()
+    {
+      SelectionContext ctx;
+      WellSectionPanel panel(&ctx);
+      wellsection::SectionTemplate tpl;
+      wellsection::TrackSpec multi;
+      multi.kind = wellsection::TrackKind::Curve;
+      multi.width = 24; // 最窄道宽：题注段均超宽（仅 elide 不合并）
+      for (const char *mn : {"A", "B"})
+      {
+        wellsection::CurveStyle cs;
+        cs.mnemonic = QLatin1String(mn);
+        // '/' 前断行：4 段题注各占 1 行 + 刻度 1 行 = 每曲线 5 行。
+        cs.label = QStringLiteral("AAAAAA/BBBBBB/CCCCCC/DDDDDD");
+        cs.min = 0.0;
+        cs.max = 100.0;
+        multi.curves << cs;
+      }
+      tpl.tracks << multi;
+      panel.setSectionTemplate(tpl);
+      panel.setSection(wells4());
+      auto *header = panel.findChild<wellsectionui::HeaderWidget *>(
+          QStringLiteral("wellSectionHeader"));
+      QVERIFY(header);
+
+      QFont f;
+      f.setPointSize(PaleoTheme::tokens().labelPt);
+      const QFontMetricsF fm(f);
+      const int perCurveLines = 5;
+      const int required =
+          int(std::ceil(26.0 + 2 * perCurveLines * fm.lineSpacing() + 8));
+      QVERIFY2(header->headerHeight() >= required,
+               qPrintable(QStringLiteral("headerHeight %1 < required %2")
+                              .arg(header->headerHeight())
+                              .arg(required)));
+      // 旧公式 sum(ceil(5/2)+ceil(5/2)) 只算 6 行，严格低于子格所需的 10 行。
+      const int oldFormula =
+          int(std::ceil(26.0 + 6 * fm.lineSpacing() + 8));
+      QVERIFY(header->headerHeight() > oldFormula);
     }
 
     // opt-02（L/U2）：版头右键「从剖面移除」按井 id 锚定——popup 存续期间

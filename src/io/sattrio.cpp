@@ -312,6 +312,8 @@ bool SattrVolumeWriter::begin(const QString &path, const SattrVolumeInfo &info,
     setError(error, QStringLiteral("无法写属性体文件 %1").arg(path));
     return false;
   }
+  targetPath_ = path;
+  ownsTarget_ = true;
   QDataStream ds(&file_);
   ds.setByteOrder(QDataStream::LittleEndian);
   ds.writeRawData("SATV", 4);
@@ -335,6 +337,8 @@ bool SattrVolumeWriter::begin(const QString &path, const SattrVolumeInfo &info,
                              .arg(path, file_.errorString()));
     file_.close();
     QFile::remove(path); // begin 失败不留截断残件
+    targetPath_.clear();
+    ownsTarget_ = false;
     return false;
   }
   return true;
@@ -376,14 +380,16 @@ bool SattrVolumeWriter::writeInline(const float *values, QString *error)
 
 void SattrVolumeWriter::abort()
 {
-  // #890：begin 已 Truncate 目标，abort 时残件不可用——删掉，不留半截体。
+  // #890 / F1-6：begin 已 Truncate 目标，abort 时残件不可用——删掉，不留半截体。
+  // finish 失败分支已 close file_，故按 targetPath_/ownsTarget_ 清理而不是
+  // 只看 isOpen()；finish 成功即释放所有权，abort 不删完整产物。
   // 调用方仍应写 staging 路径（.partial）再替换，见 sattrio.h。
   if (file_.isOpen())
-  {
-    const QString path = file_.fileName();
     file_.close();
-    QFile::remove(path);
-  }
+  if (ownsTarget_ && !targetPath_.isEmpty())
+    QFile::remove(targetPath_);
+  targetPath_.clear();
+  ownsTarget_ = false;
   block_.clear();
   writtenIl_ = 0;
 }
@@ -400,11 +406,14 @@ bool SattrVolumeWriter::finish(double valueMin, double valueMax,
   {
     setError(error, QStringLiteral("SATV 未写满（%1/%2 条 inline）")
                         .arg(writtenIl_).arg(info_.nIl));
-    file_.close();
+    abort(); // 失败收尾：关闭并删除残件（abort 契约不依赖 file_ 仍打开）
     return false;
   }
   if (!flushBlock(error))
+  {
+    abort();
     return false;
+  }
   // EOF footer：统计值在扫描尾部才可知（头不预写假值）。
   char footer[24];
   qToLittleEndian<double>(valueMin, footer);
@@ -413,7 +422,7 @@ bool SattrVolumeWriter::finish(double valueMin, double valueMax,
   if (file_.write(footer, sizeof(footer)) != sizeof(footer))
   {
     setError(error, QStringLiteral("SATV footer 写入失败：%1").arg(file_.fileName()));
-    file_.close();
+    abort();
     return false;
   }
   // flush 失败 = 落盘失败：与 writeSattrSection 的发布检查同口径，不向
@@ -422,10 +431,12 @@ bool SattrVolumeWriter::finish(double valueMin, double valueMax,
   {
     setError(error, QStringLiteral("SATV 刷盘失败：%1（%2）")
                          .arg(file_.fileName(), file_.errorString()));
-    file_.close();
+    abort();
     return false;
   }
   file_.close();
+  targetPath_.clear();
+  ownsTarget_ = false;
   return true;
 }
 

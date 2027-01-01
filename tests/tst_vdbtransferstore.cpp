@@ -45,6 +45,7 @@ VdbTransferRecord sampleRecord()
   record.submitLogIds = {QStringLiteral("SL-1"), QStringLiteral("SL-2")};
   record.resourceId = QStringLiteral("R-42");
   record.fileId = QStringLiteral("F-77");
+  record.multipartFileId = QStringLiteral("MP-9");
   record.sha256 = QStringLiteral("0123456789abcdef");
   record.bytes = 987654321LL;
   record.stagingPath = QStringLiteral(".paleo/staging/R-42/F-77");
@@ -74,6 +75,7 @@ void compareRecords(const VdbTransferRecord &actual, const VdbTransferRecord &ex
   QCOMPARE(actual.submitLogIds, expected.submitLogIds);
   QCOMPARE(actual.resourceId, expected.resourceId);
   QCOMPARE(actual.fileId, expected.fileId);
+  QCOMPARE(actual.multipartFileId, expected.multipartFileId);
   QCOMPARE(actual.sha256, expected.sha256);
   QCOMPARE(actual.bytes, expected.bytes);
   QCOMPARE(actual.stagingPath, expected.stagingPath);

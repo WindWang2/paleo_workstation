@@ -417,7 +417,7 @@ void PaleoMainWindow::updateUndoProjectGate(bool readOnly)
     m_impl->m_shellHooks->runReadOnlyHooks(readOnly);
   if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->contextToolbar()) {
     auto *ctxTb = m_impl->m_workbenchShell->contextToolbar();
-    ctxTb->setEditState(ctxTb->isEditing(), readOnly);
+    ctxTb->setProjectReadOnly(readOnly);
   }
 }
 
@@ -741,11 +741,6 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
                   [leafId, view, safeVw](const QString &changedId, LinkageChannel ch) {
                     if (safeVw && changedId == leafId) view->setLinkageChannel(ch);
                   });
-          if (vw->metaObject()->indexOfSignal("statusReadoutChanged(paleo::workspace::ViewStatusReadout)") >= 0 &&
-              m_impl->m_statusController) {
-            connect(vw, SIGNAL(statusReadoutChanged(paleo::workspace::ViewStatusReadout)),
-                    m_impl->m_statusController, SLOT(updateReadout(paleo::workspace::ViewStatusReadout)));
-          }
           const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
           QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] { if (!ownsSelf) delete view; });
           return vw;

@@ -49,6 +49,11 @@ AiChatController::AiChatController(QObject *parent)
                 call.argumentsJson.toUtf8().size() > kMaxToolArgumentBytes ||
                 call.id.size() > 256 || call.name.size() > 128)
               m_roundRejected = true;
+            if (call.argumentsMalformed) {
+              m_roundRejected = true;
+              if (m_roundRejectCode.isEmpty())
+                m_roundRejectCode = QStringLiteral("malformed_arguments");
+            }
             if (m_roundRejected)
               return;
             if (!call.id.isEmpty()) {
@@ -548,6 +553,7 @@ void AiChatController::sendRound() {
   const auto sequence = m_turnSequence;
   ++m_modelRound;
   m_roundRejected = false;
+  m_roundRejectCode.clear();
   m_streamToolCalls = 0;
   m_providerCalls.clear();
   ChatMessage placeholder; // 流式增量往这条上累积

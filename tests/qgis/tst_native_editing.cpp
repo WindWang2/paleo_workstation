@@ -22,6 +22,8 @@
 #include "qgis/qgiseditingservice.h"
 #include "qgis/faciespartitioneditor.h"
 #include "qgis/faciespartitionstate.h"
+#include "qgis/qgisnativelayerops.h"
+#include "metadata/paleoprojectstore.h"
 
 #include <gdal_priv.h>
 
@@ -701,6 +703,43 @@ private slots:
     QCOMPARE(poly->featureCount(), 1);
     QCOMPARE(wktOf(poly, 1).isEmpty(), false);
     delete poly;
+  }
+
+  void nativeToggleEditingRoutesThroughService()
+  {
+    PaleoProjectStore store;
+    QgisEditingService svc(&store);
+    auto *layer = memLayer(QStringLiteral("Point"), QStringLiteral("toggle"));
+    QVERIFY(layer && layer->isValid());
+    QString msg;
+
+    // 开始编辑：经编辑服务登记 busy 与服务会话。
+    QVERIFY2(QgisNativeLayerOps::toggleVectorEditing(layer, nullptr, nullptr, &msg, &svc),
+             qPrintable(msg));
+    QVERIFY(layer->isEditable());
+    QVERIFY(svc.isServiceSession(layer));
+    QString busyReason;
+    QVERIFY2(store.layerBusy(layer->id(), &busyReason), "edit session must mark busy");
+    QCOMPARE(busyReason, QStringLiteral("edit — %1").arg(QObject::tr("正在编辑")));
+
+    // 结束编辑（offscreen 无询问直接提交）：释放 busy、移出服务会话并发出 editCommitted。
+    QSignalSpy committed(&svc, &QgisEditingService::editCommitted);
+    QVERIFY2(QgisNativeLayerOps::toggleVectorEditing(layer, nullptr, nullptr, &msg, &svc),
+             qPrintable(msg));
+    QVERIFY(!layer->isEditable());
+    QVERIFY(!store.layerBusy(layer->id()));
+    QVERIFY(!svc.isServiceSession(layer));
+    QCOMPARE(committed.count(), 1);
+
+    // 服务会话期间经右键动作结束也必须释放 busy，后续 beginEdit 不被拒绝。
+    QVERIFY2(svc.beginEdit(layer), "service beginEdit must succeed after toggle-off");
+    QVERIFY(store.layerBusy(layer->id()));
+    QVERIFY2(QgisNativeLayerOps::toggleVectorEditing(layer, nullptr, nullptr, &msg, &svc),
+             qPrintable(msg));
+    QVERIFY(!store.layerBusy(layer->id()));
+    QVERIFY2(svc.beginEdit(layer), "busy edit mark must be released by toggle-off");
+    QVERIFY(svc.rollbackEdit(layer));
+    delete layer;
   }
 };
 

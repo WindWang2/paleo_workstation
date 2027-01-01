@@ -14,6 +14,11 @@ bool WellCompositePanel::event(QEvent *event) {
   if (event->type() == PinDeleteEvent::eventType()) {
     const int index = static_cast<const PinDeleteEvent *>(event)->index();
     if (m_canvas) {
+      if (readOnlyActive()) {
+        if (m_lblStatus)
+          m_lblStatus->setText(readOnlyMessage());
+        return true;
+      }
       QList<DepthPin> next = m_canvas->pins();
       if (DepthTools::removePinAt(&next, index)) {
         m_canvas->setPins(next);

@@ -295,16 +295,16 @@ LowFreqModelResult lowFreqImpedance(const LowFreqModelInput &input)
     std::vector<float> bufA(std::size_t(input.nS));
     for (LowFreqWellTrace &w : r.smoothedWells)
     {
-      std::vector<unsigned char> valid;
-      if(!w.xSamples.empty()){
-        valid.resize(size_t(input.nS));for(int i=0;i<input.nS;++i)valid[size_t(i)]=std::isfinite(w.impedance[size_t(i)]);
-      }
-      if(!w.xSamples.empty())for(int i=0;i<input.nS;++i)
-        if(!valid[size_t(i)]||!std::isfinite(w.xSamples[size_t(i)])||!std::isfinite(w.ySamples[size_t(i)]))w.impedance[size_t(i)]=kNan;
+      // 缺失样（含直井）平滑前剔除、平滑后恢复 NaN，避免被邻样均值伪造。
+      const bool moving = !w.xSamples.empty();
+      std::vector<unsigned char> valid(std::size_t(input.nS), 0);
+      for (int i = 0; i < input.nS; ++i)
+        valid[std::size_t(i)] = std::isfinite(w.impedance[std::size_t(i)]) && (!moving ||
+            (std::isfinite(w.xSamples[std::size_t(i)]) && std::isfinite(w.ySamples[std::size_t(i)])));
+      for (int i = 0; i < input.nS; ++i) if (!valid[std::size_t(i)]) w.impedance[std::size_t(i)] = kNan;
       lowCutMovingAverage(w.impedance.data(), input.nS, half, bufA.data());
       w.impedance = bufA;
-      if(!w.xSamples.empty())for(int i=0;i<input.nS;++i)
-        if(!valid[size_t(i)]||!std::isfinite(w.xSamples[size_t(i)])||!std::isfinite(w.ySamples[size_t(i)]))w.impedance[size_t(i)]=kNan;
+      for (int i = 0; i < input.nS; ++i) if (!valid[std::size_t(i)]) w.impedance[std::size_t(i)] = kNan;
     }
     r.ok = true;
     return r;

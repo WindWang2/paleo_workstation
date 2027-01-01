@@ -300,10 +300,18 @@ struct VdbTransferRecord {
   QStringList submitLogIds;
   QString resourceId;    // 资源号；上传记录首次生成后固定，重试沿用
   QString fileId;
+  // 分片上传未合并的会话文件号：重试时作 existingFileId 续传；fileId 仍空，避免被当成已传完跳过。
+  QString multipartFileId;
   QString sha256;
   qint64 bytes = 0;
   QString stagingPath;   // 本地暂存路径（工程相对）
   QString assetId, versionId, wellId;
+  // 上传条目编辑框里用户可改的输入（重试重新生成出站文件时需原样回填）：
+  QString description;
+  QString uploadObjectType;
+  QString strataLevel;
+  double bottomMd = 0;
+  bool hasBottomMd = false;
   VdbTransferStage stage = VdbTransferStage::Queued;
   QString errorType, errorText;
   bool unitAssumed = true; // “单位按标准档案假定”

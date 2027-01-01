@@ -12,6 +12,7 @@
 #include "../../qgis/layervocabulary.h"
 #include "../../qgis/qgislayerorganizer.h"
 #include "../../qgis/qgislayerservice.h"
+#include "../../qgis/qgisprojectservice.h"
 #include "../../services/errorhub.h"
 #include "../notifications/paleonotify.h"
 #include "../shortcuts/shortcutcatalog.h"
@@ -515,7 +516,10 @@ void LayerTreePanel::refreshNativeMenuActions()
   m_nativeMenuActions = QgisNativeLayerOps::populateNativeLayerActions(
       m_menu, m_view, m_canvas, m_project, this, true, false,
       [this](const QString &msg) { emit layerActionFeedback(msg); },
-      [this] { emit liveStylingRequested(); });
+      [this] { emit liveStylingRequested(); },
+      (m_layerService && m_layerService->projectService())
+          ? m_layerService->projectService()->editingService()
+          : nullptr);
 }
 
 int LayerTreePanel::currentNodeIndex(int *siblingCount) const

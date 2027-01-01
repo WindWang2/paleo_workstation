@@ -9,10 +9,13 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QThread>
 
@@ -103,7 +106,7 @@ protected:
     if (!upload) return FakeWorkflow::catalogDatasets(gw, upload, packageId, out);
     if (uploadCatalogError.has()) return uploadCatalogError;
     out->clear();
-    for (const char *code : {"VDB_1", "VDB_4", "VDB_16", "VDB_5"}) {
+    for (const char *code : {"VDB_1", "VDB_4", "VDB_16", "VDB_5", "VDB_313"}) {
       VdbDataset dataset;
       dataset.typeCode = QLatin1String(code);
       dataset.typeId = QStringLiteral("upload-") + QLatin1String(code);
@@ -296,6 +299,53 @@ QString textOf(const VdbWireRecord &record, const char *field) {
   const VdbWireValue *value = record.value(QLatin1String(field));
   return value ? value->text : QString();
 }
+
+// 分片上传的最小 HTTP 桩：只认上传用到的三个端点（外加取票）。
+class MultipartStubServer : public QObject {
+public:
+  using Handler = std::function<QByteArray(const QByteArray &path, const QByteArray &body)>;
+  explicit MultipartStubServer(Handler handler) : m_handler(std::move(handler)) {
+    connect(&m_server, &QTcpServer::newConnection, this, [this] {
+      while (QTcpSocket *sock = m_server.nextPendingConnection()) {
+        auto buf = std::make_shared<QByteArray>();
+        connect(sock, &QTcpSocket::readyRead, sock, [this, sock, buf] {
+          *buf += sock->readAll();
+          const int headEnd = buf->indexOf("\r\n\r\n");
+          if (headEnd < 0) return;
+          const QList<QByteArray> lines = buf->left(headEnd).split('\n');
+          int length = 0;
+          for (const QByteArray &line : lines) {
+            const int colon = line.indexOf(':');
+            if (colon > 0 && line.left(colon).trimmed().toLower() == "content-length")
+              length = line.mid(colon + 1).trimmed().toInt();
+          }
+          if (buf->size() < headEnd + 4 + length) return;
+          const QList<QByteArray> start = lines.first().trimmed().split(' ');
+          if (start.size() < 2) return;
+          const QByteArray body = buf->mid(headEnd + 4, length);
+          buf->clear();
+          const QByteArray payload = m_handler(start.at(1), body);
+          QByteArray out("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ");
+          out += QByteArray::number(payload.size()) + "\r\nConnection: close\r\n\r\n" + payload;
+          sock->write(out);
+          sock->disconnectFromHost();
+        });
+        connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+      }
+    });
+  }
+  bool start() { return m_server.listen(QHostAddress::LocalHost, 0); }
+  quint16 port() const { return m_server.serverPort(); }
+private:
+  QTcpServer m_server;
+  Handler m_handler;
+};
+
+QByteArray v28Envelope(const QJsonValue &data) {
+  return QJsonDocument(QJsonObject{{QStringLiteral("code"), 0}, {QStringLiteral("msg"), QString()},
+                                   {QStringLiteral("data"), data}})
+      .toJson(QJsonDocument::Compact);
+}
 } // namespace
 Q_DECLARE_METATYPE(VdbUploadResult)
 
@@ -328,6 +378,8 @@ private slots:
   void oversizedFileUsesChunkedMultipartUploadAndResumes();
   void extendedCatalogAssetsListPrepareAndBlockNoUpload();
   void outboundAssetConversionsAndSuffixes();
+  void failedConversionLeavesNoStagingAndRetryRegenerates();
+  void multipartFailurePersistsSessionAndResumes();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -1311,6 +1363,163 @@ void TestVdbExchangeWorkflowUpload::outboundAssetConversionsAndSuffixes() {
           pt.value(QStringLiteral("Longitude")).toDouble() < 117.0);
   QVERIFY(pt.value(QStringLiteral("Latitude")).toDouble() > 20.0 &&
           pt.value(QStringLiteral("Latitude")).toDouble() < 23.0);
+
+  // 4. 没有大地参考的 ASCII 层位：转换失败不留半成品文件（writtenCount == 0 分支）。
+  VdbExchangeWorkflow::OutboundSource unprojected;
+  unprojected.typeCode = QStringLiteral("VDB_313");
+  unprojected.well = QStringLiteral("T72");
+  unprojected.assetPath = hzPath;
+  const QString badOut = tmp.filePath(QStringLiteral("unprojected_313.json"));
+  const auto badRes = SuffixProbe::assetOut(unprojected, badOut);
+  QVERIFY(!badRes.hasValue());
+  QVERIFY(!QFileInfo::exists(badOut));
+}
+
+// 转换失败不留暂存半成品；重试不信任残留暂存文件，按工程当前状态重新生成后再上传。
+void TestVdbExchangeWorkflowUpload::failedConversionLeavesNoStagingAndRetryRegenerates() {
+  UploadHarness h;
+  importA1(h);
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString hzPath = tmp.filePath(QStringLiteral("T72_charisma"));
+  QFile hf(hzPath);
+  QVERIFY(hf.open(QIODevice::WriteOnly));
+  hf.write("INLINE : 1260 XLINE : 3588 354601.74687 2363381.81799 2788.42725\n");
+  hf.close();
+  DataImportService::ImportOptions options;
+  options.forceType = QStringLiteral("horizon");
+  QString error;
+  const QString assetId = h.project.service.importProjectFile(hzPath, options, &error);
+  QVERIFY2(!assetId.isEmpty(), qPrintable(error));
+  DataCatalog *catalog = h.project.service.catalog();
+  const auto version = catalog->currentVersion(assetId);
+  const QVariantMap extra{{QStringLiteral("vdb"), QVariantMap{{QStringLiteral("typeCode"), QStringLiteral("VDB_313")}}}};
+  QVERIFY(catalog->updateVersionExtra(version.id, extra, &error));
+  VdbExchangeWorkflow::Uploadable horizon;
+  for (const auto &row : listUploadableForTest(h.workflow, nullptr))
+    if (row.wellId == QStringLiteral("asset:") + assetId) horizon = row;
+  QVERIFY(horizon.available);
+  const auto prepared = h.workflow.prepareUpload({horizon});
+  QCOMPARE(prepared.items.size(), 1);
+
+  // 工程没有大地参考：ASCII 层位转换不出经纬度，转换失败。
+  const auto failed = runUpload(h.workflow, prepared.items);
+  QCOMPARE(failed.size(), 1);
+  QCOMPARE(failed.first().outcome, VdbUploadOutcome::Failed);
+  QCOMPARE(failed.first().errorType, QStringLiteral("Conversion"));
+  const VdbTransferRecord record = *h.store.find(failed.first().transferId);
+  QCOMPARE(record.stage, VdbTransferStage::Failed);
+  QVERIFY(!QFileInfo::exists(stagedPath(h, record))); // 失败转换不留半成品
+
+  // 模拟异常中断留下的陈旧暂存文件（空 JSON）。
+  QVERIFY(QDir().mkpath(QFileInfo(stagedPath(h, record)).absolutePath()));
+  {
+    QFile stale(stagedPath(h, record));
+    QVERIFY(stale.open(QIODevice::WriteOnly));
+    QCOMPARE(stale.write("[]\n"), qint64(3));
+  }
+  // 用户补设大地参考后重试：重新生成出站文件，而不是把残留的 [] 当成品上传。
+  auto georeference = std::make_shared<PaleoGeoreference>();
+  georeference->kind = QStringLiteral("crs");
+  georeference->sourceCrs = QStringLiteral("EPSG:32650");
+  georeference->targetCrs = QStringLiteral("EPSG:4326");
+  h.workflow.setProject(&h.facade, catalog, true, QStringLiteral("EPSG:32650"), 0, georeference.get());
+  const auto retried = runRetry(h.workflow, {record.id});
+  QCOMPARE(retried.size(), 1);
+  QVERIFY2(retried.first().outcome == VdbUploadOutcome::Succeeded,
+           qPrintable(retried.first().errorType + QStringLiteral(": ") + retried.first().message));
+  QCOMPARE(h.workflow.uploadedBodies.size(), 1);
+  const QJsonArray points = QJsonDocument::fromJson(h.workflow.uploadedBodies.first()).array();
+  QCOMPARE(points.size(), 1);
+  const QJsonObject point = points.first().toObject();
+  QCOMPARE(point.value(QStringLiteral("Strata_Name")).toString(), horizon.wellName.trimmed());
+  QVERIFY(point.value(QStringLiteral("Longitude")).toDouble() > 114.0);
+  QVERIFY(point.value(QStringLiteral("Latitude")).toDouble() > 20.0);
+}
+
+// 分片上传中途失败：已拿到的分片会话号落进记录；重试沿用它续传，不重传已上传分片、不另开会话。
+void TestVdbExchangeWorkflowUpload::multipartFailurePersistsSessionAndResumes() {
+  struct MultipartFake : public UploadFake {
+    using UploadFake::UploadFake;
+    qint64 ordinaryUploadLimit() const override { return 24; }
+    qint64 multipartChunkBytes() const override { return 12; }
+  };
+  BasicHarness<MultipartFake> h;
+  UploadHarness &uh = reinterpret_cast<UploadHarness &>(h);
+  importA1(uh);
+  const auto restore = qScopeGuard([before = h.workflow.settings()] { saveVdbConnectionSettings(before); });
+  int portRef = 0;
+  int partOneUploads = 0, partTwoFailures = 0, merges = 0;
+  QStringList stateBodies;
+  MultipartStubServer server([&](const QByteArray &path, const QByteArray &body) -> QByteArray {
+    if (path == "/getTicket") {
+      return v28Envelope(QJsonObject{{QStringLiteral("software"), QStringLiteral("PaleoLithofacies")},
+                                     {QStringLiteral("softwareVersion"), QStringLiteral("1.0.0")},
+                                     {QStringLiteral("domain"), QStringLiteral("http://127.0.0.1:%1").arg(portRef)},
+                                     {QStringLiteral("ticket"), QStringLiteral("tk-mp")}});
+    }
+    if (path == "/exchange/getMultipartlargefile") {
+      stateBodies.append(QString::fromUtf8(body));
+      return v28Envelope(QJsonObject{
+          {QStringLiteral("id"), QStringLiteral("mp-1")},
+          {QStringLiteral("isMerge"), false},
+          {QStringLiteral("parts"), QJsonArray{
+              QJsonObject{{QStringLiteral("partNumber"), 1}, {QStringLiteral("uploaded"), stateBodies.size() > 1}},
+              QJsonObject{{QStringLiteral("partNumber"), 2}, {QStringLiteral("uploaded"), false}},
+              QJsonObject{{QStringLiteral("partNumber"), 3}, {QStringLiteral("uploaded"), false}}}}});
+    }
+    if (path == "/exchange/multipartUploadlargefile") {
+      const int pos = body.indexOf("name=\"partNumber\"\r\n\r\n");
+      const int end = body.indexOf("\r\n", pos + 21);
+      const int partNo = pos < 0 || end < 0 ? 0 : body.mid(pos + 21, end - (pos + 21)).trimmed().toInt();
+      if (partNo == 1) ++partOneUploads;
+      if (partNo == 2 && partTwoFailures++ == 0)
+        return QByteArray(R"({"code":1,"msg":"part upload failed","data":null})");
+      return v28Envelope(true);
+    }
+    if (path == "/exchange/mergeChunkedfiles") {
+      ++merges;
+      return v28Envelope(true);
+    }
+    return v28Envelope(QJsonValue());
+  });
+  QVERIFY(server.start());
+  portRef = server.port();
+  VdbConnectionSettings settings;
+  settings.software = QStringLiteral("PaleoLithofacies");
+  settings.softwareVersion = QStringLiteral("1.0.0");
+  settings.baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(portRef);
+  settings.helperPort = portRef;
+  settings.developmentHttp = true;
+  settings.inactivityTimeoutMs = 5000;
+  h.workflow.applySettings(settings, true, {});
+  QCOMPARE(h.workflow.settings().baseUrl, settings.baseUrl);
+
+  const auto failed = runUpload(h.workflow, itemsOf(uh, {"VDB_4"}));
+  QCOMPARE(failed.size(), 1);
+  QCOMPARE(failed.first().outcome, VdbUploadOutcome::Failed);
+  const VdbTransferRecord interrupted = *h.store.find(failed.first().transferId);
+  QCOMPARE(interrupted.stage, VdbTransferStage::Failed);
+  QVERIFY(interrupted.fileId.isEmpty());
+  QCOMPARE(interrupted.multipartFileId, QStringLiteral("mp-1"));
+  QCOMPARE(stateBodies.size(), 1);
+  QVERIFY(!stateBodies.first().contains(QStringLiteral("fileId")));
+  QCOMPARE(partOneUploads, 1);
+  QCOMPARE(merges, 0);
+
+  const auto retried = runRetry(h.workflow, {interrupted.id});
+  QCOMPARE(retried.size(), 1);
+  QCOMPARE(retried.first().outcome, VdbUploadOutcome::Succeeded);
+  QCOMPARE(stateBodies.size(), 2);
+  QVERIFY(stateBodies.at(1).contains(QStringLiteral("\"fileId\":\"mp-1\"")));
+  QCOMPARE(partOneUploads, 1); // 第 1 片已上传：续传跳过
+  QCOMPARE(merges, 1);
+  const VdbTransferRecord done = *h.store.find(interrupted.id);
+  QCOMPARE(done.stage, VdbTransferStage::UploadSucceeded);
+  QCOMPARE(done.fileId, QStringLiteral("mp-1"));
+  QVERIFY(done.multipartFileId.isEmpty());
+  QCOMPARE(h.workflow.submitted.size(), 1);
+  QCOMPARE(h.workflow.submitted.first().fileIds, QStringList({QStringLiteral("mp-1")}));
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

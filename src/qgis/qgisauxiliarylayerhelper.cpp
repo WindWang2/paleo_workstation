@@ -2,6 +2,7 @@
 #include "qgisauxiliarylayerhelper.h"
 
 #include "constraintcrs.h"
+#include "onlinebasemap.h"
 #include "qgiscanvascontroller.h"
 #include "qgislayerorganizer.h"
 #include "qgislayerservice.h"
@@ -540,11 +541,13 @@ paleo::VoidResult QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgsProject *p
     return paleo::VoidResult::error(QStringLiteral("aux.invalid_xyz_url"), QObject::tr("XYZ 底图地址必须以 http:// 或 https:// 开头"));
   const QString name = title.trimmed().isEmpty() ? QObject::tr("XYZ 在线底图") : title.trimmed();
   const int zmax = std::clamp(maxZoom, 1, 22);
-  const QString encoded = QString::fromLatin1(QUrl::toPercentEncoding(url));
-  const QString uri = QStringLiteral("type=xyz&url=%1&zmax=%2&zmin=0").arg(encoded).arg(zmax);
-  auto layer = std::make_unique<QgsRasterLayer>(uri, name, QStringLiteral("wms"));
-  if (!layer->isValid())
-    return paleo::VoidResult::error(QStringLiteral("aux.xyz_create_failed"), QObject::tr("无法创建 XYZ 在线底图图层：%1").arg(name));
+  // 与在线底图预设共用建层配方：XYZ/wms URI 必须带 crs=EPSG:3857 与 format
+  // 空值占位（4.2.0 缺参 isValid() 拒载），wms 不可用时回退 GDAL_WMS provider。
+  std::unique_ptr<QgsMapLayer> layer(
+      paleo::onlinebasemap::createXyzLayer(name, url, zmax, nullptr));
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("aux.xyz_create_failed"),
+                                    QObject::tr("无法创建 XYZ 在线底图图层：%1").arg(name));
   layer->setCustomProperty(kPropPaleoId, QStringLiteral("aux.xyz.%1").arg(shortHashHex(url)));
   QgsMapLayer *raw = layer.release();
   QgsLayerTreeGroup *group = ensureReferenceGroup(project);

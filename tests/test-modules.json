@@ -314,6 +314,8 @@
     "tst_evidenceselection",
     "tst_faultsectionui",
     "tst_linkage",
+    "tst_timedepthbridge",
+    "tst_viewlinkage_bidirectional",
     "tst_viewlinkagehub"
   ],
   "metadata": [
@@ -532,10 +534,10 @@
     "tst_coordinateinputs",
     "tst_data_organization",
     "tst_datagraphpage",
+    "tst_datalist_contextmenu",
     "tst_dataops_incremental",
     "tst_dataops_ui_receipts",
     "tst_datapreview_documents",
-    "tst_workspace_dashboard",
     "tst_dataquery",
     "tst_decorations",
     "tst_docking",
@@ -592,6 +594,7 @@
     "tst_seismic_welltie",
     "tst_seismicattrui",
     "tst_seismicclusterpatches",
+    "tst_seismicsection_overlays",
     "tst_shapetools",
     "tst_shell_redesign_budget",
     "tst_singlefactor_constraintcrs",
@@ -620,6 +623,7 @@
     "tst_wellsiting_panel",
     "tst_workbench_chrome",
     "tst_workbench_p5_views",
+    "tst_workspace_dashboard",
     "tst_workspacecontextbar",
     "tst_workspacedocuments"
   ],

@@ -2292,6 +2292,7 @@
     "paleo_ui_docking_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/docking/ads_layout_sanitize.cpp",
         "src/ui/docking/dockhost.cpp",
         "src/ui/docking/dockhost.h",
         "src/ui/docking/shellwidgetregistry.cpp",

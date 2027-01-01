@@ -1,7 +1,9 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QApplication>
+#include <QColor>
 #include <QDoubleSpinBox>
+#include <QImage>
 #include <QSlider>
 #include <QToolButton>
 #include <QLabel>
@@ -303,6 +305,43 @@ private slots:
         QCOMPARE(canvas->sampleCount(), 80);
         QCOMPARE(canvas->startSampleMs(), 100.0);
         QCOMPARE(canvas->sampleIntervalMs(), 4.0f);
+    }
+
+    // F7-3：深度域断层棒绘制按棒自身 verticalDomain 经时深模型换算回 TWT
+    // （不是把米数直接当 TWT ms 投到 timeToPixelY）。
+    void testFaultStickDepthDomainDrawnViaTimeDepthModel() {
+        SeismicSectionCanvas canvas;
+        canvas.resize(800, 600);
+        SgySliceImage slice;
+        slice.width = 8;
+        slice.height = 64;
+        slice.valueMin = -1.0f;
+        slice.valueMax = 1.0f;
+        slice.values.assign(8 * 64, 0.0f);
+        canvas.setSectionData(slice, 2.0f, 0.0f);
+
+        SeismicSectionCanvas::FaultStickDisplay stick;
+        stick.points = {{0.0, 50.0}, {1.0, 50.0}};
+        stick.verticalDomain = paleo::fault::VerticalDomain::Depth;
+        canvas.setFaultStickOverlays({stick});
+
+        const double twt = canvas.timeDepthModel().DepthToTwtMs(50.0);
+        QVERIFY(std::abs(twt - 40.0) < 1e-6); // 默认 2500 m/s：50 m → 40 ms
+        const int x = qRound(canvas.traceToPixelX(3.5));
+        const int yDepth = qRound(canvas.timeToPixelY(twt));
+        const int yRaw = qRound(canvas.timeToPixelY(50.0));
+        QVERIFY(std::abs(yDepth - yRaw) >= 5);
+        const QImage img = canvas.grabCanvasImage();
+        const auto redNear = [&](int y) {
+            for (int dy = -3; dy <= 3; ++dy) {
+                if (y + dy < 0 || y + dy >= img.height()) continue;
+                const QColor c = img.pixelColor(x, y + dy);
+                if (c.red() > 180 && c.green() < 140 && c.blue() < 140) return true;
+            }
+            return false;
+        };
+        QVERIFY2(redNear(yDepth), "深度域棒未画在时深换算后的位置");
+        QVERIFY2(!redNear(yRaw), "深度域棒被当成 TWT 原始值绘制");
     }
 };
 

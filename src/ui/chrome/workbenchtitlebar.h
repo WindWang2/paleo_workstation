@@ -66,6 +66,7 @@ private:
   QToolButton *m_projectBtn = nullptr;
   QMenu *m_projectMenu = nullptr;
   QPointer<QMenu> m_basemapMenu;
+  QPointer<QMenu> m_basemapMirrorMenu;
   QLabel *m_unsavedLabel = nullptr;
   QWidget *m_dragArea = nullptr;
   QWidget *m_searchSlot = nullptr;

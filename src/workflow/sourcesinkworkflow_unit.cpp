@@ -121,18 +121,25 @@ paleo::VoidResult SourceSinkWorkflow::updateSourcePosition( const QString &sourc
   {
     if ( s.id == sourceId )
     {
+      const SourceFeature backup = s;
       s.point = localPoint;
       if ( m_nativeSession && m_nativeSession->isAttached() )
       {
         const paleo::VoidResult r = m_nativeSession->updateSourceGeometryAndProvenance( s );
         if ( !r )
+        {
+          s = backup;
           return r;
+        }
       }
       else
       {
         const paleo::VoidResult pr = persistWorkingCopy();
         if ( !pr )
+        {
+          s = backup;
           return pr;
+        }
       }
       setDirty( true );
       emit documentChanged();

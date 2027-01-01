@@ -569,6 +569,13 @@ void SeismicSectionAgentDisplay::onContentLoaded(quint64 request) {
     for (auto &pending : m_pending)
         if (!pending->settled && pending->dockRequest == request)
             matched.push_back(pending.get());
+    // F7-7：同步成功回调发生在 selectLine 把 pending 入 m_pending 之前——
+    // 补匹配 m_selectIntent（dockRequest 已由 onSliceRequest 绑定），由
+    // selectLine 的 settled 分支同步交付终态。
+    if (m_selectIntent && !m_selectIntent->settled &&
+        m_selectIntent->dockRequest == request &&
+        std::find(matched.begin(), matched.end(), m_selectIntent) == matched.end())
+        matched.push_back(m_selectIntent);
     for (PendingSelect *pending : matched)
         settle(pending, true, QStringLiteral("ready"), QString());
 }
@@ -582,6 +589,13 @@ void SeismicSectionAgentDisplay::onContentFailed(quint64 request, const QString 
     for (auto &pending : m_pending)
         if (!pending->settled && pending->dockRequest == request)
             matched.push_back(pending.get());
+    // F7-7：同步失败回调（如任务服务未连接）同样在 pending 入 m_pending 前
+    // 到达——匹配 m_selectIntent 让 selectLine 立即返回真实 extraction_failed
+    // 原因，不再等到 deadline 误报 select_timeout。
+    if (m_selectIntent && !m_selectIntent->settled &&
+        m_selectIntent->dockRequest == request &&
+        std::find(matched.begin(), matched.end(), m_selectIntent) == matched.end())
+        matched.push_back(m_selectIntent);
     for (PendingSelect *pending : matched)
         settle(pending, false, QStringLiteral("extraction_failed"), error);
 }

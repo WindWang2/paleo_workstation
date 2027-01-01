@@ -13,7 +13,7 @@
 #   check_qgis_spread.py --selftest              # 内置正/反夹具
 # 退出码：0 通过；1 有违规（--strict 另含可收缩条目）；2 参数/环境错。
 #
-# 扫描面：src/workflow/** 与 src/ui/** 的 .h/.cpp。qgis/、app/、selfcheck/
+# 扫描面：src/ 非视图各模块的 C/C++ 源码（F9-4 统一扩展名词表）。qgis/、app/、selfcheck/
 # 天然不在扫描面（封装层/组装根/测试壳 by design 豁免）；ui/workflow 内的
 # 逐文件豁免 = tools/layering_vocab.json 的 qgs_audit_whitelist（与
 # --qgs-audit 单点同源；缺省为空）∪ 脚本内 QGIS_SPREAD_EXTRA_WHITELIST
@@ -49,7 +49,6 @@ BASELINE = os.path.join(REPO, "tools", "qgis-spread-baseline.txt")
 # 从 workflow+ui 扩到全部非视图模块；新增面按 #539 初冻口径入基线。
 SCAN_DIRS = ("domain", "catalog", "io", "metadata", "services", "algorithms",
              "workflow", "linkage", "ai", "ui")
-SUFFIXES = (".h", ".cpp")
 
 # 逐文件豁免的脚本内补充面（与词表 qgs_audit_whitelist 取并集）。
 # 语义同 qgs_audit_whitelist：该文件的 Qgs 散布是已裁决例外。
@@ -57,6 +56,9 @@ QGIS_SPREAD_EXTRA_WHITELIST = set()
 
 # 外部 qgs 头：单点真源复用 check_layering.QGS_HEADER_RE（避免双份正则漂移）。
 from check_layering import QGS_HEADER_RE
+from check_module_sources import CPP_EXTENSIONS
+
+SUFFIXES = CPP_EXTENSIONS
 # Qgs 前缀符号（类/函数/枚举一律 Qgs 打头）：如 QgsVectorLayer、
 # QgsProject::instance()、qobject_cast<QgsRasterLayer *>、FID_NULL 之外的
 # QgsCsException 等。只匹配代码（注释与字符串先剥除）。Qgis:: 命名空间
@@ -90,7 +92,10 @@ def load_whitelist():
 def norm_include(file_dir, inc):
     """include 归一为 src/ 相对路径（与 check_layering.py 同口径，防 ../ 前缀
     绕过）；非 repo 内路径返回 None。顶层目录词表取 SCAN_DIRS + qgis + 全部
-    既有 src/ 顶层（保守：只要能解析到 repo 内就算 repo 边）。"""
+    既有 src/ 顶层（保守：只要能解析到 repo 内就算 repo 边）。
+
+    顶层目录前缀的 include 也须 normpath 后再返回，防 `ui/../qgis/x.h`
+    保留 `..` 导致首段误判（F9-3）。"""
     top_dirs = set()
     try:
         for d in os.listdir(SRC):
@@ -99,8 +104,9 @@ def norm_include(file_dir, inc):
     except OSError:
         top_dirs = set(SCAN_DIRS) | {"qgis"}
     if inc.startswith(tuple(d + "/" for d in top_dirs)):
-        return inc
-    cand = os.path.normpath(os.path.join(file_dir, inc))
+        cand = os.path.normpath(os.path.join(SRC, inc))
+    else:
+        cand = os.path.normpath(os.path.join(file_dir, inc))
     rel = os.path.relpath(cand, SRC)
     if rel.startswith(".."):
         return None
@@ -253,6 +259,9 @@ def selftest():
         put("ui/cast.cpp",
             '// 层：视图\n#include <memory>\n'
             'auto v = qobject_cast<QgsVectorLayer *>(p);\n')
+        # 正例 4（F9-4）：.cc/.cxx/.hpp 等扩展名同样进入散布扫描面。
+        put("workflow/inc_extra.cc",
+            '// 层：功能\n#include <qgsmaplayer.h>\n')
         # 反例 1：注释/字符串里的 Qgs 不算。
         put("ui/comment_only.cpp",
             '// 层：视图\n// QgsVectorLayer 仅注释\n'
@@ -261,13 +270,23 @@ def selftest():
         put("qgis/wrapper.h", '// 层：QGIS 封装\n#pragma once\n')
         put("ui/via_facade.cpp",
             '// 层：视图\n#include "../qgis/wrapper.h"\n')
+        # 反例 2b（F9-3）：顶层前缀 + `..` 归一后仍识别为 repo 封装头通道
+        #（封装头名为 qgs*.h 时，旧早退会把首段误判成 ui 而报直连）。
+        put("qgis/qgswrapper.h", '// 层：QGIS 封装\n#pragma once\n')
+        put("workflow/via_prefixed_wrapper.cpp",
+            '// 层：功能\n#include "ui/../qgis/qgswrapper.h"\n')
         # 反例 3：纯 Qt 文件。
         put("ui/plain.cpp", '// 层：视图\n#include <QWidget>\n')
+
+        if norm_include(os.path.join(tmp, "ui"), "ui/../io/x.h") != "io/x.h":
+            print("SELFTEST FAIL spread: 顶层前缀 ../ 必须归一（F9-3）")
+            failures += 1
 
         offenders, _ = collect_spread(set())
         expected = {"src/workflow/inc_direct.cpp",
                     "src/workflow/symbol_only.h",
-                    "src/ui/cast.cpp"}
+                    "src/ui/cast.cpp",
+                    "src/workflow/inc_extra.cc"}
         if offenders != expected:
             print(f"SELFTEST FAIL spread: 实得 {sorted(offenders)}，"
                   f"期望 {sorted(expected)}")
@@ -316,8 +335,8 @@ def selftest():
     if failures:
         print(f"selftest：{failures} 处夹具失败")
         return 1
-    print("selftest 通过：3 散布正例 + 3 反例 + 1 豁免 + 5 基线三态 + "
-          "2 词表夹具全部命中预期。")
+    print("selftest 通过：4 散布正例 + 4 反例 + 1 豁免 + 5 基线三态 + "
+          "2 词表夹具 + 1 路径归一夹具全部命中预期。")
     return 0
 
 

@@ -551,6 +551,18 @@ private slots:
     QVERIFY(!host.isPanelVisible(QStringLiteral("p")));
     QCOMPARE(maxSpy.count(), 1);
 
+    // F8-2：最大化期间保存布局不得把临时 Closed 状态写进布局，恢复后其余视图/面板仍打开。
+    const QByteArray savedWhileMaximized = host.saveLayout();
+    QVERIFY(!savedWhileMaximized.isEmpty());
+    QVERIFY(host.restoreLayout(savedWhileMaximized));
+    QTest::qWait(30);
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("a")).open);
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+
     QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
     QVERIFY(!host.isGroupMaximized());
     QVERIFY(host.viewState(QStringLiteral("b")).open);
@@ -581,6 +593,56 @@ private slots:
     QVERIFY(host.viewState(QStringLiteral("b2")).open);
     QVERIFY(host.viewState(QStringLiteral("c2")).open);
     QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+  }
+
+  void dockHostLegacyLayoutDropsEmptyAreasAndAdjustsSplitter() {
+    QMainWindow win;
+    win.resize(900, 600);
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    QLabel viewA(QStringLiteral("A"));
+    QLabel viewB(QStringLiteral("B"));
+    QLabel viewC(QStringLiteral("C"));
+    QVERIFY(host.addView(QStringLiteral("view:a"), QStringLiteral("A"), &viewA, {}, true, false));
+    QVERIFY(host.addView(QStringLiteral("view:b"), QStringLiteral("B"), &viewB, {}, true, false));
+    QVERIFY(host.addView(QStringLiteral("view:c"), QStringLiteral("C"), &viewC, {}, true, false));
+    win.show();
+    QTest::qWait(30);
+    QVERIFY(host.splitView(QStringLiteral("view:b"), QStringLiteral("view:a"), DockSide::Right));
+    QTest::qWait(30);
+
+    const QByteArray saved = host.saveLayout();
+    QVERIFY(!saved.isEmpty());
+    const bool compressed = !saved.startsWith("<?xml");
+    const QByteArray xml = compressed ? qUncompress(saved) : saved;
+    QVERIFY(xml.contains("QtAdvancedDockingSystem"));
+    const auto repack = [compressed](const QByteArray &raw) {
+      return compressed ? qCompress(raw, 9) : raw;
+    };
+
+    // F8-7：分屏 Area 的 Widget 全部退役后该 Area 应被丢弃，父 Splitter Count/Sizes
+    // 同步收紧；其余视图仍按原布局恢复。
+    QByteArray partial = xml;
+    partial.replace("Name=\"view.view:b\"", "Name=\"retiredDockB\"");
+    QVERIFY(partial != xml);
+    QVERIFY(host.restoreLayout(repack(partial)));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:a")).open);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).open);
+    QVERIFY(!host.viewState(QStringLiteral("view:b")).open);
+
+    // 全部 Area 清洗后为空：restoreLayout 必须返回 false 保留当前视图，不能假成功清空布局。
+    QByteArray allRetired = xml;
+    allRetired.replace("Name=\"view.view:a\"", "Name=\"retiredDockA\"");
+    allRetired.replace("Name=\"view.view:b\"", "Name=\"retiredDockB\"");
+    allRetired.replace("Name=\"view.view:c\"", "Name=\"retiredDockC\"");
+    QVERIFY(host.restoreLayout(saved));
+    QTest::qWait(30);
+    QVERIFY(!host.restoreLayout(repack(allRetired)));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:a")).open);
+    QVERIFY(host.viewState(QStringLiteral("view:b")).open);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).open);
   }
 
   void dockHostCorruptXmlFallbackAndReparentHooks() {

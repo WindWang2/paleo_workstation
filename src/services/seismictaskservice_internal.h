@@ -3,6 +3,7 @@
 
 #include "domain/result.h"
 #include "services/seismictaskservice.h"
+#include "services/paleotask.h"
 #include "Engine/Sdk.h"
 #include "Engine/Types.h"
 
@@ -60,5 +61,27 @@ paleo::VoidResult publishStagedAttrFile(const QString &writePath, const QString 
 bool writeProvSidecar(const QString &provPath, const QString &paramHash,
                       const QString &attrId, const QString &scope);
 QString readProvSidecarHash(const QString &provPath);
+
+// F5-8：失败结果统一回填——work 显式错误为空时取任务 errorText（runTaskBody
+// 捕获的异常文案），避免 UI 收到空失败提示。
+template <typename Result>
+Result withTaskError(Result result, const PaleoTask *task)
+{
+  if (result.error.isEmpty() && task)
+    result.error = task->errorText();
+  return result;
+}
+
+inline SeismicTaskService::SeismicAttrTimeSliceResult
+attrTimeSliceSubmitFailure(const SeismicTaskService::SeismicAttrTimeSliceResult &src)
+{
+  SeismicTaskService::SeismicAttrTimeSliceResult r; r.attrId = src.attrId; r.sampleIndex = src.sampleIndex;
+  r.error = QStringLiteral("任务提交失败"); return r;
+}
+inline SeismicTaskService::SeismicAttrVolumeResult
+attrVolumeSubmitFailure(const SeismicTaskService::SeismicAttrVolumeResult &src)
+{
+  SeismicTaskService::SeismicAttrVolumeResult r; r.attrId = src.attrId; r.error = QStringLiteral("任务提交失败"); return r;
+}
 
 } // namespace seismic

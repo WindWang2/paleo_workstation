@@ -337,7 +337,7 @@ void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &brid
   buildOutputMenu(bridge);
   applyDefaultMenuIcons();
   setViewContext(m_moduleId, m_viewTypeId, m_showSpatial);
-  setEditState(m_editing, m_readOnly);
+  applyEditState();
 }
 
 void WorkbenchContextToolbar::buildSpatialToolGroup(
@@ -763,7 +763,7 @@ void WorkbenchContextToolbar::bindActiveViewTracker(paleo::workspace::ActiveView
   QObject::disconnect(m_trackerActiveConn);
   QObject::disconnect(m_trackerUnregConn);
   m_activeViewTracker = tracker;
-  if (!m_activeViewTracker) return;
+  if (!m_activeViewTracker) { m_viewSessionActive = m_viewEditing = m_viewReadOnly = false; applyEditState(); return; }
   m_trackerActiveConn = connect(
       m_activeViewTracker, &paleo::workspace::ActiveViewTracker::activeViewChanged, this,
       [this](const QString &id, paleo::workspace::IPaleoView *v, const QString &) { syncFromTrackedView(id, v); });
@@ -772,6 +772,7 @@ void WorkbenchContextToolbar::bindActiveViewTracker(paleo::workspace::ActiveView
       [this](const QString &id) { clearCachedViewTools(id); });
   if (!m_activeViewTracker->activeViewId().isEmpty())
     syncFromTrackedView(m_activeViewTracker->activeViewId(), m_activeViewTracker->activeView());
+  else { m_viewSessionActive = m_viewEditing = m_viewReadOnly = false; applyEditState(); }
 }
 
 void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::workspace::IPaleoView *activeView) {
@@ -781,6 +782,8 @@ void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::
     setActiveViewTools(QString(), nullptr);
     setLinkageChannel(paleo::workspace::LinkageChannel::None);
     setViewContext(m_moduleId, QString(), false);
+    m_viewSessionActive = false; m_viewEditing = false; m_viewReadOnly = false;
+    applyEditState();
     return;
   }
   const QString vt = activeView->viewTypeId();
@@ -798,10 +801,10 @@ void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::
     m_cachedViewTools.insert(viewId, tool);
     connect(tool, &QObject::destroyed, this, [this, viewId] { m_cachedViewTools.remove(viewId); });
   }
-  if (const auto *s = activeView->editSession()) {
-    setEditState(s->editState() == paleo::workspace::ViewEditState::Editing,
-                 m_readOnly || s->editState() == paleo::workspace::ViewEditState::ReadOnly);
-  }
+  const auto *s = activeView->editSession();
+  m_viewSessionActive = s != nullptr; m_viewEditing = s && s->editState() == paleo::workspace::ViewEditState::Editing;
+  m_viewReadOnly = s && s->editState() == paleo::workspace::ViewEditState::ReadOnly;
+  applyEditState();
 }
 
 bool WorkbenchContextToolbar::isViewToolsVisible() const {
@@ -868,13 +871,20 @@ void WorkbenchContextToolbar::syncLeftHostSize() {
 }
 
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
-  m_editing = editing;
-  m_readOnly = readOnly;
+  m_baseEditing = editing;
+  m_projectReadOnly = readOnly;
+  applyEditState();
+}
+
+void WorkbenchContextToolbar::applyEditState() {
+  // 活动视图自带编辑会话时以会话状态为准，否则回落到外部（编辑工具条）状态；项目只读与会话只读分开保存。
+  m_editing = m_viewSessionActive ? m_viewEditing : m_baseEditing;
+  m_readOnly = m_projectReadOnly || (m_viewSessionActive && m_viewReadOnly);
   const bool isMapView = m_viewTypeId.isEmpty() ||
                          m_viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
   const bool isStrat = m_moduleId == QLatin1String("correlation") ||
                        m_viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
-  const bool showEdit = isMapView && !isStrat && editing && !readOnly;
+  const bool showEdit = isMapView && !isStrat && m_editing && !m_readOnly;
   if (m_spatialSlot)
     m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
   if (m_spatialDivider)

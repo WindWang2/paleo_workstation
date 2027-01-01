@@ -422,6 +422,7 @@ void Observer::startCommand() {
   }
   m_before.clear(); m_touched.clear(); m_deleted.clear(); m_added.clear(); m_kinds.clear(); m_cacheTouched.clear();
   m_nested.clear();
+  m_commandRecentBefore = m_recentBefore;
   m_macroOpen = true; m_commandDepth = 1;
   // Native primitive signals are emitted from QUndoCommand::redo(). Pushing
   // attributes from those signals would re-enter QUndoStack::push (undefined
@@ -628,6 +629,11 @@ void Observer::discardCommand() {
   auto *obsolete = new QUndoCommand;
   obsolete->setObsolete(true); m_layer->undoStack()->push(obsolete);
   m_touched.clear(); m_deleted.clear(); m_added.clear(); m_kinds.clear();
+  m_cacheTouched.clear(); m_before.clear();
+  m_recentBefore = m_commandRecentBefore;
+  // Undo restored the buffer while primitive slots were inhibited (m_finishing),
+  // so the identity index still misses restored features; rebuild lazily next use.
+  m_idsDirty = true;
 }
 void Observer::acknowledge() {
   m_initial.clear(); m_recentBefore.clear(); m_roots.clear();

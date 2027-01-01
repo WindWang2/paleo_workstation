@@ -115,6 +115,41 @@ private slots:
     layer->undoStack()->undo();
     QCOMPARE(geometryFingerprint(layer->getFeature(original.id())), geometryFingerprint(original));
   }
+  void destroyedDeleteCommandRestoresIdentityIndex() {
+    auto layer = polygons(); QString error;
+    auto *observer = Observer::attach(layer.get(), &error); QVERIFY2(observer, qPrintable(error));
+    const auto original = first(layer.get()); const auto identity = uid(original);
+    QVERIFY(!identity.isEmpty());
+    QVERIFY(layer->startEditing()); layer->selectByIds({original.id()});
+    layer->beginEditCommand("cancelled delete");
+    QVERIFY(layer->deleteFeature(original.id()));
+    layer->destroyEditCommand();
+    QVERIFY(layer->getFeature(original.id()).isValid());
+    QCOMPARE(uid(layer->getFeature(original.id())), identity);
+    // 撤销后的既有要素不得被身份索引误报为「已删除」。
+    QVERIFY2(observer->changes().isEmpty(), "destroyed delete must not leave a phantom deletion");
+    QVERIFY(!observer->hasUnpublishedChanges());
+    layer->rollBack();
+  }
+  void destroyedSecondCommandRestoresRecentBeforeSnapshot() {
+    auto layer = polygons(); QString error;
+    auto *observer = Observer::attach(layer.get(), &error); QVERIFY2(observer, qPrintable(error));
+    const auto original = first(layer.get());
+    QVERIFY(layer->startEditing()); layer->selectByIds({original.id()});
+    const auto firstGeom = QgsGeometry::fromWkt("POLYGON((0 0,4 0,4 10,0 10,0 0))");
+    layer->beginEditCommand("first geometry");
+    QVERIFY(changeGeometry(layer.get(), original.id(), firstGeom));
+    layer->beginEditCommand("second geometry to cancel");
+    QVERIFY(changeGeometry(layer.get(), original.id(), QgsGeometry::fromWkt("POLYGON((0 0,6 0,6 10,0 10,0 0))")));
+    layer->destroyEditCommand();
+    QVERIFY(layer->getFeature(original.id()).geometry().isGeosEqual(firstGeom));
+    const auto before = observer->editBefore(original.id());
+    QCOMPARE(before.value("geometry_hash").toString(), geometryFingerprint(original));
+    const auto changes = observer->changes();
+    QVERIFY(!changes.isEmpty());
+    QCOMPARE(changes.first().toMap().value("before_fingerprint").toString(), geometryFingerprint(original));
+    layer->rollBack();
+  }
   void spatialHistorySurvivesNormalizationUntilAcknowledged() {
     auto layer = polygons(); QString error;
     auto *observer = Observer::attach(layer.get(), &error); QVERIFY2(observer, qPrintable(error));

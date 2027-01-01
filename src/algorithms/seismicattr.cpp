@@ -367,7 +367,8 @@ void semblanceCoherenceWeighted(const float *volume, int nIl, int nXl, int nS,
                                 int ilHalf, int xlHalf, int timeHalf,
                                 double ilSpacing, double xlSpacing,
                                 CoherenceWeightMode mode, float *out,
-                                const std::function<void(int doneIl)> &progress)
+                                const std::function<void(int doneIl)> &progress,
+                                const std::function<bool()> &cancelled)
 {
   // #417：先全量校验再算 nOut——负维在旧顺序下可凑出正乘积/溢出回绕，
   // NaN 填充会按垃圾 nOut 越界写调用方缓冲（与未加权版同一校验顺序）。
@@ -414,11 +415,17 @@ void semblanceCoherenceWeighted(const float *volume, int nIl, int nXl, int nS,
 
   for (int il = ilHalf; il < nIl - ilHalf; ++il)
   {
+    if (cancelled && cancelled())
+      return;
     if (progress)
       progress(il + 1);
     for (int xl = xlHalf; xl < nXl - xlHalf; ++xl)
+    {
+      if (cancelled && cancelled())
+        return;
       coherenceTrace(volume, nXl, nS, il, xl, ilHalf, xlHalf, timeHalf, weight,
                      weightSum, out + (il * nXl + xl) * nS);
+    }
   }
 }
 

@@ -6,6 +6,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../metadata/atomicfile.h"
+#include "metadata/gdalreg_internal.h" // F1-4：进程内幂等注册（worker 线程裸 GDALAllRegister 非线程安全）
 
 #include <cpl_conv.h>
 #include <cpl_error.h>
@@ -404,7 +405,7 @@ bool writeHorizonGeoTiff(const BinnedHorizon &b, const QString &destPath, QStrin
     setError(error, QStringLiteral("cannot create directory %1").arg(dir.absolutePath()));
     return false;
   }
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   GDALDriverH drv = ProjectGeoTiff::driver();
   if (!drv)
   {

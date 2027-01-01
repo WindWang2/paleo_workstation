@@ -2271,6 +2271,7 @@ class ComposePageTests : public QObject
     void fuseButtonGatesOnSelectionState();  // §35：合成编图随勾选态门控+原因 tooltip
     void referenceAreaListsAndSignals();     // m2(C)：06_Reference 清单 + 可见性意图
     void faciesAttrAreaSavesPayload();       // m2(C)：相属性三字段 + 保存信号载荷
+    void faciesAttrSaveStatusOwnedByShell(); // F6-2：状态文案由壳层回写，不被页面覆盖
     void faciesTargetAdoptsSoleDeclaredFacies(); // m2(C)：唯一 facies.* 自动成目标
     void faciesTargetAndListsRespectComposeHorizon(); // opt-05：编图上下文层位过滤
     void openDesignerButtonEmitsSignal();    // m2(C)：布局设计器入口信号
@@ -2539,6 +2540,23 @@ void ComposePageTests::faciesAttrAreaSavesPayload()
   QCOMPARE(spy.count(), 2);
   QCOMPARE(spy.last().at(1).toMap().value(QStringLiteral("boundary_kind")).toString(),
            QStringLiteral("fault_cut"));
+}
+
+void ComposePageTests::faciesAttrSaveStatusOwnedByShell()
+{
+  ComposePage page(nullptr, nullptr);
+  page.setFaciesEditTarget(QStringLiteral("facies.T1"));
+  auto *save = page.findChild<QPushButton *>(QStringLiteral("faciesAttrSaveButton"));
+  auto *status = page.findChild<QLabel *>(QStringLiteral("statusLabel"));
+  QVERIFY(save && status);
+  // 壳层同线程直连槽：失败时经 showStatus 回写原因。
+  QObject::connect(&page, &ComposePage::faciesAttributesSaveRequested, &page,
+                   [&page](const QString &, const QVariantMap &) {
+                     page.showStatus(QStringLiteral("相属性保存失败：无选中要素"));
+                   });
+  save->click();
+  // 页面不得在信号返回后再写「已提交相属性」覆盖壳层错误提示。
+  QCOMPARE(status->text(), QStringLiteral("相属性保存失败：无选中要素"));
 }
 
 void ComposePageTests::faciesTargetAdoptsSoleDeclaredFacies()

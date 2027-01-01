@@ -19,6 +19,17 @@
 
 namespace seismic {
 
+namespace {
+// F7-3：断层棒点纵向域换算——Depth 经时深模型换回 TWT 再走统一映射，
+// TwtMs 原样；UI 轴单位（verticalUnit）只是刻度显示，不决定棒域。
+double faultStickTwt(const SeismicSectionCanvas &canvas,
+                     const SeismicSectionCanvas::FaultStickDisplay &stick, double y)
+{
+    return stick.verticalDomain == paleo::fault::VerticalDomain::Depth
+        ? canvas.timeDepthModel().DepthToTwtMs(y) : y;
+}
+} // namespace
+
 void SeismicSectionCanvas::paintMapSyncCursor(QPainter &p, const QRect &vp) const {
     if (!m_mapSyncCursorVisible || !hasData() || m_orientation != SectionOrientation::Vertical)
         return;
@@ -509,8 +520,8 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
     for (const FaultStickDisplay &stick : m_faultStickOverlays) { if (!m_showFaults) break;
         QPolygonF poly;
         for (const auto &pt : stick.points)
-            poly.append(QPointF(traceToPixelX(pt.first * std::max(1, m_traces - 1)),
-                                timeToPixelY(pt.second)));
+            if (const double twt = faultStickTwt(*this, stick, pt.second); std::isfinite(twt))
+                poly.append(QPointF(traceToPixelX(pt.first * std::max(1, m_traces - 1)), timeToPixelY(twt)));
         if (poly.size() < 2)
             continue;
         if (stick.highlighted) {

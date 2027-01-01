@@ -25,6 +25,14 @@ import re
 import subprocess
 import sys
 
+# Windows 控制台缺省 cp1252 无法编码中文输出（CI 上 UnicodeEncodeError 即
+# 失败）——与 tools/check_layering.py 同款守卫。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from check_module_sources import CPP_HEADER_EXTENSIONS, CPP_TU_EXTENSIONS
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CONFIG = os.path.join(REPO, "tools", ".clang-tidy")
 SRC_ONLY = ("src/",)
@@ -56,22 +64,49 @@ def tidy_compile_db(entries, build_dir):
     return os.path.dirname(out_path)
 
 
-HEADER_EXTS = (".h", ".hpp", ".hh", ".hxx")
+HEADER_EXTS = CPP_HEADER_EXTENSIONS
 HEADER_TU_LIMIT = 3
 
 
-def _includes_header(text, header_rel):
-    """TU 源码是否 #include 了该头（按 src/ 相对路径或基名后缀匹配）。"""
-    base = os.path.basename(header_rel)
-    rel_from_src = header_rel[len("src/"):] if header_rel.startswith("src/") else header_rel
+def _src_relative(path):
+    """仓库相对/绝对路径 → src/ 相对正斜杠路径；不在 src/ 下返回 None。"""
+    p = path.replace("\\", "/")
+    if os.path.isabs(p):
+        p = os.path.relpath(p, REPO).replace("\\", "/")
+    return p[len("src/"):] if p.startswith("src/") else None
+
+
+def _includes_header(text, header_rel, source_path=None):
+    """源码文件是否 #include 了该头（F9-6：按路径解析，不再只比 basename）。
+
+    同名头（types.h 等在 src 下多目录重名）必须解析到 header_rel 的同一
+    路径才算命中；仅当 basename 全局唯一时保留「基名后缀」保守匹配，
+    兼容经 target include 目录的写法。
+    """
+    header_src = header_rel[len("src/"):] if header_rel.startswith("src/") else header_rel
+    header_src = os.path.normpath(header_src).replace("\\", "/")
+    base = os.path.basename(header_src)
+    src_dir = None
+    if source_path:
+        source_src = _src_relative(source_path)
+        if source_src is not None:
+            src_dir = os.path.dirname(source_src)
+    ambiguous = _header_basename_counts().get(base, 0) > 1
     for m in re.finditer(r'^\s*#\s*include\s*["<]([^">]+)[">]', text, re.M):
         inc = m.group(1).replace("\\", "/")
-        if inc == rel_from_src or inc == base or inc.endswith("/" + base):
+        if os.path.normpath(inc).replace("\\", "/") == header_src:
+            return True
+        if src_dir is not None:
+            local = os.path.normpath(os.path.join(src_dir, inc)).replace("\\", "/")
+            if local == header_src:
+                return True
+        if not ambiguous and (inc == base or inc.endswith("/" + base)):
             return True
     return False
 
 
 _SRC_HEADERS = None
+_BASENAME_COUNTS = None
 
 
 def all_src_headers():
@@ -85,6 +120,18 @@ def all_src_headers():
                     out.append(os.path.relpath(os.path.join(d, f), REPO).replace(os.sep, "/"))
         _SRC_HEADERS = sorted(out)
     return _SRC_HEADERS
+
+
+def _header_basename_counts():
+    """src/ 头文件 basename 出现次数（判别同名歧义，缓存一次）。"""
+    global _BASENAME_COUNTS
+    if _BASENAME_COUNTS is None:
+        counts = {}
+        for h in all_src_headers():
+            b = os.path.basename(h)
+            counts[b] = counts.get(b, 0) + 1
+        _BASENAME_COUNTS = counts
+    return _BASENAME_COUNTS
 
 
 def header_tus(changed_headers, db_files, selected, read=None):
@@ -110,10 +157,10 @@ def header_tus(changed_headers, db_files, selected, read=None):
             if tu not in texts:
                 texts[tu] = read(tu)
             return texts[tu]
-        if any(_includes_header(text_of(t), h) for t in chosen):
+        if any(_includes_header(text_of(t), h, t) for t in chosen):
             continue
         sibling = [t for t in src_tus if os.path.splitext(t)[0] == stem]
-        cands = sibling or [t for t in src_tus if _includes_header(text_of(t), h)]
+        cands = sibling or [t for t in src_tus if _includes_header(text_of(t), h, t)]
         if not cands:
             # 只被其它头间接包含（如 lrucache.h ← rasterpyramid.h ← .cpp）：
             # 沿 src/ 头文件反向包含链至多 3 层找代表 TU。
@@ -121,15 +168,16 @@ def header_tus(changed_headers, db_files, selected, read=None):
             for _ in range(3):
                 nxt = set()
                 for oh in all_src_headers():
-                    if oh not in seen and any(_includes_header(text_of(
-                            os.path.join(REPO, oh)), f) for f in frontier):
+                    oh_path = os.path.join(REPO, oh)
+                    if oh not in seen and any(_includes_header(
+                            text_of(oh_path), f, oh_path) for f in frontier):
                         nxt.add(oh)
                 if not nxt:
                     break
                 seen |= nxt
                 frontier = nxt
                 cands = [t for t in src_tus
-                         if any(_includes_header(text_of(t), f) for f in frontier)]
+                         if any(_includes_header(text_of(t), f, t) for f in frontier)]
                 if cands:
                     break
         if not cands:
@@ -144,6 +192,85 @@ def header_tus(changed_headers, db_files, selected, read=None):
 
 def sh(args, cwd=REPO):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+
+
+def selftest():
+    """F9-6：同名头文件不得按 basename 互相冒充（路径解析夹具）。"""
+    import tempfile
+
+    global REPO, _SRC_HEADERS, _BASENAME_COUNTS
+    orig_repo = REPO
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        REPO = tmp
+        _SRC_HEADERS = None
+        _BASENAME_COUNTS = None
+
+        def put(rel, text):
+            p = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w", encoding="utf-8").write(text)
+
+        put("src/algorithms/geostat/types.h", "#pragma once\n")
+        put("src/domain/types.h", "#pragma once\n")
+        put("src/io/unique_header.h", "#pragma once\n")
+        put("src/algorithms/geostat/self.cpp", '#include "types.h"\n')
+        put("src/domain/types.cpp", '#include "types.h"\n')
+        put("src/io/other.cpp", '#include "types.h"\n')
+        put("src/workflow/consumer.cpp",
+            '#include "../algorithms/geostat/types.h"\n')
+        h = "src/algorithms/geostat/types.h"
+
+        if _includes_header('#include "types.h"\n', h, "src/domain/types.cpp"):
+            print("SELFTEST FAIL tidy: 同名头被 basename 冒充（domain/types.cpp）")
+            failures += 1
+        if not _includes_header('#include "types.h"\n', h,
+                                "src/algorithms/geostat/self.cpp"):
+            print("SELFTEST FAIL tidy: 同目录 basename 命中应算包含")
+            failures += 1
+        if not _includes_header('#include "algorithms/geostat/types.h"\n', h,
+                                "src/io/other.cpp"):
+            print("SELFTEST FAIL tidy: src 根相对 include 应算包含")
+            failures += 1
+        if not _includes_header('#include <unique_header.h>\n',
+                                "src/io/unique_header.h", "src/workflow/consumer.cpp"):
+            print("SELFTEST FAIL tidy: 唯一 basename 保守匹配不应失效")
+            failures += 1
+
+        db = [os.path.join(tmp, rel) for rel in (
+            "src/algorithms/geostat/self.cpp", "src/domain/types.cpp",
+            "src/io/other.cpp", "src/workflow/consumer.cpp")]
+
+        def read(path):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    return fh.read()
+            except OSError:
+                return ""
+
+        want = ["src/algorithms/geostat/self.cpp", "src/workflow/consumer.cpp"]
+        picked, uncovered = header_tus([h], db, [], read=read)
+        picked_rel = sorted(os.path.relpath(p, tmp).replace(os.sep, "/")
+                            for p in picked)
+        if picked_rel != want or uncovered:
+            print(f"SELFTEST FAIL tidy: 代表 TU 实得 {picked_rel}，期望 {want}"
+                  f"（uncovered={uncovered}）")
+            failures += 1
+        # 已入选的同名头 TU（domain/types.cpp）不得把 geostat/types.h 判成已覆盖。
+        picked2, _ = header_tus([h], db, [db[1]], read=read)
+        picked2_rel = sorted(os.path.relpath(p, tmp).replace(os.sep, "/")
+                             for p in picked2)
+        if picked2_rel != want:
+            print(f"SELFTEST FAIL tidy: 同名头 TU 不得判已覆盖，实得 {picked2_rel}")
+            failures += 1
+    REPO = orig_repo
+    _SRC_HEADERS = None
+    _BASENAME_COUNTS = None
+    if failures:
+        print(f"selftest：{failures} 处夹具失败")
+        return 1
+    print("check_tidy selftest 通过：同名头路径解析/代表 TU 选择/唯一 basename 兜底全部命中预期。")
+    return 0
 
 
 def git_changed_files(base):
@@ -182,7 +309,11 @@ def main():
     ap.add_argument("--config-file", default=DEFAULT_CONFIG)
     ap.add_argument("--clang-tidy", default=os.environ.get("PALEO_CLANG_TIDY", "clang-tidy"))
     ap.add_argument("--all", action="store_true", help="扫全部 src/ TU（清算模式，非门禁口径）")
+    ap.add_argument("--selftest", action="store_true", help="运行内置夹具自检")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     ver = sh([args.clang_tidy, "--version"])
     if ver.returncode != 0:
@@ -212,7 +343,7 @@ def main():
                 if os.path.exists(os.path.join(REPO, f)):  # 删除的头无从分析
                     headers.append(f)
                 continue
-            if not f.startswith(SRC_ONLY) or not f.endswith((".cpp", ".cc", ".cxx")):
+            if not f.startswith(SRC_ONLY) or not f.endswith(CPP_TU_EXTENSIONS):
                 continue  # 门禁只认 src/ 产品代码 TU；tests/ 不扫（存量面大，PR 说明）
             norm = os.path.normpath(os.path.join(REPO, f))
             if norm in db:

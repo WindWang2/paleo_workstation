@@ -134,7 +134,9 @@ QString plaintextKeyNote() {
 void WellFaciesWorkflow::configure(const WellFaciesConfig &config,
                                    bool persist) {
   QString error;
-  const bool useKeychain = persist && WellFaciesKeyStore::available();
+  const bool keychainAvailable = m_keychainHooks.available
+      ? m_keychainHooks.available() : WellFaciesKeyStore::available();
+  const bool useKeychain = persist && keychainAvailable;
   if (persist && !config.save(&error, !useKeychain)) {
     emit statusChanged(error);
     return;
@@ -142,24 +144,28 @@ void WellFaciesWorkflow::configure(const WellFaciesConfig &config,
   if (persist && !useKeychain)
     emit statusChanged(tr("系统钥匙串不可用：API 密钥已以明文存入本机配置文件（%1）")
                            .arg(plaintextKeyNote()));
-  if (useKeychain)
-    WellFaciesKeyStore::write(this, config.apiKey,
-                              [this, config](bool ok, const QString &err) {
-                                if (ok)
-                                  return;
-                                // 钥匙串写失败：回落文件（POSIX 0600）并如实告知。
-                                QString fileError;
-                                config.save(&fileError, true);
-                                emit statusChanged(
-                                    tr("API 密钥未能写入系统钥匙串（%1），已改存本机"
-                                       "配置文件（明文；%2）")
-                                        .arg(err, plaintextKeyNote()));
-                              });
+  const int generation = ++m_configGeneration;
+  if (useKeychain) {
+    const auto onWriteDone = [this, config, generation](bool ok, const QString &err) {
+      if (ok || generation != m_configGeneration)
+        return; // 迟到的旧写失败不得回滚/覆盖用户刚保存的新配置
+      // 钥匙串写失败：回落文件（POSIX 0600）并如实告知。
+      QString fileError;
+      config.save(&fileError, true);
+      emit statusChanged(
+          tr("API 密钥未能写入系统钥匙串（%1），已改存本机"
+             "配置文件（明文；%2）")
+              .arg(err, plaintextKeyNote()));
+    };
+    if (m_keychainHooks.write)
+      m_keychainHooks.write(this, config.apiKey, onWriteDone);
+    else
+      WellFaciesKeyStore::write(this, config.apiKey, onWriteDone);
+  }
   if (config.allowInsecureHttp &&
       config.baseUrl.scheme() == QLatin1String("http") &&
       !WellFaciesConfig::isLoopbackHost(config.baseUrl.host()))
     emit statusChanged(tr("警告：已允许不加密的 HTTP，API 密钥与井数据将明文传输"));
-  ++m_configGeneration;
   cancel();
   m_config = config;
   m_service.configure(config);

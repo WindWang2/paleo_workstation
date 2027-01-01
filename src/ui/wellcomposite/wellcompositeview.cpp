@@ -89,12 +89,12 @@ public:
     if (m_readOnlyFlag) *m_readOnlyFlag = readOnly;
     if (!m_panel) return;
     if (readOnly) m_panel->setEditMode(false);
-    if (auto *session = m_panel->editSession()) {
-      session->setReadOnly(
-          readOnly,
-          readOnly ? QCoreApplication::translate("WellCompositeView", "当前工程为只读状态")
-                   : QString());
-    }
+    // F7-1：面板同拍持有只读态（拒绝 sidecar 写入/刷新控件），并转发给
+    // EditSession（资产只读语义与旧路径一致）。
+    m_panel->setReadOnly(
+        readOnly,
+        readOnly ? QCoreApplication::translate("WellCompositeView", "当前工程为只读状态")
+                 : QString());
   }
 
 private:
@@ -130,10 +130,11 @@ public:
         QStringLiteral("well_composite:") + QUuid::createUuid().toString(QUuid::WithoutBraces);
     auto *view = new WellCompositeView(instanceId, m_hooks, parent);
     view->setLinkageChannel(request.linkageChannel);
-    if (request.primaryItem.isValid())
-      (void)view->bindPrimary(request.primaryItem);
+    // F7-1：只读态先于数据装配下发——装配期坏 sidecar 备份等写路径同样受控。
     if (m_hooks.isReadOnly && m_hooks.isReadOnly())
       view->setReadOnly(true);
+    if (request.primaryItem.isValid())
+      (void)view->bindPrimary(request.primaryItem);
     if (m_hooks.onViewCreated)
       m_hooks.onViewCreated(view);
     return paleo::Result<IPaleoView *>::ok(view);
@@ -456,9 +457,9 @@ void WellCompositeView::reapplyReadOnlyToPanel() {
   if (!m_panel || !m_readOnly)
     return;
   m_panel->setEditMode(false);
-  if (auto *session = m_panel->editSession())
-    session->setReadOnly(true,
-                         QCoreApplication::translate("WellCompositeView", "当前工程为只读状态"));
+  // setReadOnly 同时把只读态灌入新建的 EditSession（装配完成会重建会话）。
+  m_panel->setReadOnly(true,
+                       QCoreApplication::translate("WellCompositeView", "当前工程为只读状态"));
 }
 
 void WellCompositeView::publishDepthReadout(double depth) {

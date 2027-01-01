@@ -354,6 +354,7 @@ private slots:
   void parserIdentityConflictIsReported();
   void parserTerminalRejectsIncompleteArguments();
   void parserTerminalRejectsMissingName();
+  void parserTerminalDispatchesEventWithoutBlankLine();
   void parserDropsTrailingBytesAfterDone();
   void parserDropsTrailingToolCallAfterDone();
   void parserManyTinyLinesInOneFeedStayLinear();
@@ -649,6 +650,49 @@ void TestG1ModelTransport::parserTerminalRejectsMissingName() {
   QCOMPARE(calls.size(), 0);
   QVERIFY2(!terminalError.isEmpty(), "缺 name 的残帧必须报错");
   QVERIFY(terminalError.contains(QStringLiteral("缺 name")));
+}
+
+// F9-5：流以完整 `data:` 行（\n 结尾）收尾但缺终止空行——feed() 已把该行
+// 处理进 m_data 且 m_pending 为空，markTerminal()/flush() 仍必须分发挂起
+// 事件，不得静默丢失 finish_reason/usage/工具草稿。
+void TestG1ModelTransport::parserTerminalDispatchesEventWithoutBlankLine() {
+  {
+    LlmStreamParser parser;
+    QStringList deltas;
+    bool done = false;
+    QString error;
+    const QByteArray line = QJsonDocument(QJsonObject{
+        {"choices", QJsonArray{QJsonObject{
+            {"delta", QJsonObject{{"content", "tail"}}},
+            {"finish_reason", "length"}}}},
+        {"usage", QJsonObject{{"prompt_tokens", 5}, {"completion_tokens", 6}}}})
+        .toJson(QJsonDocument::Compact);
+    parser.feed("data: " + line + "\n", &deltas, &done, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(deltas.isEmpty()); // 缺空行：feed 不分发
+    parser.markTerminal();
+    QVERIFY(parser.terminal());
+    QCOMPARE(parser.finishReason(), QStringLiteral("length"));
+    QCOMPARE(parser.promptTokens, 5);
+    QCOMPARE(parser.completionTokens, 6);
+  }
+  {
+    LlmStreamParser parser;
+    QStringList deltas;
+    bool done = false;
+    QString error;
+    QByteArray frame =
+        toolEvent(0, "paleo.query_project", "{\"topic\":\"wells\"}", "c-eof");
+    QVERIFY(frame.endsWith("\n\n"));
+    frame.chop(1); // 只留单个行结束符，缺空行
+    parser.feed(frame, &deltas, &done, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QString flushError;
+    const auto calls = parser.flush(&flushError);
+    QCOMPARE(calls.size(), 1);
+    QCOMPARE(calls.first().id, QStringLiteral("c-eof"));
+    QVERIFY2(flushError.isEmpty(), qPrintable(flushError));
+  }
 }
 
 // [DONE] 之后的同块尾字节必须被丢弃：不得再产出文本（W3/W5 边界）。

@@ -20,11 +20,13 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QXmlStreamReader>
-#include <QXmlStreamWriter>
 #include <algorithm>
 #include <mutex>
 #include <numeric>
 #include <utility>
+namespace paleo::docking::detail {
+QByteArray sanitizeLegacyAdsLayout(const QByteArray &state, const QSet<QString> &knownIds);
+}
 namespace paleo::docking {
 namespace {
 void configureAdsFlagsOnce() {
@@ -127,117 +129,6 @@ QList<paleo::workspace::IPaleoView *> paleoViewsIn(QWidget *content) {
     if (auto *pv = dynamic_cast<paleo::workspace::IPaleoView *>(child); pv && !out.contains(pv)) out.append(pv);
   }
   return out;
-}
-QString mapLegacyDockName(const QString &name, const QSet<QString> &knownIds) {
-  if (knownIds.contains(name)) return name;
-  static const QHash<QString, QString> kLegacyAliases = {
-      {QStringLiteral("seismic3d"), QStringLiteral("seismic3dDock")},
-      {QStringLiteral("seismic3dPanel"), QStringLiteral("seismic3dDock")},
-      {QStringLiteral("mapBook"), QStringLiteral("mapBookDock")},
-      {QStringLiteral("mapBookPanel"), QStringLiteral("mapBookDock")},
-      {QStringLiteral("faciesMapping"), QStringLiteral("faciesMappingDock")},
-      {QStringLiteral("faciesMappingPanel"), QStringLiteral("faciesMappingDock")},
-      {QStringLiteral("propertyModel"), QStringLiteral("propertyModelDock")},
-      {QStringLiteral("propertyModelPanel"), QStringLiteral("propertyModelDock")},
-  };
-  const QString bare = name.startsWith(QLatin1String("view.")) ? name.mid(5) : name;
-  const auto it = kLegacyAliases.constFind(bare);
-  const QString target = it != kLegacyAliases.cend() ? it.value() : bare;
-  for (const auto &prefix : {QStringLiteral("view."), QStringLiteral("panel.")}) {
-    if (knownIds.contains(prefix + target)) return prefix + target;
-  }
-  return knownIds.contains(target) ? target : QString();
-}
-QByteArray sanitizeLegacyAdsLayout(const QByteArray &state, const QSet<QString> &knownIds) {
-  // ADS 默认以 qCompress 压缩保存布局（非 "<?xml" 开头）；先解压再清洗，改写后按原格式压回。
-  const bool compressed = !state.startsWith("<?xml");
-  const QByteArray xml = compressed ? qUncompress(state) : state;
-  if (xml.isEmpty() || !xml.contains("QtAdvancedDockingSystem")) return state;
-  QXmlStreamReader reader(xml);
-  QByteArray out;
-  QXmlStreamWriter writer(&out);
-  QSet<QString> emittedWidgets;
-  bool sawRoot = false;
-  bool modified = false;
-  while (!reader.atEnd()) {
-    const auto token = reader.readNext();
-    if (reader.hasError()) return state;
-    if (token == QXmlStreamReader::StartDocument) { writer.writeStartDocument(); continue; }
-    if (token == QXmlStreamReader::EndDocument) { writer.writeEndDocument(); continue; }
-    if (token == QXmlStreamReader::StartElement) {
-      const QString elemName = reader.name().toString();
-      if (elemName == QLatin1String("QtAdvancedDockingSystem")) sawRoot = true;
-      if (elemName == QLatin1String("Area")) {
-        const QXmlStreamAttributes areaAttrs = reader.attributes();
-        QVector<QXmlStreamAttributes> keptWidgets;
-        for (int depth = 1; !reader.atEnd() && depth > 0;) {
-          const auto inner = reader.readNext();
-          if (reader.hasError()) return state;
-          if (inner == QXmlStreamReader::StartElement) {
-            if (++depth == 2 && reader.name() == QLatin1String("Widget")) {
-              const QXmlStreamAttributes wAttrs = reader.attributes();
-              const QString origName = wAttrs.value(QLatin1String("Name")).toString();
-              const QString mapped = mapLegacyDockName(origName, knownIds);
-              if (mapped.isEmpty() || emittedWidgets.contains(mapped)) {
-                modified = true;
-              } else {
-                emittedWidgets.insert(mapped);
-                QXmlStreamAttributes newAttrs;
-                for (const auto &a : wAttrs) {
-                  if (a.name() == QLatin1String("Name")) {
-                    if (mapped != origName) modified = true;
-                    newAttrs.append(QStringLiteral("Name"), mapped);
-                  } else {
-                    newAttrs.append(a);
-                  }
-                }
-                keptWidgets.append(std::move(newAttrs));
-              }
-            }
-          } else if (inner == QXmlStreamReader::EndElement) {
-            --depth;
-          }
-        }
-        writer.writeStartElement(QStringLiteral("Area"));
-        const int tabCount = keptWidgets.size();
-        int curIdx = areaAttrs.value(QLatin1String("CurrentIndex")).toInt();
-        if (tabCount <= 0) curIdx = -1;
-        else if (curIdx < 0 || curIdx >= tabCount) curIdx = 0;
-        QString current = areaAttrs.value(QLatin1String("Current")).toString();
-        if (!current.isEmpty()) {
-          const QString mappedCurrent = mapLegacyDockName(current, knownIds);
-          bool kept = false;
-          for (const auto &w : keptWidgets) kept = kept || w.value(QLatin1String("Name")) == mappedCurrent;
-          if (!kept || mappedCurrent != current) {
-            current = kept ? mappedCurrent
-                           : (keptWidgets.isEmpty() ? QString()
-                                                    : keptWidgets.first().value(QLatin1String("Name")).toString());
-            modified = true;
-          }
-        }
-        for (const auto &a : areaAttrs) {
-          if (a.name() == QLatin1String("Tabs")) writer.writeAttribute(QStringLiteral("Tabs"), QString::number(tabCount));
-          else if (a.name() == QLatin1String("CurrentIndex")) writer.writeAttribute(QStringLiteral("CurrentIndex"), QString::number(curIdx));
-          else if (a.name() == QLatin1String("Current")) writer.writeAttribute(QStringLiteral("Current"), current);
-          else writer.writeAttribute(a);
-        }
-        for (const auto &w : keptWidgets) {
-          writer.writeEmptyElement(QStringLiteral("Widget"));
-          writer.writeAttributes(w);
-        }
-        writer.writeEndElement();
-        continue;
-      }
-      writer.writeStartElement(elemName);
-      writer.writeAttributes(reader.attributes());
-    } else if (token == QXmlStreamReader::EndElement) {
-      writer.writeEndElement();
-    } else if (token == QXmlStreamReader::Characters) {
-      writer.writeCharacters(reader.text().toString());
-    }
-  }
-  if (!(sawRoot && modified)) return state;
-  return compressed ? qCompress(out, 9) : out;
 }
 } // namespace
 struct DockHost::Impl {
@@ -878,7 +769,12 @@ bool DockHost::ownsWidget(const QWidget *widget) const {
   }
   return false;
 }
-QByteArray DockHost::saveLayout() const { return d->mgr->saveState(kLayoutFormatVersion); }
+QByteArray DockHost::saveLayout() const {
+  // 分组最大化期间其余视图/面板被 toggleView(false) 临时置 Closed；保存布局时
+  // 必须回落到最大化前的逻辑布局，避免下次恢复把这些视图/面板保持关闭。
+  if (d->groupMaximized && !d->preMaximizeLayout.isEmpty()) return d->preMaximizeLayout;
+  return d->mgr->saveState(kLayoutFormatVersion);
+}
 bool DockHost::restoreLayout(const QByteArray &state) {
   if (!isValidAdsLayoutPayload(state)) return false;
   d->clearMaximizeState();
@@ -887,7 +783,7 @@ bool DockHost::restoreLayout(const QByteArray &state) {
     knownIds.insert(it->dock ? it->dock->objectName() : QStringLiteral("view.") + it.key());
   for (auto it = d->panels.cbegin(); it != d->panels.cend(); ++it)
     knownIds.insert(it->dock ? it->dock->objectName() : QStringLiteral("panel.") + it.key());
-  const QByteArray normalized = sanitizeLegacyAdsLayout(state, knownIds);
+  const QByteArray normalized = detail::sanitizeLegacyAdsLayout(state, knownIds);
   if (!isValidAdsLayoutPayload(normalized)) return false;
   const bool ok = d->mgr->restoreState(normalized, kLayoutFormatVersion);
   if (ok) {

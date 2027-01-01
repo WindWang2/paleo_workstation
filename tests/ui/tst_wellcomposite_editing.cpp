@@ -1,7 +1,9 @@
 #include "../support/paleo_qtest_qgis_main.h"
+#include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 
 #include "ui/wellcomposite/editstack.h"
 #include "ui/wellcomposite/editsession.h"
@@ -10,6 +12,7 @@
 #include "ui/wellcomposite/stratassignment.h"
 #include "ui/wellcomposite/wellcompositestore.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
+#include "ui/wellcomposite/wellcompositeview.h"
 #include "domain/wellcompositemodel.h"
 #include "io/wellcompositexml.h"
 #include "qgis/qgisruntime.h"
@@ -610,6 +613,77 @@ private slots:
     QVERIFY(spy.first().at(1).toString().contains(QStringLiteral("marker.insert")));
     // 保存后干净
     QVERIFY(!session->isDirty());
+  }
+
+  // F7-1：只读工程下井组合面板拒绝写 sidecar（钉注/书签/曲线覆盖层），
+  // 控件随只读态刷新；WellCompositeView::setReadOnly 下发到面板与编辑会话。
+  void testReadOnlyPanelBlocksSidecarWrites()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("ro.wcd"));
+    {
+      QFile f(source);
+      QVERIFY(f.open(QIODevice::WriteOnly));
+      f.write("x");
+    }
+    const QString sidecar = dir.filePath(QStringLiteral("ro.wc.json"));
+
+    WellCompositeView view(QStringLiteral("wc-ro-test"));
+    view.setReadOnly(true);
+    QVERIFY(view.isReadOnly());
+    WellCompositePanel *panel = view.panel();
+    QVERIFY(panel);
+    QVERIFY(panel->isReadOnly());
+
+    panel->setSourceDataPath(source);
+    QVector<CurveData> curves;
+    CurveData gr;
+    gr.name = QStringLiteral("GR");
+    gr.depths = {1000.0f, 1200.0f};
+    gr.values = {40.0f, 60.0f};
+    curves << gr;
+    QVERIFY(panel->loadLasCurves(QStringLiteral("W-RO"), curves));
+    QVERIFY(panel->editSession());
+    QVERIFY(panel->editSession()->isReadOnly());
+
+    // 钉注/书签/保存派生写入口全部拒绝，且 sidecar 不落盘。
+    panel->addPinAt(1100.0, QStringLiteral("只读钉"));
+    QVERIFY(panel->pins().isEmpty());
+    QVERIFY(!panel->addBookmark(QStringLiteral("只读书签"), 1100.0));
+    panel->setBookmarks({DepthBookmark{QStringLiteral("b"), 1200.0}});
+    QVERIFY(panel->bookmarks().isEmpty());
+    QVERIFY(!panel->saveDerived());
+    QVERIFY(!QFile::exists(sidecar));
+
+    auto *btnEdit = panel->findChild<QToolButton *>(QStringLiteral("btnCompEdit"));
+    auto *btnSave = panel->findChild<QToolButton *>(QStringLiteral("btnCompSaveDerived"));
+    auto *btnConfig = panel->findChild<QToolButton *>(QStringLiteral("btnConfigCurves"));
+    QVERIFY(btnEdit && btnSave && btnConfig);
+    QVERIFY(!btnEdit->isEnabled());
+    QVERIFY(!btnSave->isEnabled());
+    QVERIFY(!btnConfig->isEnabled());
+
+    // 解除只读：控件恢复、写入口恢复（sidecar 可写）。
+    view.setReadOnly(false);
+    QVERIFY(!panel->isReadOnly());
+    QVERIFY(!panel->editSession()->isReadOnly());
+    QVERIFY(btnEdit->isEnabled());
+    QVERIFY(btnSave->isEnabled());
+    QVERIFY(btnConfig->isEnabled());
+    panel->addPinAt(1100.0, QStringLiteral("可写钉"));
+    QCOMPARE(panel->pins().size(), 1);
+    QVERIFY(QFile::exists(sidecar));
+
+    // EditSession::readOnlyChanged（资产只读）同样刷新控件并拒绝 sidecar 写入。
+    panel->editSession()->setReadOnly(true, QStringLiteral("RAW 只读"));
+    QVERIFY(!btnEdit->isEnabled());
+    QVERIFY(!btnConfig->isEnabled());
+    panel->clearPins();
+    QCOMPARE(panel->pins().size(), 1); // 只读会话拒绝清除钉注
+    panel->editSession()->setReadOnly(false);
+    QVERIFY(btnEdit->isEnabled());
+    QVERIFY(btnConfig->isEnabled());
   }
 };
 

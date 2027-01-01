@@ -766,15 +766,21 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     const auto *search = findChild<QLineEdit *>(QStringLiteral("assetSearchEdit"));
     return search ? search->text().trimmed() : QString();
   }();
-  // 递归判定：分类/标签组随子命中；资产叶按可见 id 集；测区节点按文本；
-  // 井/标签叶按自身文本或子命中。
+  // 递归判定：分类/标签组随子命中；资产叶只看 visibleIds（查询是唯一事实
+  // 源，搜索词已镜像为 Search 条件并与其他条件 AND）；测区节点按文本；
+  // 井/标签叶按自身文本（仅非空搜索词）或子命中。
   std::function<bool(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *node) -> bool {
     const QString nodeType = node->data(0, Qt::UserRole + 2).toString();
     const QString id = node->data(0, Qt::UserRole).toString();
+    // 空搜索框不得让 selfMatch 恒真——否则类型/标签/列约束/未决等结构化
+    // 过滤在树视图被完全绕过；有搜索词时资产叶也不得凭节点文本重新出现
+    // （会破坏结构化条件的 AND 语义，F6-4）。
     const bool selfMatch =
-        needle.isEmpty() || node->text(0).contains(needle, Qt::CaseInsensitive) ||
-        node->text(1).contains(needle, Qt::CaseInsensitive) ||
-        node->toolTip(0).contains(needle, Qt::CaseInsensitive);
+        !filtering ||
+        (!needle.isEmpty() &&
+         (node->text(0).contains(needle, Qt::CaseInsensitive) ||
+          node->text(1).contains(needle, Qt::CaseInsensitive) ||
+          node->toolTip(0).contains(needle, Qt::CaseInsensitive)));
     if (nodeType == QLatin1String("category") || nodeType == QLatin1String("tag_group"))
     {
       bool any = false;
@@ -789,12 +795,21 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     {
       const bool selfOk = (nodeType == QLatin1String("survey_area"))
                               ? selfMatch
-                              : (visibleIds.contains(id) || selfMatch);
+                              : visibleIds.contains(id);
       bool childOk = false;
       for (int k = 0; k < node->childCount(); ++k) childOk |= visit(node->child(k));
       node->setHidden(!(selfOk || childOk));
       if (filtering && childOk) node->setExpanded(true);
       return selfOk || childOk;
+    }
+    if (nodeType == QLatin1String("realization_member") ||
+        nodeType == QLatin1String("realization_stat"))
+    {
+      // 成员/统计叶不是资产行：随所属集合资产（UserRole+3 = 集合 id）可见。
+      const bool parentOk =
+          visibleIds.contains(node->data(0, Qt::UserRole + 3).toString());
+      node->setHidden(!(parentOk || selfMatch));
+      return parentOk || selfMatch;
     }
     // 井节点 / 标签叶 / 其它无 id 结构节点。
     bool childAny = false;

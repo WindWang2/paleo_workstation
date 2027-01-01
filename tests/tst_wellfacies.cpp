@@ -17,6 +17,7 @@
 #include <QLabel>
 #include <QFileInfo>
 #include <QPainter>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpServer>
@@ -464,6 +465,67 @@ private slots:
     QVERIFY(!refusal.isEmpty());
     QVERIFY2(refusal.contains(QStringLiteral("allowInsecureHttp")), qPrintable(refusal));
     QVERIFY(WellFaciesConfig::validateUrl(loaded.baseUrl, true).isEmpty());
+  }
+  void staleKeychainWriteFailureDoesNotOverwriteNewConfig() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString configPath = dir.filePath(QStringLiteral("well-facies.json"));
+    const QByteArray previousConfig = qgetenv("PALEO_WELL_FACIES_CONFIG");
+    const QByteArray previousNoKeychain = qgetenv("PALEO_WELL_FACIES_NO_KEYCHAIN");
+    qputenv("PALEO_WELL_FACIES_CONFIG", configPath.toUtf8());
+    qputenv("PALEO_WELL_FACIES_NO_KEYCHAIN", "1"); // 构造期不触真实钥匙串
+    qunsetenv("PALEO_WELL_FACIES_URL");
+    qunsetenv("PALEO_WELL_FACIES_API_KEY");
+    qunsetenv("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP");
+    const auto restoreEnv = qScopeGuard([&] {
+      if (previousConfig.isEmpty()) qunsetenv("PALEO_WELL_FACIES_CONFIG");
+      else qputenv("PALEO_WELL_FACIES_CONFIG", previousConfig);
+      if (previousNoKeychain.isEmpty()) qunsetenv("PALEO_WELL_FACIES_NO_KEYCHAIN");
+      else qputenv("PALEO_WELL_FACIES_NO_KEYCHAIN", previousNoKeychain);
+    });
+
+    WellFaciesWorkflow workflow;
+    QVector<std::function<void(bool, const QString &)>> pendingWrites;
+    WellFaciesWorkflow::KeychainHooks hooks;
+    hooks.available = [] { return true; };
+    hooks.write = [&pendingWrites](QObject *, const QByteArray &,
+                                   std::function<void(bool, const QString &)> done) {
+      pendingWrites.append(std::move(done));
+    };
+    workflow.setKeychainHooksForTesting(hooks);
+    QSignalSpy status(&workflow, &WellFaciesWorkflow::statusChanged);
+
+    WellFaciesConfig first;
+    first.baseUrl = QUrl(QStringLiteral("http://127.0.0.1:1/api/v1"));
+    first.apiKey = "old-secret";
+    workflow.configure(first, true);
+    WellFaciesConfig second;
+    second.baseUrl = QUrl(QStringLiteral("http://127.0.0.1:2/api/v1"));
+    second.apiKey = "new-secret";
+    workflow.configure(second, true);
+    QCOMPARE(pendingWrites.size(), 2);
+
+    // 第一次写失败迟到：代次已过期，不得把旧配置/明文旧密钥写回文件，也不得过时告警。
+    pendingWrites[0](false, QStringLiteral("注入钥匙串写失败"));
+    {
+      QFile file(configPath);
+      QVERIFY(file.open(QIODevice::ReadOnly));
+      const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
+      QCOMPARE(saved.value(QStringLiteral("baseUrl")).toString(), second.baseUrl.toString());
+      QVERIFY(!saved.contains(QStringLiteral("apiKey")));
+    }
+    for (const auto &args : status)
+      QVERIFY(!args.at(0).toString().contains(QStringLiteral("钥匙串")));
+
+    // 最新一次写失败仍回落明文文件并如实提示。
+    pendingWrites[1](false, QStringLiteral("注入钥匙串写失败"));
+    const WellFaciesConfig fallback = WellFaciesConfig::load();
+    QCOMPARE(fallback.baseUrl, second.baseUrl);
+    QCOMPARE(fallback.apiKey, QByteArray("new-secret"));
+    bool warned = false;
+    for (const auto &args : status)
+      if (args.at(0).toString().contains(QStringLiteral("钥匙串"))) warned = true;
+    QVERIFY(warned);
   }
   void labelRemainsVisibleInsideLongInterval() {
     TextTrack track(QStringLiteral("预测相"), 100);

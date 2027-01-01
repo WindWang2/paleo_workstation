@@ -460,6 +460,68 @@ private slots:
     delete panel;
   }
 
+  // ---- F6-4：结构化过滤（空搜索框）在树视图必须生效；搜索词与结构化
+  //      条件保持 AND，资产叶不得凭节点文本绕过 visibleIds。 -------------
+  void structuredFilterNarrowsTreeView()
+  {
+    QTemporaryDir dir;
+    DataImportService *svc = nullptr;
+    DataListPanel *panel = makePanel(&dir, &svc);
+    QVERIFY(panel);
+    panel->setViewMode(0); // 树视图
+    panel->refreshAssetTable();
+    QCoreApplication::processEvents();
+    auto *tree = panel->findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree);
+    auto assetItem = [tree](const QString &id) -> QTreeWidgetItem * {
+      for (QTreeWidgetItemIterator it(tree); *it; ++it)
+        if ((*it)->data(0, Qt::UserRole).toString() == id)
+          return *it;
+      return nullptr;
+    };
+    // 无过滤：两类资产叶都可见。
+    QVERIFY(assetItem(assetId(0)) && !assetItem(assetId(0))->isHidden()); // well_log
+    QVERIFY(assetItem(assetId(1)) && !assetItem(assetId(1))->isHidden()); // tops
+
+    // 仅类型条件（搜索框为空）：被排除的类型必须隐藏，不得 selfMatch 恒真全显。
+    paleo::dataops::query::DataQuery q;
+    q.group.add({paleo::dataops::FilterDim::Type, QStringLiteral("well_log"), false});
+    panel->applyQuery(q);
+    QCoreApplication::processEvents();
+    auto *search = panel->findChild<QLineEdit *>(QStringLiteral("assetSearchEdit"));
+    QVERIFY(search);
+    QVERIFY(search->text().isEmpty());
+    QVERIFY2(assetItem(assetId(0)) && !assetItem(assetId(0))->isHidden(),
+             "匹配类型的资产叶必须可见");
+    QVERIFY2(assetItem(assetId(1)) && assetItem(assetId(1))->isHidden(),
+             "被类型条件排除的资产叶必须隐藏");
+
+    // 搜索词 "W" 命中所有名称，但类型条件仍须 AND：被排除的 tops 叶保持隐藏。
+    search->setText(QStringLiteral("W"));
+    QCoreApplication::processEvents();
+    QVERIFY2(assetItem(assetId(0)) && !assetItem(assetId(0))->isHidden(),
+             "同时满足类型与搜索词的资产叶必须可见");
+    QVERIFY2(assetItem(assetId(1)) && assetItem(assetId(1))->isHidden(),
+             "节点文本命中搜索词不得越过类型条件重新出现");
+
+    // 清空查询：恢复全显。
+    panel->applyQuery({});
+    QCoreApplication::processEvents();
+    QVERIFY(assetItem(assetId(1)) && !assetItem(assetId(1))->isHidden());
+
+    // 仅「未决」过滤（无查询条件、搜索框为空）：树资产叶同样按 visibleIds 收窄。
+    panel->setUnresolvedFilter(true);
+    QCoreApplication::processEvents();
+    QVERIFY2(assetItem(assetId(5)) && !assetItem(assetId(5))->isHidden(),
+             "未决资产叶在未决过滤下必须可见");
+    QVERIFY2(assetItem(assetId(0)) && assetItem(assetId(0))->isHidden(),
+             "已决资产叶在未决过滤下必须隐藏");
+    panel->setUnresolvedFilter(false);
+    QCoreApplication::processEvents();
+    QVERIFY(assetItem(assetId(0)) && !assetItem(assetId(0))->isHidden());
+    delete panel;
+  }
+
   // ---- W4/W5：坏分享串不清空；恢复交互正常 ----------------------------------
   void badShareStringKeepsQuerySelectionAndInteraction()
   {

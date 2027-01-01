@@ -3,6 +3,7 @@
 #include "paleomapfiles.h"
 #include "sourceprobe.h"
 #include "../domain/mappinghorizons.h"
+#include "metadata/gdalreg_internal.h" // F1-4：幂等注册（裸 GDALAllRegister 非线程安全）
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
@@ -20,7 +21,7 @@ bool opensAsGeospatial(const QString &path)
     const auto prefix = file.read(16 * 1024);
     return prefix.contains("FeatureCollection") || prefix.contains("Feature");
   }
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   auto *dataset = static_cast<GDALDataset *>(GDALOpenEx(path.toUtf8().constData(),
       GDAL_OF_VECTOR | GDAL_OF_RASTER | GDAL_OF_READONLY, nullptr, nullptr, nullptr));
   if (!dataset) return false;
@@ -33,7 +34,7 @@ QString mapCrs(const QString &path)
   // GeoJSON drivers can parse the whole text at open: defer large JSON CRS lookup.
   if (QStringList{"json", "geojson"}.contains(QFileInfo(path).suffix().toLower()) && QFileInfo(path).size() > 2 * 1024 * 1024) return {};
   if (!QStringList{"shp", "gpkg", "geojson", "json", "tif", "tiff", "img"}.contains(QFileInfo(path).suffix().toLower())) return {};
-  GDALAllRegister();
+  paleo::io_detail::ensureGdalRegistered();
   auto *dataset = static_cast<GDALDataset *>(GDALOpenEx(path.toUtf8().constData(), GDAL_OF_VECTOR | GDAL_OF_RASTER | GDAL_OF_READONLY, nullptr, nullptr, nullptr));
   if (!dataset) return {};
   const OGRSpatialReference *srs = dataset->GetLayerCount() && dataset->GetLayer(0) ? dataset->GetLayer(0)->GetSpatialRef() : dataset->GetSpatialRef();

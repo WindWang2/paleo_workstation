@@ -214,5 +214,8 @@ PR-4.4 按 #1713 实测收紧 `file-budget-baseline.txt` 3 项
 （`src/app/appcontext.cpp` file 1012→1010、fn:AppContext 348→347、`src/app/main.cpp` fn:main 457→454）；
 `giant-lib-sources-baseline.json`、`qgis-spread-baseline.txt`、`qss-budget-baseline.txt`、
 `ui-dialogs-baseline.txt`、`ui-token-baseline.txt`、`layering` / `qgs-audit` / `paleo-data-include` /
-`transitive` 基线已与实测一致。仓库没有 `header-fanout-baseline.json`。
+`transitive` 基线已与实测一致。PR-1.1 遗留的未接线 `check_header_fanout.py` 与
+`header-fanout-baseline.json` 已移除（基线自 e1cef996 起漂移：master 1521 TU vs 冻结 1473 TU，
+10 个 catalog 头超基线；头文件传递扇出防增长由 `check_layering.py --transitive` 的
+`heavy_*` 指标承担）。
 新增真实违规不得靠补登基线换绿。

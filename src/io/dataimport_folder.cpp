@@ -19,6 +19,7 @@
 #include "../domain/arearules.h"
 #include "horizonbinner.h"
 #include "ingestplan.h"
+#include "importrecovery.h"
 #include "../domain/projectclassifier.h"
 #include "segyreader.h"
 #include "wellcompositexml.h"
@@ -478,6 +479,13 @@ void DataImportService::produceFromPlan(
   sess.rows += lateRows; // F1 迟到 Skipped 行按契约缀尾
   sess.error = errText;
   if (sess.error.isEmpty() && !sess.cancelled && !paleo::io::resolveImportedWellDepths(sess, error)) sess.error = errText;
+  // F1-7：resolveImportedWellDepths 可能追加派生版本与暂存文件（storeNormalizedWellTable
+  // 写 derived/.../well_data.dat），须刷新 commit-intent.json——否则崩溃恢复清单
+  // 漏记这些受管字节，moveStagedFiles 之后崩溃会留下未登记孤儿文件。
+  if (!sess.cancelled &&
+      !paleo::dataimport_detail::writeImportIntent(sess, &sess.commitPreparationError) &&
+      sess.error.isEmpty())
+    sess.error = sess.commitPreparationError;
 }
 
 // ---------------------------------------------------------------------------

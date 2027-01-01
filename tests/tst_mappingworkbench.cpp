@@ -5198,6 +5198,66 @@ private slots:
     QVERIFY(readiness.last()[1].toList().first().toMap().value("ready").toBool());
   }
 
+  // F6-7：逐井准备度结果按层位校验——信号层位不符，或在飞期间切换层位
+  //（勾选井 id 不变）时，旧层位结论必须作废而非当作当前层位结论展示。
+  void wellReadinessDiscardsStaleHorizonResult() {
+    WellApiServer server;
+    server.holdModels = true; // 卡住 GET /models，让检查停在途中
+    WellApiEnvironment environment(server);
+    Fixture f;
+    QVERIFY(f.init());
+    QString error;
+    for (const auto &name : {"A", "B"}) {
+      QVERIFY(!f.well(name, 10, 20).isEmpty());
+      QVERIFY(f.tops(name, QStringLiteral(
+          "#WellTops File From SMI\n#WellName Name MD X Y Z TVD Time(ms)\n"
+          "%1 D61 1000 0 0 -1000 1000 -99999\n%1 D62 1060 0 0 -1060 1060 -99999\n").arg(name)));
+      QVERIFY(WellAttributeStore::mergeIntervals(&f.catalog, f.dir.path(), &f.layers,
+        {QVariantMap{{"well_id", name}, {"top_md", 1000.0}, {"base_md", 1120.0},
+          {"lithology", QStringLiteral("维护砂岩")}, {"facies", QStringLiteral("原解释")}}}, &error));
+    }
+    installRemotePrediction(&f.work, RemotePredictConfig{}, nullptr, {}, &f.work);
+    MappingWorkbenchPage page("predict", &f.work);
+    page.setHorizon("D61");
+    auto *kind = page.findChild<QComboBox *>("predictionKind");
+    kind->setCurrentIndex(kind->findData(QStringLiteral("wells")));
+    auto *inputs = page.findChild<QListWidget *>("workbenchInputs");
+    QCOMPARE(inputs->count(), 2);
+    for (int i = 0; i < inputs->count(); ++i) inputs->item(i)->setCheckState(Qt::Checked);
+    auto *check = page.findChild<QPushButton *>("wellReadinessCheck");
+    auto *summary = page.findChild<QLabel *>("wellReadinessSummary");
+    QVERIFY(check && summary);
+    QTRY_VERIFY(check->isEnabled());
+    const QVariantList staleWells{
+        QVariantMap{{"id", "A"}, {"name", "A"}, {"ready", true},
+                    {"groups", QStringList{QStringLiteral("D61")}}},
+        QVariantMap{{"id", "B"}, {"name", "B"}, {"ready", true},
+                    {"groups", QStringList{QStringLiteral("D61")}}}};
+
+    // 1) 信号层位不是本次发起的层位 → 丢弃（勾选集合相同也不能当当前结论）。
+    check->click();
+    QTRY_COMPARE(server.modelRequests, 1);
+    QTRY_VERIFY(summary->text().contains(QStringLiteral("正在检查")));
+    emit f.work.wellReadinessReady(QStringLiteral("D62"), staleWells, QString());
+    QVERIFY2(!summary->text().contains(QStringLiteral("可预测")), qPrintable(summary->text()));
+    QVERIFY2(summary->text().isEmpty(), qPrintable(summary->text()));
+    QTRY_VERIFY(check->isEnabled());
+
+    // 2) 在飞期间切层位（勾选井 id 不变）→ 旧层位迟到结论作废。
+    check->click();
+    QTRY_COMPARE(server.modelRequests, 2);
+    QTRY_VERIFY(summary->text().contains(QStringLiteral("正在检查")));
+    page.setHorizon("D62");
+    QCOMPARE(page.horizon(), QStringLiteral("D62"));
+    QVERIFY(!check->isEnabled()); // 检查仍在飞
+    emit f.work.wellReadinessReady(QStringLiteral("D61"), staleWells, QString());
+    QVERIFY2(!summary->text().contains(QStringLiteral("可预测")), qPrintable(summary->text()));
+    QVERIFY2(summary->text().isEmpty(), qPrintable(summary->text()));
+    QTRY_VERIFY(check->isEnabled());
+    server.holdModels = false;
+    f.work.bindCatalog(&f.catalog, f.dir.path());
+  }
+
   // 预测专项 P0：批量逐井准备检查——与正式运行同一条规则链，干跑只查模型
   // 清单（不 POST /predict、不写成果），逐井给出可预测/不可预测原因。
   void wellReadinessDryRunReportsPerWellReasonsWithoutPredicting() {
@@ -7288,6 +7348,22 @@ private slots:
       f.constraints.setTaskService(nullptr);
       f.work.setTaskService(nullptr);
     }
+  }
+  void predictionTaskSpawnFailureDoesNotDereferenceNull() {
+    Fixture f;
+    QVERIFY(f.init());
+    const auto input = f.seismic();
+    QVERIFY(!input.isEmpty());
+    PaleoTaskService tasks;
+    // #1737 同类契约：taskAdded 观察者允许同步销毁任务，beginExternal 此时返回 nullptr。
+    connect(&tasks, &PaleoTaskService::taskAdded, &tasks,
+            [](PaleoTask *task) { delete task; });
+    f.work.setTaskService(&tasks);
+    QString error;
+    QVERIFY2(f.work.predict("D61", "seismic", {input}, &error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 5000);
+    QVERIFY(!f.latest("seismic_prediction").isEmpty());
+    f.work.setTaskService(nullptr);
   }
   void realBatchResponsePublishesInIsolatedProject() {
     const auto path=qEnvironmentVariable("PALEO_BATCH_RESPONSE_REPLAY");

@@ -153,6 +153,24 @@ void PreviewIdentifyPanel::setResults( const QVector<PreviewIdentifyResult> &res
   emit resultsChanged();
 }
 
+void PreviewIdentifyPanel::dropResultsForLayer( QgsMapLayer *layer )
+{
+  if ( !layer )
+  {
+    if ( m_results.isEmpty() )
+      return;
+    setResults( {} );
+    return;
+  }
+  QVector<PreviewIdentifyResult> kept;
+  kept.reserve( m_results.size() );
+  for ( const PreviewIdentifyResult &r : m_results )
+    if ( r.layer.data() != layer )
+      kept.append( r );
+  if ( kept.size() != m_results.size() )
+    setResults( kept );
+}
+
 void PreviewIdentifyPanel::showResultDetails( int index )
 {
   m_attrTable->setRowCount( 0 );
@@ -257,15 +275,16 @@ void PreviewIdentifyPanel::flashCurrent()
                           QObject::tr( "「%1」是栅格取值，没有可闪烁的矢量要素" ).arg( name ) );
     return;
   }
-  if ( !r.layer )
+  QgsMapLayer *layer = r.layer.data();
+  if ( !layer )
   {
     PaleoNotify::warning( this, QObject::tr( "无法定位闪烁" ),
                           QObject::tr( "图层已关闭，不能定位该要素" ) );
     return;
   }
-  emit flashRequested( r.layer, r.featureId );
+  emit flashRequested( layer, r.featureId );
   if ( flashHandler )
-    flashHandler( r.layer, QgsFeatureIds{ r.featureId } ); // D7.2 定位闪烁
+    flashHandler( layer, QgsFeatureIds{ r.featureId } ); // D7.2 定位闪烁
 }
 
 // ----------------------------------------------------------- full table ----

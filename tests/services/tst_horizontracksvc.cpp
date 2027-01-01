@@ -430,18 +430,144 @@ private slots:
     QVERIFY(cf.open(QIODevice::ReadOnly));
     const QByteArray original = cf.readAll();
     cf.close();
-    // 制造 TIFF 失败：.partial 路径预建为目录——GDALCreate 无法覆盖目录
-    QVERIFY(QDir().mkpath(outDir + QStringLiteral("/interp_H1_horizon.tif.partial")));
+    // 制造 TIFF 失败：新版本（_v2）的 .partial 路径预建为目录——GDALCreate 无法覆盖目录
+    QString secondTif = first;
+    secondTif.replace(QStringLiteral(".csv"), QStringLiteral("_v2.tif"));
+    QString secondCsv = first;
+    secondCsv.replace(QStringLiteral(".csv"), QStringLiteral("_v2.csv"));
+    QVERIFY(QDir().mkpath(secondTif + QStringLiteral(".partial")));
     err.clear();
     QVERIFY(SeismicTaskService::registerHorizonAsset(
                 &catalog, QStringLiteral("s"), QStringLiteral("v"), QStringLiteral("H1"),
                 picks2, outDir, &err, &decl).isEmpty());
     QVERIFY(!err.isEmpty());
+    // 失败不得产生新版本行/新 CSV；旧版本（v1）仍为当前版本且字节原样
+    const CatalogVersion still = catalog.currentVersion(QStringLiteral("seis_horizon_s_H1"));
+    QCOMPARE(still.path, first);
+    QCOMPARE(still.versionNumber, 1);
+    QVERIFY(!QFileInfo::exists(secondCsv));
     QFile cf2(first);
     QVERIFY(cf2.open(QIODevice::ReadOnly));
     const QByteArray after = cf2.readAll();
     QCOMPARE(after, original); // 旧 CSV 原样保留——修复前已被新网格（900 系）替换
     QVERIFY(!after.contains("900"));
+  }
+
+  // F5-1：重登记内容变化写新版本文件（不覆盖旧版本）+ versionNumber 单调递增；
+  // 同内容同父版本复用；源版本变化不复用旧版本行；断层资产同口径。
+  void horizonAndFaultReregistrationKeepsHistory()
+  {
+    QTemporaryDir dir;
+    DataCatalog catalog;
+    QString err;
+    QVERIFY(catalog.open(dir.path(), &err));
+    CatalogAsset seismicAsset;
+    seismicAsset.id = QStringLiteral("seis_v");
+    seismicAsset.type = QStringLiteral("seismic");
+    seismicAsset.format = QStringLiteral("sgy");
+    seismicAsset.displayName = QStringLiteral("v.sgy");
+    QVERIFY(catalog.addAsset(seismicAsset, &err));
+    auto addRaw = [&](const QString &id, int number) {
+      CatalogVersion raw;
+      raw.id = id; raw.assetId = seismicAsset.id; raw.stage = QStringLiteral("RAW");
+      raw.versionNumber = number; raw.managed = false;
+      raw.path = dir.filePath(QStringLiteral("v.sgy")); raw.fileName = QStringLiteral("v.sgy");
+      QVERIFY(catalog.addVersion(raw, &err));
+    };
+    addRaw(QStringLiteral("raw_1"), 1);
+    addRaw(QStringLiteral("raw_2"), 2);
+
+    QList<SeismicPick> picks1, picks2;
+    for (int i = 0; i < 3; ++i)
+    {
+      picks1 << SeismicPick{0, 100 + i, 200 + i, 100.0 + i, 50, 0.9f,
+                            QStringLiteral("A"), QStringLiteral("H1")};
+      picks2 << SeismicPick{0, 100 + i, 200 + i, 900.0 + i, 50, 0.9f,
+                            QStringLiteral("A"), QStringLiteral("H1")};
+    }
+    const QString outDir = dir.filePath(QStringLiteral("interp"));
+    const QString v1 = SeismicTaskService::registerHorizonAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("H1"),
+        picks1, outDir, &err);
+    QVERIFY2(!v1.isEmpty(), qPrintable(err));
+    QFile f1(v1);
+    QVERIFY(f1.open(QIODevice::ReadOnly));
+    const QByteArray bytes1 = f1.readAll();
+    f1.close();
+    const CatalogVersion cv1 = catalog.currentVersion(QStringLiteral("seis_horizon_seis_v_H1"));
+    QCOMPARE(cv1.versionNumber, 1);
+    QCOMPARE(cv1.sha256, DataCatalog::sha256FileHex(v1));
+
+    // 同内容同父版本：复用同一版本（不新增版本行）
+    const QString again = SeismicTaskService::registerHorizonAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("H1"),
+        picks1, outDir, &err);
+    QCOMPARE(again, v1);
+    QCOMPARE(catalog.versionsForAsset(QStringLiteral("seis_horizon_seis_v_H1")).size(), 1);
+
+    // 内容变化：新文件（_v2）+ versionNumber=2，旧版本文件字节与 sha 不变
+    const QString v2 = SeismicTaskService::registerHorizonAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("H1"),
+        picks2, outDir, &err);
+    QVERIFY2(!v2.isEmpty(), qPrintable(err));
+    QVERIFY(v2 != v1);
+    QVERIFY(v2.contains(QStringLiteral("_v2")));
+    QCOMPARE(catalog.versionsForAsset(QStringLiteral("seis_horizon_seis_v_H1")).size(), 2);
+    const CatalogVersion h2 = catalog.currentVersion(QStringLiteral("seis_horizon_seis_v_H1"));
+    QCOMPARE(h2.versionNumber, 2);
+    QCOMPARE(h2.path, v2);
+    QCOMPARE(h2.parentVersionIds, QStringList{QStringLiteral("raw_1")});
+    QCOMPARE(h2.sha256, DataCatalog::sha256FileHex(v2));
+    QFile f1b(v1);
+    QVERIFY(f1b.open(QIODevice::ReadOnly));
+    QCOMPARE(f1b.readAll(), bytes1);
+    QCOMPARE(catalog.versionById(cv1.id).sha256, DataCatalog::sha256FileHex(v1));
+
+    // 源版本变化（内容相同）：不复用旧版本，新建 v3 锚到 raw_2
+    const QString v3 = SeismicTaskService::registerHorizonAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_2"), QStringLiteral("H1"),
+        picks2, outDir, &err);
+    QVERIFY2(!v3.isEmpty(), qPrintable(err));
+    QVERIFY(v3 != v2);
+    const CatalogVersion h3 = catalog.currentVersion(QStringLiteral("seis_horizon_seis_v_H1"));
+    QCOMPARE(h3.versionNumber, 3);
+    QCOMPARE(h3.parentVersionIds, QStringList{QStringLiteral("raw_2")});
+
+    // 断层资产：同口径（内容变化新版本 + 旧文件不变 + 单调版本号）
+    QList<seismic::SeismicFaultSegment> faults1, faults2;
+    seismic::SeismicFaultSegment seg;
+    seg.id = 1; seg.sectionType = seismic::SgySliceType::Inline; seg.sectionIndex = 100;
+    seg.points = {{0.0, 40.0}, {0.5, 70.0}};
+    faults1 << seg;
+    seg.points = {{0.0, 140.0}, {0.5, 170.0}};
+    faults2 << seg;
+    const QString fv1 = SeismicTaskService::registerFaultAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("F1"),
+        faults1, outDir, &err);
+    QVERIFY2(!fv1.isEmpty(), qPrintable(err));
+    QFile ff1(fv1);
+    QVERIFY(ff1.open(QIODevice::ReadOnly));
+    const QByteArray fbytes1 = ff1.readAll();
+    ff1.close();
+    const QString fv1Again = SeismicTaskService::registerFaultAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("F1"),
+        faults1, outDir, &err);
+    QCOMPARE(fv1Again, fv1);
+    QCOMPARE(catalog.versionsForAsset(QStringLiteral("seis_fault_seis_v_F1")).size(), 1);
+    const QString fv2 = SeismicTaskService::registerFaultAsset(
+        &catalog, seismicAsset.id, QStringLiteral("raw_1"), QStringLiteral("F1"),
+        faults2, outDir, &err);
+    QVERIFY2(!fv2.isEmpty(), qPrintable(err));
+    QVERIFY(fv2 != fv1);
+    const CatalogVersion fcv2 = catalog.currentVersion(QStringLiteral("seis_fault_seis_v_F1"));
+    QCOMPARE(fcv2.versionNumber, 2);
+    QCOMPARE(fcv2.parentVersionIds, QStringList{QStringLiteral("raw_1")});
+    QCOMPARE(fcv2.sha256, DataCatalog::sha256FileHex(fv2));
+    QFile ff1b(fv1);
+    QVERIFY(ff1b.open(QIODevice::ReadOnly));
+    QCOMPARE(ff1b.readAll(), fbytes1);
+    QCOMPARE(catalog.versionsForAsset(QStringLiteral("seis_fault_seis_v_F1")).first().sha256,
+             DataCatalog::sha256FileHex(fv1));
   }
 
   // 直接成格保留空洞：缺拾取格点 NaN（不 IDW 填洞——传播覆盖即边界）

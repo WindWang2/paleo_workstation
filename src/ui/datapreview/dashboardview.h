@@ -67,8 +67,8 @@ signals:
 
 private:
   void bindHostBridge();
-  void applyBridgeHostContext();
-  void syncCatalogFromProvider();
+  void applyBridgeHostContext(bool refreshNow = true);
+  void syncCatalogFromProvider(bool refreshNow = true);
 
   QString m_instanceId;
   DashboardViewHooks m_hooks;

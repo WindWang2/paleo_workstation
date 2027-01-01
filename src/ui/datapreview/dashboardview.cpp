@@ -144,26 +144,26 @@ void DashboardView::bindHostBridge() {
   applyBridgeHostContext();
 }
 
-void DashboardView::applyBridgeHostContext() {
+void DashboardView::applyBridgeHostContext(bool refreshNow) {
   if (!m_page || !m_hostBridge) return;
   // 桥尚未发布上下文时保留 hooks 自带的 hostContext，避免用空上下文覆盖。
   if (m_hostBridge->hasHostContext())
-    m_page->setHostContext(m_hostBridge->hostContext());
+    m_page->setHostContext(m_hostBridge->hostContext(), refreshNow);
   else
-    m_page->setHostContext(m_hooks.hostContext);
+    m_page->setHostContext(m_hooks.hostContext, refreshNow);
 }
 
-void DashboardView::syncCatalogFromProvider() {
+void DashboardView::syncCatalogFromProvider(bool refreshNow) {
   // 切工程时目录对象可能被替换：每次通知/激活都按提供者重新取目录。
-  if (m_page && m_hooks.catalogProvider) m_page->setCatalog(m_hooks.catalogProvider());
+  if (m_page && m_hooks.catalogProvider) m_page->setCatalog(m_hooks.catalogProvider(), refreshNow);
 }
 
 void DashboardView::onViewActivated() {
   if (!m_page) return;
   if (!m_hostBridge) bindHostBridge(); // 构造时尚未挂到窗口下的情况
-  if (m_hostBridge) applyBridgeHostContext();
-  syncCatalogFromProvider();
-  // 切回即最新：宿主工程状态（只读、未保存、活跃视图等）不一定都有变更通知。
+  if (m_hostBridge) applyBridgeHostContext(false);
+  syncCatalogFromProvider(false);
+  // 切回即最新：合并宿主上下文与目录同步后仅执行一次强制刷新，避免重复刷新与重复发信号。
   m_page->forceRefresh();
 }
 

@@ -27,7 +27,7 @@
 
 #include "../../qgis/editgesturejournal.h"
 #include "../../qgis/faciespartitioneditor.h"
-#include "../../qgis/faciespartitiontool.h"
+#include "../../qgis/faciespartitiontoolfactory.h"
 #include "../../qgis/mapfeaturepicker.h"
 #include "../../qgis/nativeeditinghost.h"
 #include "../../qgis/nativeedittools.h"

@@ -825,10 +825,7 @@ PaleoTask *RealizationWorkflow::deriveAllStatisticsAsync( const QString &setId, 
     j.want.p10 = !existingTokens.contains( paleo::realization::kStatP10 );
     j.want.p90 = !existingTokens.contains( paleo::realization::kStatP90 );
 
-    if ( !j.want.mean && !j.want.stddev && !j.want.p10 && !j.want.p90 )
-    {
-      return true; // 幂等面，全部已存在
-    }
+    if ( !j.want.mean && !j.want.stddev && !j.want.p10 && !j.want.p90 ) return true; // 幂等面，全部已存在
 
     j.title = s.title;
     j.horizon = m_catalog->versionById( s.members.first().versionId )
@@ -1027,7 +1024,10 @@ PaleoTask *RealizationWorkflow::deriveAllStatisticsAsync( const QString &setId, 
   };
 
   cb.commit = [this]( RealizationJob &j, QString *err ) -> bool {
-    if ( j.outputs.isEmpty() ) { const QString msg = j.error.isEmpty() ? tr( "计算失败，无产物" ) : j.error; setError( err, msg ); emit errorOccurred( msg ); return false; }
+    // 幂等空转（四个 want 全 false）时 outputs 为空，直接走到末尾 return true 而不误报失败。
+    if ( j.outputs.isEmpty() && ( j.want.mean || j.want.stddev || j.want.p10 || j.want.p90 ) ) {
+      const QString msg = j.error.isEmpty() ? tr( "计算失败，无产物" ) : j.error; setError( err, msg ); emit errorOccurred( msg ); return false;
+    }
     DerivedAssetRegistrar registrar( m_catalog.data(), m_projectDir );
     QStringList tokens;
     for ( const auto &out : j.outputs )

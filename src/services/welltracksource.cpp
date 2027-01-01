@@ -42,7 +42,7 @@ bool matchingCurve(data::DataService &service, qlonglong source, qlonglong well,
 }
 
 bool validWindow(const AreaWellCurveWindow &window) {
-  return !std::isinf(window.topMd) && !std::isinf(window.bottomMd) &&
+  return std::isfinite(window.topMd) && std::isfinite(window.bottomMd) &&
          !(window.topMd > window.bottomMd) &&
          window.maxSamples > 0 && window.maxSamples <= 8'000'000 &&
          window.maxReadBytes > 0 && window.maxReadBytes <= 256LL * 1024 * 1024;

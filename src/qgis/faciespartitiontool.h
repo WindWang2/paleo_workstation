@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include "domain/paleoexport.h"
+#include "faciespartitiontoolfactory.h"
 #include <qgsmaptoolcapture.h>
 #include <QPointer>
 #include <functional>
@@ -43,14 +44,4 @@ private:
   void finish(const QgsGeometry &geometry);
 };
 
-namespace FaciesPartitionEditor {
-enum class PartitionOperation { Split, Paint };
-// PR-1.3b：捕获工具工厂归入 paleo_data_gis_gui，使 faciespartitioneditor 保持无头。
-PALEO_DATA_GIS_GUI_EXPORT QgsMapTool *createCaptureTool(QgsMapCanvas *canvas,
-                                                        QgsAdvancedDigitizingDockWidget *cad,
-                                                        QgsVectorLayer *layer,
-                                                        PartitionOperation operation,
-                                                        const std::function<int()> &targetCode,
-                                                        const std::function<void()> &aborted,
-                                                        QObject *context = nullptr);
-} // namespace FaciesPartitionEditor
+// FaciesPartitionEditor::createCaptureTool 声明见 faciespartitiontoolfactory.h。

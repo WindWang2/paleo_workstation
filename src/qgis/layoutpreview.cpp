@@ -2,25 +2,38 @@
 #include "layoutpreview.h"
 
 #include <QVBoxLayout>
+#include <QWidget>
 #include <qgslayoutview.h>
 #include <qgsprintlayout.h>
 
-PaleoLayoutPreview::PaleoLayoutPreview(QWidget *parent) : QWidget(parent) {
-  auto *outer = new QVBoxLayout(this);
-  outer->setContentsMargins(0, 0, 0, 0);
-  m_view = new QgsLayoutView(this);
-  outer->addWidget(m_view);
-}
+namespace {
 
-PaleoLayoutPreview::~PaleoLayoutPreview() = default;
+class PaleoLayoutPreview final : public QWidget {
+public:
+  explicit PaleoLayoutPreview(QWidget *parent = nullptr) : QWidget(parent) {
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    m_view = new QgsLayoutView(this);
+    outer->addWidget(m_view);
+  }
 
-void PaleoLayoutPreview::setCurrentLayout(QgsPrintLayout *layout) {
-  m_view->setCurrentLayout(layout);
-}
+  ~PaleoLayoutPreview() override = default;
 
-void PaleoLayoutPreview::zoomFull() {
-  m_view->zoomFull();
-}
+  // QGIS 4.2：setCurrentLayout 不接受空布局——调用方先把替换版面建好再切换，
+  // 且应在旧场景仍存活时绑定替换（见 geologicalexportdialog::rebuild 注释）。
+  void setCurrentLayout(QgsPrintLayout *layout) {
+    m_view->setCurrentLayout(layout);
+  }
+
+  void zoomFull() {
+    m_view->zoomFull();
+  }
+
+private:
+  QgsLayoutView *m_view = nullptr;
+};
+
+} // namespace
 
 namespace PaleoLayoutExport {
 

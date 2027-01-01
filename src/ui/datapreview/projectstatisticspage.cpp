@@ -397,22 +397,22 @@ void ProjectStatisticsPage::ensureSurveyMapCanvas() {
   refreshSurveyMap();
 }
 
-void ProjectStatisticsPage::setHostContext(WorkspaceDashboardHostContext host) {
+void ProjectStatisticsPage::setHostContext(WorkspaceDashboardHostContext host, bool refreshNow) {
   m_host = std::move(host);
   if (m_heroImportBtn) m_heroImportBtn->setVisible(bool(m_host.onImportData));
   if (m_heroMainMapBtn) m_heroMainMapBtn->setVisible(bool(m_host.onOpenMainMap));
   bindErrorHubSignal();
-  forceRefresh();
+  if (refreshNow) forceRefresh();
 }
 
-void ProjectStatisticsPage::setCatalog(CatalogQuery catalog) {
+void ProjectStatisticsPage::setCatalog(CatalogQuery catalog, bool refreshNow) {
   if (m_catalog.get() == catalog.get()) {
-    notifyDataChanged();
+    if (refreshNow) notifyDataChanged();
     return;
   }
   m_catalog = catalog;
   bindCatalogSignal();
-  forceRefresh();
+  if (refreshNow) forceRefresh();
 }
 
 void ProjectStatisticsPage::bindCatalogSignal() {

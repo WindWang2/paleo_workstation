@@ -290,7 +290,7 @@ src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:438
 src/services/seismictaskservice_data.cpp:long:2
 src/services/seismictaskservice_interp.cpp:file:1323
 src/services/seismictaskservice_interp.cpp:fn:startVolumePropagation:257
-src/services/seismictaskservice_slice.cpp:file:1076
+src/services/seismictaskservice_slice.cpp:file:1055
 src/services/seismictaskservice_slice.cpp:fn:startAttributeSlice:383
 src/services/seismictaskservice_slice.cpp:long:1
 src/services/seismictaskservice_transcode.cpp:fn:startPagedTranscodeImpl:230

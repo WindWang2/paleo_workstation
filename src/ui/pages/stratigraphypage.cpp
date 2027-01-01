@@ -148,22 +148,20 @@ connect(m_section,&StratigraphySectionView::loadWellsRequested,this,[this]{cmdPr
   editor->setParent(bodySplit);
   editor->setMinimumWidth(190);
   bodySplit->addWidget(editor);
-  connect(toggleEditorBtn,&QToolButton::toggled,editor,[bodySplit,editor](bool on){
+  connect(toggleEditorBtn,&QToolButton::toggled,editor,[editor](bool on){
    editor->setVisible(on);
-   auto sizes=bodySplit->sizes();
-   if(on&&sizes.size()==3&&sizes[2]==0){sizes[2]=210;bodySplit->setSizes(sizes);}
   });
  }
- connect(toggleWellsBtn,&QToolButton::toggled,wellPanel,[bodySplit,wellPanel](bool on){
+ connect(toggleWellsBtn,&QToolButton::toggled,wellPanel,[wellPanel](bool on){
   wellPanel->setVisible(on);
-  // 若左栏曾被拖拽折叠到 0 宽，按钮重新勾选时恢复一个可用宽度。
-  auto sizes=bodySplit->sizes();
-  if(on&&sizes.size()==3&&sizes[0]==0){sizes[0]=180;bodySplit->setSizes(sizes);}
  });
+ // D9.1：禁止对分栏程序化 setSizes；侧栏显隐由顶栏按钮控制，禁止拖成 0 宽避免重新勾选后卡在 0 宽。
+ bodySplit->setCollapsible(0,false);
+ bodySplit->setCollapsible(1,false);
+ if(bodySplit->count()>=3) bodySplit->setCollapsible(2,false);
  bodySplit->setStretchFactor(0,0);
  bodySplit->setStretchFactor(1,1);
- bodySplit->setStretchFactor(2,0);
- bodySplit->setSizes({180,760,210});
+ if(bodySplit->count()>=3) bodySplit->setStretchFactor(2,0);
  // 拖拽 QSplitter 折叠/展开侧栏时，同步顶栏「井列表」「属性栏」按钮的勾选态。
  connect(bodySplit,&QSplitter::splitterMoved,this,[bodySplit,toggleWellsBtn,toggleEditorBtn](int,int){
   const auto sizes=bodySplit->sizes();

@@ -4,6 +4,8 @@
 #include <qgscoordinatereferencesystem.h>
 #include <qgscoordinatetransformcontext.h>
 
+#include "domain/result.h"
+
 #include <QString>
 
 class QgsGeometry;
@@ -49,8 +51,8 @@ QString layerCrsProvenance( QgsMapLayer *layer );
 // storeCrs()；对已有标准地理/投影 CRS 的外部参考层原样保留。返回是否做了重写。
 bool ensureCanonicalStoreCrs( QgsMapLayer *layer );
 
-// 将几何从给定源 CRS 单次显式转换到 storeCrs()（已是 storeCrs 时原样返回 true）。
-bool transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
-                                  const QgsCoordinateTransformContext &context, QString *error = nullptr );
+// 将几何从给定源 CRS 单次显式转换到 storeCrs()（已是 storeCrs 时原样返回 ok）。
+paleo::VoidResult transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
+                                               const QgsCoordinateTransformContext &context );
 
 } // namespace paleo::constraintcrs

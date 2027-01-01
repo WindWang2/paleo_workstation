@@ -31,6 +31,8 @@
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QGraphicsItem>
+#include <QGraphicsScene>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -39,6 +41,9 @@
 #include <QDialog>
 #include <QTimer>
 #include <QTreeWidget>
+
+#include <cmath>
+#include <limits>
 
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
@@ -68,6 +73,20 @@ QTreeWidgetItem *findItemByText( QTreeWidget *tree, const QString &text )
 
 namespace
 {
+
+QPointF rotationHandlePixel( QgsMapCanvas *canvas )
+{
+  // 旋转手柄位于 z=96，图标 13 px、笔宽 2 px，中心即拖曳起点。
+  if ( canvas && canvas->scene() )
+  {
+    for ( QGraphicsItem *item : canvas->scene()->items() )
+    {
+      if ( item->isVisible() && item->zValue() == 96 && item->boundingRect() == QRectF( -7.5, -7.5, 15.0, 15.0 ) )
+        return item->scenePos();
+    }
+  }
+  return QPointF( std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() );
+}
 
 void sendCanvasMouse( QgsMapCanvas *canvas, QEvent::Type type, const QPoint &px, Qt::MouseButton button,
                       Qt::MouseButtons buttons )
@@ -173,7 +192,7 @@ class TstSourceSinkUi : public QObject
       const auto sRes = ctl.workflow()->addSource( QPointF( 200.0, 750.0 ), 135.0,
                                                    QStringLiteral( "北西物源" ) );
       QVERIFY2( sRes.hasValue(), qPrintable( sRes.message() ) );
-      const QString sId = sRes.value();
+      const QString &sId = sRes.value();
       const auto azRes = ctl.editSourceAzimuth( sId, 150.0 );
       QVERIFY2( azRes.hasValue(), qPrintable( azRes.message() ) );
       QCOMPARE( ctl.workflow()->document().sources[0].azimuthDeg, 150.0 );
@@ -286,7 +305,7 @@ class TstSourceSinkUi : public QObject
       QVERIFY2( ctl.isEditMode(), "opening/creating a source-sink system must enter edit mode" );
       const auto addRes = wf.addSource( QPointF( 500.0, 500.0 ), 0.0, QStringLiteral( "源 1" ) );
       QVERIFY2( addRes.hasValue(), qPrintable( addRes.message() ) );
-      const QString sid = addRes.value();
+      const QString &sid = addRes.value();
       canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
       canvas->refresh();
       QCoreApplication::processEvents();
@@ -313,26 +332,18 @@ class TstSourceSinkUi : public QObject
       }
 
       // 拖曳手柄到源点正下方 → 180°（正南）
-      const QPoint h = ctl.selectedEditSourceId().isEmpty() ? srcPx : QPoint( srcPx.x(), srcPx.y() - 30 );
-      Q_UNUSED( h );
-      // 手柄实际像素位置由半径决定：从源点向上搜索不到，直接用「源点正上方 radius」按下。
-      // 通过在源点上方不同距离尝试按下，命中手柄即可开始拖曳。
-      bool dragged = false;
-      for ( int dy = 12; dy <= 60 && !dragged; ++dy )
-      {
-        const QPoint cand( srcPx.x(), srcPx.y() - dy );
-        sendCanvasMouse( canvas, QEvent::MouseButtonPress, cand, Qt::LeftButton, Qt::LeftButton );
-        sendCanvasMouse( canvas, QEvent::MouseMove, QPoint( srcPx.x(), srcPx.y() + 80 ), Qt::NoButton, Qt::LeftButton );
-        sendCanvasMouse( canvas, QEvent::MouseButtonRelease, QPoint( srcPx.x(), srcPx.y() + 80 ), Qt::LeftButton, Qt::NoButton );
-        dragged = std::abs( wf.document().sources[0].azimuthDeg - 180.0 ) < 1e-6;
-        if ( !dragged )
-        {
-          // 未命中手柄时按下可能改变选择；重新选中源点
-          sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
-          sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
-        }
-      }
-      QVERIFY2( dragged, "dragging the rotation handle downward must write azimuthDeg = 180" );
+      // 直接拖曳实际显示的旋转手柄，避免试探性拖曳命中箭头而移动源点。
+      QVERIFY2( ctl.isRotationHandleVisible(), "selecting an existing source in edit mode shows the rotation handle" );
+      const QPointF handle = rotationHandlePixel( canvas );
+      QVERIFY( std::isfinite( handle.x() ) && std::isfinite( handle.y() ) );
+      QVERIFY( handle.y() < srcPx.y() );
+      const QPoint target( srcPx.x(), srcPx.y() + 80 );
+      sendCanvasMouse( canvas, QEvent::MouseButtonPress, handle.toPoint(), Qt::LeftButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseMove, target, Qt::NoButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseButtonRelease, target, Qt::LeftButton, Qt::NoButton );
+      QCOMPARE( wf.document().sources[0].point, QPointF( 500.0, 500.0 ) );
+      QVERIFY2( std::abs( wf.document().sources[0].azimuthDeg - 180.0 ) < 1e-6,
+                "dragging the rotation handle downward must write azimuthDeg = 180" );
       QVERIFY( ctl.isRotationHandleVisible() );
 
       // 度数设置路径写同一属性：控制器 editSourceAzimuth（「编辑源方位」对话框 / 双击度数标签共用）
@@ -426,21 +437,17 @@ class TstSourceSinkUi : public QObject
       const QPoint srcPx = canvas->getCoordinateTransform()->transform( 500.0, 500.0 ).toQPointF().toPoint();
       sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
       sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
-      bool dragged = false;
-      for ( int dy = 12; dy <= 60 && !dragged; ++dy )
-      {
-        const QPoint cand( srcPx.x(), srcPx.y() - dy );
-        sendCanvasMouse( canvas, QEvent::MouseButtonPress, cand, Qt::LeftButton, Qt::LeftButton );
-        sendCanvasMouse( canvas, QEvent::MouseMove, QPoint( srcPx.x() + 80, srcPx.y() ), Qt::NoButton, Qt::LeftButton );
-        sendCanvasMouse( canvas, QEvent::MouseButtonRelease, QPoint( srcPx.x() + 80, srcPx.y() ), Qt::LeftButton, Qt::NoButton );
-        dragged = std::abs( wf.document().sources[0].azimuthDeg - 90.0 ) < 2.0;
-        if ( !dragged )
-        {
-          sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
-          sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
-        }
-      }
-      QVERIFY( dragged );
+      // 直接拖曳实际显示的旋转手柄，避免试探性拖曳命中箭头而移动源点。
+      QVERIFY2( ctl.isRotationHandleVisible(), "selecting an existing source in edit mode shows the rotation handle" );
+      const QPointF handle = rotationHandlePixel( canvas );
+      QVERIFY( std::isfinite( handle.x() ) && std::isfinite( handle.y() ) );
+      QVERIFY( handle.y() < srcPx.y() );
+      const QPoint target( srcPx.x() + 80, srcPx.y() );
+      sendCanvasMouse( canvas, QEvent::MouseButtonPress, handle.toPoint(), Qt::LeftButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseMove, target, Qt::NoButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseButtonRelease, target, Qt::LeftButton, Qt::NoButton );
+      QCOMPARE( wf.document().sources[0].point, QPointF( 500.0, 500.0 ) );
+      QVERIFY( std::abs( wf.document().sources[0].azimuthDeg - 90.0 ) < 2.0 );
       QCOMPARE( proj->mapLayer( srcLayerId ), srcLayerPtr );
 
       // Native undo reverts dragged rotation angle and syncs wf.document() back to 0°
@@ -531,7 +538,7 @@ class TstSourceSinkUi : public QObject
 
       const auto addRes = ctl.addSourceFromSeismicMarker( m1.sectionId, m1.markerId );
       QVERIFY2( addRes.hasValue(), qPrintable( addRes.message() ) );
-      const QString srcId = addRes.value();
+      const QString &srcId = addRes.value();
       QVERIFY( ctl.jumpToSourceOrigin( srcId ).hasValue() );
       QCOMPARE( jumpedSec, QStringLiteral( "sec-1" ) );
       QCOMPARE( jumpedMk, QStringLiteral( "mk-1" ) );

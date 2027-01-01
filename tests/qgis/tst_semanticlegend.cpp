@@ -3,6 +3,8 @@
 #include <QSignalSpy>
 
 #include <qgsapplication.h>
+#include <qgslayertree.h>
+#include <qgslayertreelayer.h>
 #include <qgslinesymbol.h>
 #include <qgsproject.h>
 #include <qgssymbol.h>
@@ -74,6 +76,17 @@ private slots:
     QCOMPARE(sections.first().items.size(), 1);
     QCOMPARE(sections.first().items.first().label, QStringLiteral("井位"));
     QVERIFY(sections.first().items.first().semanticId.isEmpty());
+
+    // 未勾选图层不收进图例（含祖先未勾选导致的不可见），勾选变化触发 legendChanged。
+    auto *lithNode = project.layerTreeRoot()->findLayer(lith.id());
+    QVERIFY(lithNode != nullptr);
+    QSignalSpy visSpy(&builder, &SemanticLegendBuilder::legendChanged);
+    lithNode->setItemVisibilityChecked(false);
+    QVERIFY(visSpy.count() >= 1);
+    const QVector<SemanticLegendSection> visibleSections = builder.build();
+    QCOMPARE(visibleSections.size(), 1);
+    QCOMPARE(visibleSections.first().title, QStringLiteral("井位"));
+    lithNode->setItemVisibilityChecked(true);
   }
 
   void layerAddRemoveAndRendererChangeSignal()

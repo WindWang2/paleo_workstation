@@ -68,15 +68,33 @@ def mask_comments(text):
 
 
 def iter_calls(code, names):
-    """产出 (name, body, start_line, end_line, end_offset)。括号配对，忽略引号内括号。"""
+    """产出 (name, body, start_line, end_line, end_offset)。括号配对，忽略引号内的调用起点与括号。"""
+    in_quote = bytearray(len(code))
+    q = False
+    k = 0
+    while k < len(code):
+        ch = code[k]
+        if ch == "\\" and q and k + 1 < len(code):
+            in_quote[k] = in_quote[k + 1] = 1
+            k += 2
+            continue
+        if ch == '"':
+            q = not q
+        in_quote[k] = 1 if q else 0
+        k += 1
     pat = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(names) + r")\s*\(", re.I)
     for m in pat.finditer(code):
+        if in_quote[m.start()]:
+            continue
         i = m.end()
         depth = 1
         j = i
         inq = False
         while j < len(code) and depth:
             ch = code[j]
+            if ch == "\\" and inq:
+                j += 2
+                continue
             if ch == '"':
                 inq = not inq
             elif not inq and ch == "(":

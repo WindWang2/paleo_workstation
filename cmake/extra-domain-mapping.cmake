@@ -466,6 +466,7 @@ target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/qgissnappingservice.h
   src/qgis/faciespartitiontool.cpp
   src/qgis/faciespartitiontool.h
+  src/qgis/faciespartitiontoolfactory.h
 )
 
 target_include_directories(paleo_qgis_edit_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

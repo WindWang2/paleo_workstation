@@ -65,6 +65,7 @@ namespace paleo::workspace {
 class ActiveViewTracker;
 class ViewRegistry;
 class ViewLinkageHub;
+struct ViewOpenRequest;
 }
 class SpatialCompanionLayerRegistry;
 namespace WellComposite {
@@ -199,6 +200,12 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
   void setEditingServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
     void syncWorkspaceContextBar();
+    void switchWorkbenchModuleContext(const QString &page);
+    QString openWorkspaceView(const paleo::workspace::ViewOpenRequest &request,
+                              const QString &explicitDocId = {},
+                              const QString &titleOverride = {},
+                              paleo::docking::DockSide splitSide = paleo::docking::DockSide::Center,
+                              const QString &splitAnchorId = {});
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     bool openPaleogeographicMapForEditing(const QString &assetId = {});
     void openReferenceOverlayDialog();
@@ -208,7 +215,6 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void openCompositePreset(const QString &presetId);
     void applyWorkspaceLayoutPreset(const QString &presetId);
     void resetWorkspaceLayout();
-    void expandCurrentCompositeToNativeDock();
     void tearOffCurrentTab();
     void openWorkspaceInspector();
     PaleoUndoGroupRouter *undoRouter();
@@ -435,6 +441,7 @@ public:
     bool resolveCompositeEdits();
     bool resolveInterpretationEdits();
     void wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host);
+    void ensureWorkspaceViewFactoriesRegistered();
     bool resolveCompositePaneClose(const QString &paneId, QWidget *content);
     bool resolveCompositeTabClose(const QString &docId);
     bool canRestoreSeismicSectionTab(const QString &sectionId) const;

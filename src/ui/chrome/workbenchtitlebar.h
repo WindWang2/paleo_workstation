@@ -43,13 +43,11 @@ public:
   QList<QMenu *> hostedMenus() const;
 
 signals:
-  void viewsRequested();
   void inspectorRequested();
   void tasksRequested();
   void agentRequested();
   void layoutPresetRequested(const QString &presetId);
   void workspaceLayoutPresetRequested(const QString &presetId);
-  void expandCompositeRequested();
   void saveLayoutRequested();
   void restoreLayoutRequested();
   void resetLayoutRequested();

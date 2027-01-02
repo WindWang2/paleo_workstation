@@ -539,41 +539,30 @@ private slots:
       }
   }
 
-  // 文档条「导航」统一开关工作台外壳左侧统一侧栏。
+  // A3 去重：情境工具行旧「导航」按钮已移除，统一通过活动栏「侧栏」与侧栏头「收起」切换。
   void navigationButtonTipNamesLeftDockForPage()
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
     win.show();
-    auto *navigation = win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton"));
+    QVERIFY(!win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton")));
     auto *shell = win.workbenchShell();
-    QVERIFY(navigation && shell);
-
-    const auto tipAfterHover = [navigation] {
-      QEvent tip(QEvent::ToolTip);
-      QApplication::sendEvent(navigation, &tip);
-      return navigation->toolTip();
-    };
-    const QString unifiedTip = QStringLiteral("显示或收起左侧『工区数据』");
-
-    for (const QString &id : {QStringLiteral("data"), QStringLiteral("predict"),
-                              QStringLiteral("compose"), QStringLiteral("correlation")})
-    {
-      win.showPage(id);
-      QCOMPARE(tipAfterHover(), unifiedTip);
-    }
+    QVERIFY(shell);
+    auto *toggleLeft = shell->activityBar()->findChild<QAbstractButton *>(QStringLiteral("activityBar.dataToggle"));
+    auto *collapseLeft = shell->sidebar()->findChild<QToolButton *>(QStringLiteral("workbenchSidebarCollapseButton"));
+    QVERIFY(toggleLeft && collapseLeft);
 
     win.showPage(QStringLiteral("data"));
-    navigation->click();
+    collapseLeft->click();
     QVERIFY(!shell->isSidebarVisible());
-    navigation->click();
+    toggleLeft->click();
     QVERIFY(shell->isSidebarVisible());
 
     win.showPage(QStringLiteral("predict"));
-    navigation->click();
+    toggleLeft->click();
     QVERIFY(!shell->isSidebarVisible());
-    navigation->click();
+    toggleLeft->click();
     QVERIFY(shell->isSidebarVisible());
   }
 

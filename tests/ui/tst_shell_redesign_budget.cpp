@@ -347,28 +347,30 @@ private slots:
                                      {{QStringLiteral("checked"), true}});
     captureIfRequested(win, QStringLiteral("v3b_dark_single_view.png"));
 
-    // Switch back to light and open 2x2 composite preset
+    // Switch back to light and open 2x2 geological preset directly into native DockHost
     win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), false}});
     win.openCompositePreset(QStringLiteral("preset.well_seismic_joint"));
     QTest::qWait(80);
 
-    auto *comp = win.findChild<CompositeViewTab *>();
-    QVERIFY(comp);
-    QVERIFY(!comp->isNarrowDegraded());
+    auto *docs = win.workspaceDocuments();
+    QVERIFY(docs && docs->dockHost());
+    auto *shell = win.workbenchShell();
+    QVERIFY(shell);
 
-    // Collapse left nav to verify 400x300 budget per 2x2 pane at 1440x900
-    auto *navBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton"));
-    QVERIFY(navBtn);
-    navBtn->click();
+    // Collapse left sidebar to verify 400x300 budget per 2x2 native ADS pane at 1440x900
+    shell->setSidebarVisible(false);
     QTest::qWait(80);
 
-    const auto leafIds = comp->currentLayout().leafInstanceIds();
-    QCOMPARE(leafIds.size(), 4);
-    auto *mapView = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("joint-map")));
+    const QString jointMapId = QStringLiteral("preset:preset.well_seismic_joint:joint-map");
+    const QString joint3dId = QStringLiteral("preset:preset.well_seismic_joint:joint-3d");
+    const QString jointSecId = QStringLiteral("preset:preset.well_seismic_joint:joint-section");
+    const QString jointWellId = QStringLiteral("preset:preset.well_seismic_joint:joint-well");
+    const QStringList leafIds = {jointMapId, joint3dId, jointSecId, jointWellId};
+    auto *mapView = qobject_cast<Map2DView *>(docs->documentContent(jointMapId));
     QVERIFY2(mapView && mapView->host(),
-             "joint-map pane must embed a real Map2DView instead of a placeholder card");
+             "joint-map pane must open as a real native DockHost Map2DView");
     QCOMPARE(mapView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kMap2D));
     QVERIFY(!mapView->objectName().startsWith(QStringLiteral("viewHostPlaceholder.")));
     const QVariantMap savedMapState = mapView->saveViewState();
@@ -399,9 +401,9 @@ private slots:
     const QVariantMap afterVp = mapView->saveViewState();
     QVERIFY(afterVp.value(QStringLiteral("hasExtent")).toBool());
 
-    auto *s3dView = qobject_cast<seismic::Seismic3DView *>(comp->paneContent(QStringLiteral("joint-3d")));
+    auto *s3dView = qobject_cast<seismic::Seismic3DView *>(docs->documentContent(joint3dId));
     QVERIFY2(s3dView && s3dView->panel(),
-             "joint-3d pane must embed a real Seismic3DView instead of a placeholder card");
+             "joint-3d pane must open as a real native DockHost Seismic3DView");
     QCOMPARE(s3dView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismic3D));
     QVERIFY(!s3dView->objectName().startsWith(QStringLiteral("viewHostPlaceholder.")));
     const QVariantMap savedS3d = s3dView->saveViewState();
@@ -415,9 +417,9 @@ private slots:
     s3dView->onLinkageEvent(twtEv);
     QVERIFY(s3dView->statusReadout().cursorText.contains(QStringLiteral("1520.5")));
 
-    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("joint-well")));
+    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(docs->documentContent(jointWellId));
     QVERIFY2(wellView && wellView->panel() && wellView->editSession(),
-             "joint-well pane must embed a real WellCompositeView instead of a placeholder card");
+             "joint-well pane must open as a real native DockHost WellCompositeView");
     QCOMPARE(wellView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellComposite));
     const QVariantMap savedState = wellView->saveViewState();
     QVERIFY(wellView->restoreViewState(savedState).hasValue());
@@ -451,7 +453,7 @@ private slots:
     QCOMPARE(observedRef, missingWell);
     QCOMPARE(hookView.title(), QStringLiteral("Well-Hook-Test"));
     for (const QString &id : leafIds) {
-      QWidget *w = comp->paneContent(id);
+      QWidget *w = docs->documentContent(id);
       QVERIFY2(w && w->width() >= 400 && w->height() >= 300,
                qPrintable(QStringLiteral("pane %1 size=%2x%3")
                               .arg(id)
@@ -459,21 +461,21 @@ private slots:
                               .arg(w ? w->height() : 0)));
     }
 
-    // Focus a specific pane and verify context bar & outline host sync
-    comp->focusPane(leafIds.at(1));
+    // Focus a specific native DockHost view and verify context bar & outline host sync
+    QVERIFY(docs->activateOpenView(joint3dId, {}));
     QCoreApplication::processEvents();
     auto *outline = win.findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost"));
-    QVERIFY(outline && outline->isCompositePaneContext());
+    QVERIFY(outline && !outline->isCompositePaneContext());
 
     // 状态栏只跟随聚焦窗格：非活跃 Map2D 窗格的读数不得覆盖当前视图读数；
     // 井视图隐藏的读数标签在同频道 MD 联动事件到来时应重新显示。
     auto *statusCtrl = win.findChild<WorkspaceStatusBarController *>();
     QVERIFY(statusCtrl);
-    comp->focusPane(QStringLiteral("joint-section"));
+    QVERIFY(docs->activateOpenView(jointSecId, {}));
     QCoreApplication::processEvents();
     QCOMPARE(statusCtrl->activeViewTypeId(),
              QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection));
-    auto *mapPane = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("joint-map")));
+    auto *mapPane = qobject_cast<Map2DView *>(docs->documentContent(jointMapId));
     QVERIFY(mapPane);
     paleo::workspace::ViewLinkageEvent remoteCursor;
     remoteCursor.kind = paleo::workspace::LinkageEventKind::SpatialCursor;
@@ -485,7 +487,7 @@ private slots:
     mapPane->onLinkageEvent(remoteCursor);
     QVERIFY(!statusCtrl->viewMetricsLabel()->text().contains(QStringLiteral("765432")));
 
-    comp->focusPane(QStringLiteral("joint-well"));
+    QVERIFY(docs->activateOpenView(jointWellId, {}));
     QCoreApplication::processEvents();
     QCOMPARE(statusCtrl->activeViewTypeId(),
              QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellComposite));
@@ -499,11 +501,11 @@ private slots:
     statusCtrl->updateFromLinkageEvent(mdEvent);
     QVERIFY(!statusCtrl->viewMetricsLabel()->isHidden());
     QVERIFY(statusCtrl->viewMetricsLabel()->text().contains(QStringLiteral("MD 1234.50 m")));
-    comp->focusPane(leafIds.at(1));
+    QVERIFY(docs->activateOpenView(joint3dId, {}));
     QCoreApplication::processEvents();
 
     // Show inspector and left nav cleanly for rich composite screenshots
-    navBtn->click();
+    shell->setSidebarVisible(true);
     win.openWorkspaceInspector();
     m_ctx->selection()->setSelection({QStringLiteral("A1")}, QStringLiteral("wellpanel"));
     QTest::qWait(80);
@@ -527,13 +529,13 @@ private slots:
     win.openCompositePreset(QStringLiteral("preset.crosswell_stratigraphy"));
     QTest::qWait(80);
 
-    auto *comp = win.findChild<CompositeViewTab *>();
-    QVERIFY(comp);
-    auto *mapView = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("corr-map")));
-    auto *secView = qobject_cast<WellSectionView *>(comp->paneContent(QStringLiteral("corr-section")));
-    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("corr-well")));
+    auto *docs = win.workspaceDocuments();
+    QVERIFY(docs);
+    auto *mapView = qobject_cast<Map2DView *>(docs->documentContent(QStringLiteral("preset:preset.crosswell_stratigraphy:corr-map")));
+    auto *secView = qobject_cast<WellSectionView *>(docs->documentContent(QStringLiteral("preset:preset.crosswell_stratigraphy:corr-section")));
+    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(docs->documentContent(QStringLiteral("preset:preset.crosswell_stratigraphy:corr-well")));
     QVERIFY2(mapView && secView && wellView,
-             "preset.crosswell_stratigraphy must embed 3 real IPaleoView panes with zero placeholders");
+             "preset.crosswell_stratigraphy must open 3 real native DockHost IPaleoView panes with zero placeholders");
     QVERIFY(secView->panel() != nullptr);
     QCOMPARE(secView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellSection));
     const QVariantMap saved = secView->saveViewState();

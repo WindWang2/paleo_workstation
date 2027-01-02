@@ -14,6 +14,7 @@
 #include <QDockWidget>
 #include "ui/paleodockwidget.h"
 #include "ui/paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/workbench/clusterpatchinspector.h"
 #include "linkage/selectioncontext.h"
 #include "qgis/qgiscanvascontroller.h"
@@ -186,34 +187,32 @@ static void verifyMapPatchInspector(MockUnitFixture &f, const QString &layerId) 
   const auto source = f.work.versionForLayer(layerId);
   const auto path = DataCatalog::resolvedVersionPath(f.project, source);
   QSignalSpy versions(&f.work, &MappingWorkbench::productReady);
-  auto *dock = window.findChild<PaleoDockWidget *>("pagePanelDock");
-  auto *open = window.findChild<QToolButton *>("workspaceInspectorButton");
+  auto *shell = window.workbenchShell();
+  auto *open = window.findChild<QToolButton *>("workbenchInspectorButton");
   auto *focus = window.findChild<QToolButton *>("workspaceFocusButton");
-  QVERIFY(dock && open && focus);
-  dock->setProgrammaticVisible(false);
+  QVERIFY(shell && open && focus);
+  shell->setInspectorVisible(false);
   focus->click();
   click();
-  QVERIFY(dock->isHidden());
+  QVERIFY(!shell->isInspectorVisible());
   focus->click();
   click();
   QTRY_COMPARE(tabs->currentWidget(), static_cast<QWidget *>(panel));
-  QTRY_VERIFY(dock->isVisible());
+  QTRY_VERIFY(shell->isInspectorVisible());
   QVERIFY(sourceLabel->text().contains(f.unit().displayName));
   QVERIFY(!sourceLabel->text().contains(analysisLayerKey(f.unit())));
   QVERIFY(next->text().contains(QStringLiteral("下一步")));
   QVERIFY(title->text().contains(QStringLiteral("图斑")) || title->text().contains(QStringLiteral("要素"))
           || title->text().contains(QStringLiteral("簇")));
-  dock->hide();
+  open->click(); // 用户经标题栏「检查器」主动收起
   click();
-  QVERIFY(dock->isHidden());
+  QVERIFY(!shell->isInspectorVisible());
   open->click();
-  QTRY_VERIFY(dock->isVisible());
-  QCOMPARE(tabs->currentIndex(), 1); // U2：文档条「选中」始终打开选中上下文页
+  QTRY_VERIFY(shell->isInspectorVisible());
+  QCOMPARE(tabs->currentIndex(), 1); // 保留上次所在「选中上下文」页签
   tabs->setCurrentIndex(0);
   click();
   QCOMPARE(tabs->currentIndex(), 0);
-  open->click();
-  QCOMPARE(tabs->currentIndex(), 1);
   tabs->setCurrentIndex(1);
   QCoreApplication::processEvents();
   QVERIFY(!whole->isChecked());

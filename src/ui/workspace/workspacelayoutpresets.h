@@ -71,6 +71,11 @@ public:
   static QStringList migrateCompositeTabToNativeDock(CompositeViewTab *tab,
                                                      WorkspaceDockDocuments *docs,
                                                      const QString &compositeDocId = {});
+
+  // 按 ViewLayoutNode 二叉分屏树对已打开的一组原生 DockHost 文档施加分屏与比例，并聚焦首叶。
+  static bool applyLayoutTreeForDocs(WorkspaceDockDocuments *docs,
+                                     const ViewLayoutNode &root,
+                                     const QHash<QString, QString> &leafToDoc);
 };
 
 } // namespace paleo::workspace

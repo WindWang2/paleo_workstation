@@ -73,7 +73,12 @@ void addOpenWithViewSubmenu(QMenu *menu,
       panel->notifyOpenAssetWithViewRequested(assetId, viewTypeId);
     });
   }
-  menu->addSeparator();
+  openWith->addSeparator();
+  auto *splitRightAct = openWith->addAction(DataListPanel::tr("右侧同屏打开"));
+  splitRightAct->setObjectName(QStringLiteral("openAssetSplitRightAction"));
+  QObject::connect(splitRightAct, &QAction::triggered, panel, [panel, assetId] {
+    panel->notifyOpenAssetSplitRightRequested(assetId);
+  });
 }
 
 void addOverlayOnMapAction(QMenu *menu,
@@ -121,11 +126,6 @@ void addPaleomapEditAndSplitActions(QMenu *menu,
       panel->notifyEditPaleomapOnMapRequested(assetId);
     });
   }
-  auto *splitRightAct = menu->addAction(DataListPanel::tr("右侧同屏打开"));
-  splitRightAct->setObjectName(QStringLiteral("openAssetSplitRightAction"));
-  QObject::connect(splitRightAct, &QAction::triggered, panel, [panel, assetId] {
-    panel->notifyOpenAssetSplitRightRequested(assetId);
-  });
 }
 
 const char *contextMenuActionTitle(const QString &key)
@@ -707,20 +707,32 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     return;
   QMenu menu(this);
   menu.setObjectName(QStringLiteral("dataContextMenu"));
-  if (!mix.assetIds.isEmpty()) {
-    auto *exportData = menu.addAction(tr("导出数据／制作源数据…"));
-    exportData->setData("exportData");
-    menu.addSeparator();
-  }
-  if (m_vdbUpload && (!mix.assetIds.isEmpty() || !mix.entityIds.isEmpty())) {
-    auto *vdbUpload = menu.addAction(tr("添加到 VDB 上传清单"));
-    vdbUpload->setObjectName(QStringLiteral("addToVdbUploadAction"));
-    vdbUpload->setData(QStringLiteral("addToVdbUpload"));
-    menu.addSeparator();
-  }
   bool hasPaleomap = false;
   if (m_doc && m_doc->catalog()) for (const auto &id : mix.assetIds)
     hasPaleomap |= m_doc->catalog()->assetById(id).type == "paleogeographic_map";
+  bool hasOpenWithMenu = false;
+  if (mix.assetIds.size() == 1) {
+    const QString singleId = *mix.assetIds.constBegin();
+    QString effType;
+    for (const AssetRowInfo &r : m_rows)
+      if (r.assetId == singleId) { effType = r.effectiveType; break; }
+    addOpenWithViewSubmenu(&menu, this, m_viewRegistry.data(), singleId, effType);
+    hasOpenWithMenu = menu.findChild<QMenu *>(QStringLiteral("openWithViewMenu")) != nullptr;
+    const bool writable = m_doc && m_doc->catalog() && !m_doc->catalog()->refusesWrites();
+    addPaleomapEditAndSplitActions(&menu, this, singleId, effType, writable);
+    appendOverlayToOpenViewsSubmenu(
+        &menu,
+        paleo::workspace::DataItemRef{
+            QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset), singleId, {}, {}},
+        effType);
+    if (!m_openViewsProvider && !menu.findChild<QMenu *>(QStringLiteral("overlayToOpenViewsMenu")))
+      addOverlayOnMapAction(&menu, this, singleId, effType);
+    auto *graph = menu.addAction(tr("查看资料关联图谱"));
+    connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
+    menu.addSeparator();
+  } else if (mix.assetIds.isEmpty() && mix.entityIds.size() == 1) {
+    appendSingleWellEntityContextActions(&menu, mix.entityIds.front());
+  }
   if (hasPaleomap) {
     auto *normalize = menu.addAction(tr("整理三级相与系统纹理…"));
     normalize->setObjectName("normalizePaleomapsAction");
@@ -728,33 +740,26 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     connect(normalize, &QAction::triggered, this, &DataListPanel::normalizeSelectedPaleomaps);
     menu.addSeparator();
   }
-  if (mix.assetIds.size() == 1) {
-    const QString singleId = *mix.assetIds.constBegin();
-    QString effType;
-    for (const AssetRowInfo &r : m_rows)
-      if (r.assetId == singleId) { effType = r.effectiveType; break; }
-    addOpenWithViewSubmenu(&menu, this, m_viewRegistry.data(), singleId, effType);
-    const bool writable = m_doc && m_doc->catalog() && !m_doc->catalog()->refusesWrites();
-    addPaleomapEditAndSplitActions(&menu, this, singleId, effType, writable);
-    addOverlayOnMapAction(&menu, this, singleId, effType);
-    appendOverlayToOpenViewsSubmenu(
-        &menu,
-        paleo::workspace::DataItemRef{
-            QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset), singleId, {}, {}},
-        effType);
-    auto *graph = menu.addAction(tr("查看资料关联图谱"));
-    connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
-    auto *association = menu.addAction(tr("调整资料归属（井 / 地震）…"));
-    association->setObjectName("editAssetAssociation");
-    connect(association, &QAction::triggered, this, &DataListPanel::editAssociationForSelection);
-    menu.addSeparator();
-  } else if (mix.assetIds.isEmpty() && mix.entityIds.size() == 1) {
-    appendSingleWellEntityContextActions(&menu, mix.entityIds.front());
-  }
   for (const QString &key : keys) {
+    if (hasOpenWithMenu && key == QLatin1String("openPreview"))
+      continue;
     if (const char *text = contextMenuActionTitle(key)) {
       QAction *act = menu.addAction(tr(text));
       act->setData(key);
+      if (mix.assetIds.size() == 1 && key == QLatin1String("editRole"))
+        act->setObjectName(QStringLiteral("editAssetAssociation"));
+    }
+  }
+  if (!mix.assetIds.isEmpty() || (m_vdbUpload && !mix.entityIds.isEmpty())) {
+    menu.addSeparator();
+    if (!mix.assetIds.isEmpty()) {
+      auto *exportData = menu.addAction(tr("导出数据／制作源数据…"));
+      exportData->setData("exportData");
+    }
+    if (m_vdbUpload && (!mix.assetIds.isEmpty() || !mix.entityIds.isEmpty())) {
+      auto *vdbUpload = menu.addAction(tr("添加到 VDB 上传清单"));
+      vdbUpload->setObjectName(QStringLiteral("addToVdbUploadAction"));
+      vdbUpload->setData(QStringLiteral("addToVdbUpload"));
     }
   }
   QWidget *src = qobject_cast<QWidget *>(source);
@@ -786,7 +791,12 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
   else if (key == QLatin1String("setPrimary"))
     setPrimaryForSelection();
   else if (key == QLatin1String("editRole"))
-    editRoleForSelection();
+  {
+    if (mix.assetIds.size() == 1)
+      editAssociationForSelection();
+    else
+      editRoleForSelection();
+  }
   else if (key == QLatin1String("transferLink"))
     batchAttachToEntity(); // 转移 = 选目标实体（与挂接同一对话框）
   else if (key == QLatin1String("addTag"))

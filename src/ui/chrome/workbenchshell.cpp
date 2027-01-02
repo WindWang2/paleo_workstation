@@ -174,22 +174,12 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   });
   connect(m_inspector, &WorkbenchInspector::closeRequested, this, [this] {
     setInspectorVisible(false);
-  });
-  connect(m_titleBar, &WorkbenchTitleBar::viewsRequested, this, [this] {
-    if (isInspectorVisible() && m_inspector->currentTab() == WorkbenchInspector::ViewsTab) {
-      setInspectorVisible(false);
-    } else {
-      setInspectorVisible(true);
-      m_inspector->setCurrentTab(WorkbenchInspector::ViewsTab);
-    }
+    emit inspectorUserVisibilityChanged(false);
   });
   connect(m_titleBar, &WorkbenchTitleBar::inspectorRequested, this, [this] {
-    if (isInspectorVisible() && m_inspector->currentTab() == WorkbenchInspector::TaskTab) {
-      setInspectorVisible(false);
-    } else {
-      setInspectorVisible(true);
-      m_inspector->setCurrentTab(WorkbenchInspector::TaskTab);
-    }
+    const bool show = !isInspectorVisible();
+    setInspectorVisible(show);
+    emit inspectorUserVisibilityChanged(show);
   });
   connect(m_titleBar, &WorkbenchTitleBar::tasksRequested, this,
           &WorkbenchShell::tasksCenterRequested);

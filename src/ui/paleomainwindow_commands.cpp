@@ -23,7 +23,6 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/edittools/editingtoolbar.h"
 #include "ui/paleoicons.h"
-#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/openviewspanel.h"
 #include "ui/workspace/workspacelayoutpresets.h"
 #include "ui/workspace/viewoutlinehost.h"
@@ -49,6 +48,7 @@
 #include "workspacefocus.h"
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/documentsession.h"
+#include "../workflow/mappingworkbench.h"
 #include "../workflow/projectsetup.h"
 #include "../workflow/workspace/workspacesessionservice.h"
 #include "../linkage/selectioncontext.h"
@@ -284,14 +284,8 @@ void PaleoMainWindow::bindProjectCommands()
   bindCommand(QStringLiteral("app.quit"), [this](const QVariantMap &) { close(); });
 
   for (const QString &page : paleo::pagesinternal::kRibbonIds)
-    bindCommand(QStringLiteral("view.stage.") + page, [this, page](const QVariantMap &) {
-      if (m_impl->m_workbenchShell) {
-        const QString hostPage =
-            page == QLatin1String("seismic") ? QStringLiteral("compose") : page;
-        showPage(hostPage);
-        m_impl->m_workbenchShell->selectModule(page);
-      }
-    });
+    bindCommand(QStringLiteral("view.stage.") + page,
+                [this, page](const QVariantMap &) { switchWorkbenchModuleContext(page); });
 
   // 布局右键菜单 / 「布局」按钮菜单（showPanelMenu 每次现建动作，按 commandId 路由）。
   bindCommand(QStringLiteral("view.errorHistory"), [this](const QVariantMap &) { showErrorHistory(); },
@@ -677,8 +671,6 @@ void wireTitleBarLayoutControls(PaleoMainWindow *win,
                    [win](const QString &id) { win->applyWorkspaceLayoutPreset(id); });
   QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested, win,
                    [win](const QString &id) { win->openCompositePreset(id); });
-  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::expandCompositeRequested, win,
-                   [win] { win->expandCurrentCompositeToNativeDock(); });
   QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested, win,
                    [win] { win->saveWindowState(); });
   QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested, win,
@@ -811,14 +803,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   }
 
   connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::moduleSelected, this,
-          [this](const QString &mod) {
-            const QString hostPage =
-                mod == QLatin1String("seismic") ? QStringLiteral("compose") : mod;
-            showPage(hostPage);
-            m_impl->m_workbenchShell->selectModule(mod);
-            if (auto *dl = m_impl->m_dataListHost ? m_impl->m_dataListHost->findChild<DataListPanel *>() : nullptr)
-              dl->focusModuleCategory(mod);
-          });
+          [this](const QString &mod) { switchWorkbenchModuleContext(mod); });
   connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::tasksCenterRequested, this,
           [this] { openTaskCenter(); });
   connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::taskRouteRequested, this,
@@ -935,46 +920,72 @@ void PaleoMainWindow::saveProjectDockLayout()
     m_impl->m_projectSvc->writeProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"), encoded);
 }
 
+void PaleoMainWindow::switchWorkbenchModuleContext(const QString &page) {
+  const QString hostPage = page == QLatin1String("seismic") ? QStringLiteral("compose") : page;
+  const bool hasProject = m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty();
+  if (hasProject) {
+    if (m_impl->m_centerStack && m_impl->m_centerStack->currentIndex() == 0)
+      m_impl->m_centerStack->setCurrentIndex(1);
+    if (m_impl->m_dockHost && m_impl->m_dockHost->viewIds().isEmpty() && m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->showSurface(
+          QStringLiteral("compose"), QStringLiteral("compose"), tr("QGIS 视图"), tr("QGIS 视图"), true);
+  }
+  if (const int idx = paleo::pagesinternal::kPageIds.indexOf(hostPage); idx >= 0) {
+    m_impl->m_currentPage = hostPage;
+    if (auto *host = findChild<QWidget *>(QStringLiteral("rightPanelHost")))
+      if (auto *stack = qobject_cast<QStackedLayout *>(host->layout()); stack && idx < stack->count())
+        stack->setCurrentIndex(idx);
+    if (hostPage == QLatin1String("predict") || hostPage == QLatin1String("constraint") ||
+        hostPage == QLatin1String("compose")) {
+      applyCurrentPageProfile();
+      if (hasProject) prepareMappingReferenceDock();
+      if (m_impl->m_workbench) m_impl->m_workbench->ensureWellBaseLayers();
+    } else if (m_impl->m_canvasCtl && m_impl->m_dockHost &&
+               m_impl->m_dockHost->focusedViewId() == QLatin1String("surface:compose"))
+      m_impl->m_canvasCtl->deactivateTool();
+  }
+  if (m_impl->m_workbenchShell) {
+    if (hasProject) m_impl->m_workbenchShell->setStartupMode(false);
+    m_impl->m_workbenchShell->selectModule(page);
+    if (auto *dl = m_impl->m_dataListHost ? m_impl->m_dataListHost->findChild<DataListPanel *>() : nullptr)
+      dl->focusModuleCategory(page);
+    syncWorkbenchShellState();
+  }
+}
 namespace {
 paleo::workspace::WorkspaceLayoutPresets::ShellControls makeLayoutShellControls(
-    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell, WorkspaceDockDocuments *docs)
-{
+    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell, WorkspaceDockDocuments *docs) {
   paleo::workspace::WorkspaceLayoutPresets::ShellControls ctl;
   ctl.setSidebarVisible = [shell](bool v) { if (shell) shell->setSidebarVisible(v); };
   ctl.setInspectorVisible = [shell](bool v) { if (shell) shell->setInspectorVisible(v); };
   ctl.setBottomVisible = [shell](bool v) { if (shell) shell->setBottomVisible(v); };
   ctl.ensureComposeSurface = [win] { if (win) win->showPage(QStringLiteral("compose")); };
-  // showPage("data") 不会把已关闭的 surface:data 挂回 DockHost，改走 activateOpenView。
-  ctl.ensureDataSurface = [docs] {
-    if (docs) docs->activateOpenView(QString(), QStringLiteral("data"));
+  ctl.ensureDataSurface = [win, docs] {
+    if (!docs) return;
+    if (docs->dockHost() && docs->dockHost()->hasView(QStringLiteral("surface:data"))) {
+      docs->activateOpenView(QString(), QStringLiteral("data"));
+      return;
+    }
+    for (const auto &v : docs->openViews())
+      if (v.id.startsWith(QLatin1String("preview:")) ||
+          v.viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kDashboard) ||
+          v.viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kTable)) return;
+    if (win) if (auto *pt = win->findChild<DataPreviewTabs *>()) pt->openProjectDashboard();
   };
   return ctl;
 }
 } // namespace
-
-void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId)
-{
+void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId) {
   if (!m_impl->m_workspaceDocuments) return;
-  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
-  if (paleo::workspace::WorkspaceLayoutPresets::applyPreset(m_impl->m_workspaceDocuments, presetId, ctl))
+  if (paleo::workspace::WorkspaceLayoutPresets::applyPreset(
+          m_impl->m_workspaceDocuments, presetId,
+          makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments)))
     syncWorkspaceContextBar();
 }
-
-void PaleoMainWindow::resetWorkspaceLayout()
-{
+void PaleoMainWindow::resetWorkspaceLayout() {
   if (!m_impl->m_workspaceDocuments) return;
-  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
-  if (paleo::workspace::WorkspaceLayoutPresets::resetDefaultLayout(m_impl->m_workspaceDocuments, ctl))
+  if (paleo::workspace::WorkspaceLayoutPresets::resetDefaultLayout(
+          m_impl->m_workspaceDocuments,
+          makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments)))
     syncWorkspaceContextBar();
-}
-
-void PaleoMainWindow::expandCurrentCompositeToNativeDock()
-{
-  if (!m_impl->m_workspaceDocuments || !m_impl->m_workspaceDocuments->isNativeDockMode()) return;
-  const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
-  auto *comp = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->currentDocumentContent());
-  if (!comp) return;
-  const QStringList migrated = paleo::workspace::WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
-      comp, m_impl->m_workspaceDocuments, docId);
-  if (!migrated.isEmpty()) syncWorkspaceContextBar();
 }

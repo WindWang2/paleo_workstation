@@ -70,6 +70,8 @@ signals:
   void moduleSelected(const QString &moduleId);
   void taskRouteRequested(const QString &commandId, const QString &title);
   void tasksCenterRequested();
+  // 仅用户经标题栏「检查器」/检查器关闭按钮改变显隐时发射（程序化显隐不发）。
+  void inspectorUserVisibilityChanged(bool visible);
   void activeViewChanged(const QString &viewId,
                          paleo::workspace::IPaleoView *view,
                          const QString &previousViewId);

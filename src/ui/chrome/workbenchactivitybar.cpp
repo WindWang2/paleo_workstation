@@ -97,8 +97,10 @@ WorkbenchActivityBar::WorkbenchActivityBar(QWidget *parent)
     connect(btn, &QAbstractButton::clicked, this, [this, id] {
       setActiveModule(id);
       if (auto *act = m_commandActions.value(QStringLiteral("view.stage.") + id)) {
-        if (m_bridge.trigger)
+        if (m_bridge.trigger) {
           m_bridge.trigger(commandIdProperty(act), {});
+          return;
+        }
       }
       emit moduleSelected(id);
     });

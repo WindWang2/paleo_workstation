@@ -957,22 +957,16 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
     }
   });
   connect(tabs, &QTabWidget::currentChanged, tabs, [tabs](int index) { tabs->setProperty("preferTask", index == 0); });
-  if (m_impl->m_rightDock)
-    connect(m_impl->m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, [tabs](bool visible) {
-      tabs->setProperty("inspectorManuallyHidden", !visible);
-    });
+  const auto trackUserHide = [tabs](bool visible) { tabs->setProperty("inspectorManuallyHidden", !visible); };
+  if (m_impl->m_workbenchShell)
+    connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::inspectorUserVisibilityChanged, tabs, trackUserHide);
+  else if (m_impl->m_rightDock)
+    connect(m_impl->m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, trackUserHide);
   connect(workbench, &MappingWorkbench::catalogBound, tabs, [tabs] {
     tabs->setCurrentIndex(0);
     tabs->setProperty("preferTask", false);
     tabs->setProperty("inspectorManuallyHidden", false);
   });
-  if (auto *open = findChild<QToolButton *>("workspaceInspectorButton")) {
-    // 文档条「选中」入口：始终切到选中上下文页，避免整页任务表单抢首屏。
-    connect(open, &QToolButton::clicked, tabs, [tabs] {
-      tabs->setCurrentIndex(1);
-      tabs->setProperty("preferTask", false);
-    });
-  }
   undoRouter()->registerScope(inspector, nullptr, {
     [inspector](bool undo) { return PaleoUndoStep{inspector->canStep(undo), tr("调整图斑微相")}; },
     [inspector](bool undo) { return inspector->step(undo); }

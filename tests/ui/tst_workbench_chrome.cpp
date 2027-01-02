@@ -169,19 +169,27 @@ private slots:
     };
     shell->selectModule(QStringLiteral("data"));
     QVERIFY(vis("workbenchDataStageTools") && !vis("workbenchPredictStageTools") && !vis("workbenchSeismicStageTools"));
-    QCOMPARE(inspBtn->text(), QStringLiteral("数据面板"));
+    QCOMPARE(inspBtn->text(), QStringLiteral("检查器"));
     shell->selectModule(QStringLiteral("correlation"));
     QVERIFY(vis("workbenchStratToolsHost") && !vis("workbenchMapToolsHost"));
-    QCOMPARE(inspBtn->text(), QStringLiteral("地层任务"));
+    QCOMPARE(inspBtn->text(), QStringLiteral("检查器"));
     shell->selectModule(QStringLiteral("predict"));
     QVERIFY(vis("workbenchPredictStageTools") && vis("workbenchConstraintMenuBtn") && !vis("workbenchSeismicStageTools"));
-    QCOMPARE(inspBtn->text(), QStringLiteral("单井任务"));
+    QCOMPARE(inspBtn->text(), QStringLiteral("检查器"));
     shell->selectModule(QStringLiteral("seismic"));
     QVERIFY(vis("workbenchSeismicStageTools") && vis("workbenchDrawSectionBtn") && !vis("workbenchSourceSinkMenuBtn"));
-    QCOMPARE(inspBtn->text(), QStringLiteral("地震任务"));
+    QCOMPARE(inspBtn->text(), QStringLiteral("检查器"));
     shell->selectModule(QStringLiteral("compose"));
     QVERIFY(vis("workbenchDrawSectionBtn") && vis("workbenchSourceSinkMenuBtn") && vis("workbenchComposeChainMenuBtn"));
-    QCOMPARE(inspBtn->text(), QStringLiteral("编图任务"));
+    QCOMPARE(inspBtn->text(), QStringLiteral("检查器"));
+    // A2/A3 去重断言：顶栏无重复「视图」钮，情境工具行无「组合/导航/选中」，无空壳 surface:data。
+    QVERIFY(!shell->titleBar()->findChild<QToolButton *>(QStringLiteral("workbenchViewsButton")));
+    QVERIFY(!win.findChild<QToolButton *>(QStringLiteral("workspaceCompositeButton")));
+    QVERIFY(!win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton")));
+    QVERIFY(!win.findChild<QToolButton *>(QStringLiteral("workspaceInspectorButton")));
+    QVERIFY(win.findChild<QToolButton *>(QStringLiteral("workspaceFocusButton")) != nullptr);
+    QVERIFY(win.workspaceDocuments() && win.workspaceDocuments()->dockHost() &&
+            !win.workspaceDocuments()->dockHost()->hasView(QStringLiteral("surface:data")));
   }
 
   void viewportCanvasRatioMeetsDesignBudget() {
@@ -286,6 +294,11 @@ private slots:
     QCoreApplication::processEvents();
 
     WorkbenchShell *shell = win.workbenchShell();
+    QVERIFY(win.commandDispatcher()->trigger(
+        QStringLiteral("compose.splitMap2D"), win.commandDispatcher()->currentContext(), {}));
+    QCoreApplication::processEvents();
+    const QString activeBefore = win.workspaceDocuments()->activeViewId();
+    QVERIFY(!activeBefore.isEmpty());
     const QStringList mods = {
         QStringLiteral("data"),
         QStringLiteral("correlation"),
@@ -298,6 +311,7 @@ private slots:
           QStringLiteral("view.stage.") + m, win.commandDispatcher()->currentContext(), {}));
       QCOMPARE(shell->activityBar()->activeModule(), m);
       QCOMPARE(shell->sidebar()->activeModule(), m);
+      QCOMPARE(win.workspaceDocuments()->activeViewId(), activeBefore);
       if (m == QLatin1String("correlation") || m == QLatin1String("data")) {
         QVERIFY(!shell->contextToolbar()->isSpatialSlotVisible());
       } else {

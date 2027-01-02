@@ -3,6 +3,7 @@
 
 #include "domain/paleoexport.h"
 
+#include <functional>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -56,6 +57,7 @@ struct ReadResult {
 PALEO_DOMAIN_SERVICES_EXPORT bool supportsPath(const QString &path);
 PALEO_DOMAIN_SERVICES_EXPORT QString kindDisplayName(DocKind kind, const QString &suffix = {});
 PALEO_DOMAIN_SERVICES_EXPORT ReadResult readDocument(const QString &path,
-                                                     const QString &expectedSha = {});
+                                                     const QString &expectedSha = {},
+                                                     const std::function<bool()> &cancelled = {});
 
 } // namespace paleo::office

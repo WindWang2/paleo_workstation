@@ -232,10 +232,7 @@ void WellSectionPanel::setFaultsEnabled(bool on)
   m_faultsOn = on;
   m_st.faultsOn = on; notifyAgentDisplayStateChanged();
   if (m_faultBtn)
-  {
-    const QSignalBlocker b(m_faultBtn); // 程序化同步不发 clicked
-    m_faultBtn->setChecked(on);
-  }
+    m_faultBtn->setChecked(on); // 不发 clicked；toggled 给情境栏镜像
   syncToolbarState(); // 设置持久化只在按钮 clicked（用户路径）
   if (on && m_wells.size() >= 2)
     emit faultsRequested();

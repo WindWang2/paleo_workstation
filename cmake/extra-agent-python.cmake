@@ -33,8 +33,10 @@ add_library(pythonenv_core_obj OBJECT
 if(WIN32)
   target_sources(pythonenv_core_obj PRIVATE
     src/services/pythonprocess_windows.cpp src/services/pythonprocess_windows_job.cpp
-    src/services/pythonprocess_windows_launch.cpp src/services/pythonsandbox_windows_security.cpp
-    src/services/pythonsandbox_windows_journal.cpp src/services/pythonsandbox_windows_snapshot.cpp)
+    src/services/pythonprocess_windows_launch.cpp src/services/pythonsandbox_windows.cpp
+    src/services/pythonsandbox_windows_security.cpp src/services/pythonsandbox_windows_journal.cpp
+    src/services/pythonsandbox_windows_snapshot.cpp src/services/pythonsandbox_windows_view.cpp
+    src/services/pythonsandbox_windows_view_logic.cpp)
   target_link_libraries(pythonenv_core_obj PRIVATE advapi32 ole32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7")
   target_sources(pythonenv_core_obj PRIVATE

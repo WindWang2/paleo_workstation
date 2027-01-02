@@ -47,6 +47,9 @@ public:
 
     void setTaskService(SeismicTaskService *taskSvc);
     void setVolume(std::shared_ptr<SgyVolume> volume);
+    // SEG-Y 首样时间（记录延迟，ms）：TWT = timeOriginMs_ + sample·dt。
+    void setTimeOriginMs(double ms);
+    [[nodiscard]] double timeOriginMs() const { return timeOriginMs_; }
     bool promoteIndexedVolume(std::shared_ptr<SgyVolume> next);
     [[nodiscard]] std::shared_ptr<SgyVolume> volume() const;
 
@@ -339,6 +342,7 @@ private:
 
     // D3.5/D3.3 渲染状态
     Seismic3DColorMap cmap_;
+    double timeOriginMs_ = 0.0;      // SEG-Y 首样时间（记录延迟，ms）
     bool customCmapActive_ = false;  // false = 默认 Petrel 深肩红白蓝
     SeismicAmplitudeStats volumeStats_{};
     bool statsLockedForVolume_ = false;

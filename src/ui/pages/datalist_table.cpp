@@ -500,6 +500,10 @@ void DataListPanel::setViewMode(int mode)
   if (mode == 0 && m_treeStale && m_tree) {
     refreshAssetTree();
     m_selKeep.restoreTree(m_tree);
+    // 补建后的节点处于全新未过滤态：按当前查询/未决过滤重放隐藏与展开态。
+    applyFilterToTree(m_visibleAssetIds,
+                      !m_query.isEmpty() ||
+                          property("paleo.page.filterUnresolved").toBool());
   }
 }
 

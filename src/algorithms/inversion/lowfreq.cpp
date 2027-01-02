@@ -350,20 +350,20 @@ LowFreqModelResult lowFreqImpedance(const LowFreqModelInput &input)
     const std::size_t cell = std::size_t(wellIl[m]) * std::size_t(input.nXl) +
                              std::size_t(wellXl[m]);
     // #417：固定 tops[64]/bots[64] 换动态分配——64 层上限是数组尺寸的人为
-    // 约束，层位再多也不该栈越界或硬拒绝。
+    // 约束，层位再多也不该栈越界或硬拒绝；逐格层位交叉同定向井分支跳过。
     const std::size_t layerCount = std::size_t(nL);
-    std::vector<double> tops(layerCount);
+    std::vector<double> tops(layerCount, std::numeric_limits<double>::quiet_NaN());
     std::vector<double> bots(layerCount);
     for (int b = 0; b < nB; ++b)
     {
-      const float v = r.boundaries[std::size_t(b)].twtMs[cell];
-      tops[std::size_t(b + 1)] = std::isfinite(v) ? double(v) : r.boundaryMeanTwt[std::size_t(b)];
+      const float v = r.boundaries[std::size_t(b)].twtMs[cell]; const double bnd = std::isfinite(v) ? double(v) : r.boundaryMeanTwt[std::size_t(b)];
+      if (!std::isfinite(bnd) || (b > 0 && bnd <= tops[std::size_t(b)])) break; tops[std::size_t(b + 1)] = bnd;
     }
     tops[0] = -std::numeric_limits<double>::infinity();
     bots[nL - 1] = std::numeric_limits<double>::infinity();
     for (int l = 0; l + 1 < nL; ++l)
       bots[std::size_t(l)] = tops[std::size_t(l + 1)];
-    for (int l = 0; l < nL; ++l)
+    for (int l = 0; l < nL && std::isfinite(tops[std::size_t(nB)]); ++l)
     {
       double sum = 0.0;
       int cnt = 0;

@@ -263,8 +263,13 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
   for (auto it = m_miniToolBtns.cbegin(); it != m_miniToolBtns.cend(); ++it) {
     const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
-      if (m_host)
-        m_host->activateTool(toolId);
+      if (!m_host)
+        return;
+      m_host->activateTool(toolId);
+      // 点击当前已激活工具：按钮已自行翻成未勾选，而 activate 幂等早退
+      // 不发 activeToolChanged——按权威激活态回写，避免 checked 与真实
+      // 工具漂移。
+      syncActiveToolButtons(m_host->activeToolId());
     });
   }
   connect(zoomInBtn, &QToolButton::clicked, this, [this] {
@@ -508,8 +513,11 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
   for (auto it = m_ctxToolBtns.cbegin(); it != m_ctxToolBtns.cend(); ++it) {
     const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
-      if (m_host)
-        m_host->activateTool(toolId);
+      if (!m_host)
+        return;
+      m_host->activateTool(toolId);
+      // 同迷你工具条：已激活工具重复点击后按权威态回写勾选。
+      syncActiveToolButtons(m_host->activeToolId());
     });
   }
   syncActiveToolButtons(m_host ? m_host->activeToolId() : QStringLiteral("pan"));

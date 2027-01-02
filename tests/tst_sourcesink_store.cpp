@@ -1,5 +1,7 @@
 #include <QtTest>
 
+#include <algorithm>
+
 #include "catalog/datacatalog.h"
 #include "catalog/frameworkstore.h"
 #include "catalog/sourcesinkstore.h"
@@ -444,9 +446,44 @@ class TstSourceSinkStore : public QObject
       OGRGeometryH shpGeom = OGR_F_GetGeometryRef( shpFeat );
       QVERIFY( shpGeom != nullptr );
       const auto shpFlat = wkbFlatten( OGR_G_GetGeometryType( shpGeom ) );
-      QVERIFY( shpFlat == wkbMultiPolygon || shpFlat == wkbPolygon );
+      QVERIFY( shpFlat == wkbPolygon || shpFlat == wkbMultiPolygon );
+      // Shapefile 没有 MultiPolygon 类型：多部件与孔洞都读成环（2 个外环 + 1 个孔洞环）。
+      QVector<OGRGeometryH> rings;
+      const auto appendRings = [&rings]( OGRGeometryH polygon ) {
+        for ( int r = 0; r < OGR_G_GetGeometryCount( polygon ); ++r )
+          rings.append( OGR_G_GetGeometryRef( polygon, r ) );
+      };
       if ( shpFlat == wkbMultiPolygon )
+      {
         QCOMPARE( OGR_G_GetGeometryCount( shpGeom ), 2 );
+        for ( int p = 0; p < OGR_G_GetGeometryCount( shpGeom ); ++p )
+          appendRings( OGR_G_GetGeometryRef( shpGeom, p ) );
+      }
+      else
+      {
+        appendRings( shpGeom );
+      }
+      QCOMPARE( rings.size(), 3 );
+      QVector<QPair<double, double>> ringMin;
+      for ( OGRGeometryH ring : rings )
+      {
+        QCOMPARE( OGR_G_GetPointCount( ring ), 5 );
+        double minX = 1e300;
+        double minY = 1e300;
+        for ( int i = 0; i < OGR_G_GetPointCount( ring ); ++i )
+        {
+          minX = std::min( minX, OGR_G_GetX( ring, i ) );
+          minY = std::min( minY, OGR_G_GetY( ring, i ) );
+        }
+        ringMin.append( qMakePair( minX, minY ) );
+      }
+      std::sort( ringMin.begin(), ringMin.end() );
+      QCOMPARE( ringMin[0].first, 0.0 );
+      QCOMPARE( ringMin[0].second, 0.0 );
+      QCOMPARE( ringMin[1].first, 20.0 );
+      QCOMPARE( ringMin[1].second, 20.0 );
+      QCOMPARE( ringMin[2].first, 150.0 );
+      QCOMPARE( ringMin[2].second, 0.0 );
       OGR_F_Destroy( shpFeat );
       GDALClose( shpDs );
 

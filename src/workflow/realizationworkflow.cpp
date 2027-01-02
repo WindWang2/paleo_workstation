@@ -74,9 +74,10 @@ bool readBandSlice( GDALRasterBandH band, int row0, int nRows, int cols, double 
     return false;
   int hasNodata = 0;
   const double nodata = GDALGetRasterNoDataValue( band, &hasNodata );
+  const double nodataCmp = ( hasNodata && GDALGetRasterDataType( band ) == GDT_Float32 ) ? static_cast<double>( static_cast<float>( nodata ) ) : nodata;
   const std::size_t n = static_cast<std::size_t>( nRows ) * cols;
   for ( std::size_t i = 0; i < n; ++i )
-    if ( ( hasNodata && out[i] == nodata ) || !std::isfinite( out[i] ) )
+    if ( ( hasNodata && out[i] == nodataCmp ) || !std::isfinite( out[i] ) )
       out[i] = std::numeric_limits<double>::quiet_NaN();
   return true;
 }
@@ -369,11 +370,10 @@ QString RealizationWorkflow::publishSet( const QString &title, const QString &ho
                                   QStringLiteral( "paleo:realization_member" ), extra,
                                   &commitErr ) )
     {
-      // 已提交成员不回滚——catalog 成员版本不可变，缺号检测如实呈现
-      // 这个不完整集合（契约允许的退化形态，见 realizationset.h）。
-      setError( error, tr( "成员 %1 登记失败：%2（已提交成员 %3 个留在集合 %4 中，"
-                           "按不完整集合如实呈现）" )
-                           .arg( i ).arg( commitErr ).arg( i ).arg( setId ) );
+      // 删掉 commitExternal 已复制的孤儿 .tif；已提交成员不回滚，缺号检测如实呈现该不完整集合。
+      QFile::setPermissions( st.absolutePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner );
+      QFile::remove( st.absolutePath );
+      setError( error, tr( "成员 %1 登记失败：%2（已提交成员 %3 个留在集合 %4 中，按不完整集合如实呈现）" ).arg( i ).arg( commitErr ).arg( i ).arg( setId ) );
       return QString();
     }
 

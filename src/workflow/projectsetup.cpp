@@ -3,6 +3,7 @@
 #include "projectsetup.h"
 #include "../io/areamodelpublication.h"
 #include "../services/futuretask.h"
+#include "../services/jobrunner_types.h"
 #include "folderimport.h"
 #include "../io/projectsetupscan.h"
 #include "../io/projectcoordinates.h"
@@ -136,7 +137,16 @@ void ProjectSetupWorkflow::scan(const ProjectSetupSources &sources)
   const quint64 generation = ++m_generation;
   auto *watcher = new QFutureWatcher<ProjectSetupPreview>(this);
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation] {
-    if (generation == m_generation && watcher->future().resultCount()) emit previewReady(watcher->result());
+    if (generation == m_generation && !watcher->future().isCanceled()) {
+      const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+      if (!taken) {
+        ProjectSetupPreview failed;
+        failed.errors << taken.message();
+        emit previewReady(failed);
+      } else {
+        emit previewReady(taken.value());
+      }
+    }
     watcher->deleteLater();
   });
   // PW-034：扫描走任务服务的有界池（不与 GDAL/QGIS 抢全局池，计入排空）。

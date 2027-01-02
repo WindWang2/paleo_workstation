@@ -18,6 +18,7 @@ namespace paleo::faultsurf {
 namespace {
 
 using paleo::workflow_detail::setError;
+constexpr qint64 kMaxFaultJsonBytes = 64LL * 1024 * 1024;
 
 } // namespace
 
@@ -179,6 +180,11 @@ WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jso
         out.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
         return out;
     }
+    if (f.size() > kMaxFaultJsonBytes) {
+        out.status = SurfaceBuildStatus::BadSection;
+        out.error = QStringLiteral("三维断层文件过大：%1").arg(jsonPath);
+        return out;
+    }
     const auto parsed = paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll());
     if (!parsed) {
         out.status = SurfaceBuildStatus::BadSection;
@@ -197,6 +203,13 @@ QVector<WorldFaultLoadResult> FaultSurfaceWorkflow::loadWorldFaultJsonMulti(cons
         WorldFaultLoadResult err;
         err.status = SurfaceBuildStatus::BadSection;
         err.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
+        results.append(std::move(err));
+        return results;
+    }
+    if (f.size() > kMaxFaultJsonBytes) {
+        WorldFaultLoadResult err;
+        err.status = SurfaceBuildStatus::BadSection;
+        err.error = QStringLiteral("三维断层文件过大：%1").arg(jsonPath);
         results.append(std::move(err));
         return results;
     }

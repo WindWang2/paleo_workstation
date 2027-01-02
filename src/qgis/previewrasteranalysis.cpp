@@ -359,8 +359,17 @@ QVector<ProfileSample> sampleProfile( QgsRasterLayer *layer, const QgsPointXY &p
       // ok 只承诺「越界/band 非法」（qgsrasterdataprovider.h sample 文档）——
       // nodata 哨兵仍按真实值返回，需按源 nodata 自行屏蔽（与
       // composeattribution/mappingartifactwriter 的 isNoData 口径一致）。
-      const bool noData = ok && provider->sourceHasNoDataValue( 1 ) &&
-                          v == provider->sourceNoDataValue( 1 );
+      const bool hasSourceNoData = ok && provider->sourceHasNoDataValue( 1 );
+      double sourceNoData = 0.0;
+      if ( hasSourceNoData )
+      {
+        sourceNoData = provider->sourceNoDataValue( 1 );
+        // #165：Float32 波段 sample 返回 (double)(float) 像元，nodata 元数据
+        // 先钳到 float 再比。
+        if ( provider->dataType( 1 ) == Qgis::DataType::Float32 )
+          sourceNoData = static_cast<double>( static_cast<float>( sourceNoData ) );
+      }
+      const bool noData = hasSourceNoData && v == sourceNoData;
       s.valid = ok && !noData && std::isfinite( v );
       s.value = s.valid ? v : 0.0;
     }

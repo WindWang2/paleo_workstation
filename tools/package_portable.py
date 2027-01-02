@@ -337,6 +337,7 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
         "segyio": ("vendor/segyio/License.md", "vendor/segyio/PATCHES.md"),
         "glm": ("vendor/glm/copying.txt",),
         "qgis_attribute_table": ("vendor/qgis_attribute_table/COPYING",),
+        "qgis_editing": ("vendor/qgis_editing/COPYING",),
         "zstd": ("vendor/licenses/embedded/zstd/LICENSE", "vendor/licenses/embedded/zstd/COPYING"),
         "sbm": ("vendor/sbm/README.md", "vendor/sbm/PATCHES.md"),
         "data-service": ("vendor/Data_service/THIRD_PARTY_NOTICES.md",),

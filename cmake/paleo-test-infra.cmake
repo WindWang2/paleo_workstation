@@ -274,6 +274,8 @@ endif()
 if(PALEO_PYTHON3)
   add_test(NAME well_facies_input_audit COMMAND ${PALEO_PYTHON3}
            -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests -p test_audit_well_facies_inputs.py)
+  add_test(NAME prepare_comp_data COMMAND ${PALEO_PYTHON3}
+           -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests -p test_prepare_comp_data.py)
   add_test(NAME atomic_kernel_boundary COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_atomic_kernels.py)
   add_test(NAME layering COMMAND ${PALEO_PYTHON3}
@@ -558,6 +560,7 @@ if(PALEO_PYTHON3)
   # 前一次注入的 PYTHONUTF8 顶掉（Windows cp1252 控制台下中文报告行即假红）。
   set(_paleo_py_gates
       well_facies_input_audit
+      prepare_comp_data
       layering layering_strict layering_selftest
       layering_symbol_audit layering_transitive layering_qgs_audit layering_link_audit
       test_manifest test_manifest_selftest

@@ -23,6 +23,7 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
+#include <utility>
 
 namespace paleo::inv {
 namespace {
@@ -82,8 +83,30 @@ std::vector<paleo::inversion::ReflSpike> reflectivitySpikes(
     const std::vector<double> &denDepthsM, const std::vector<float> &denValues,
     const seismic::TimeDepthModel &td,bool preserveMissing)
 {
-    std::vector<double> depths = acDepthsM;
-    depths.insert(depths.end(), denDepthsM.begin(), denDepthsM.end());
+    // 深度轴预处理：过滤非有限深度、按深度排序并合并同深点（LAS 允许递减
+    // DEPT 且坏/空深度列会变 NaN）；与 synthetictrace::prepareCurveAxis 同口径。
+    const auto prepare = [](const std::vector<double> &rawDepths, const std::vector<float> &rawValues) {
+        std::vector<std::pair<double, float>> pairs;
+        const size_t n = std::min(rawDepths.size(), rawValues.size());
+        pairs.reserve(n);
+        for (size_t i = 0; i < n; ++i)
+            if (std::isfinite(rawDepths[i]))
+                pairs.emplace_back(rawDepths[i], rawValues[i]);
+        std::stable_sort(pairs.begin(), pairs.end(),
+                         [](const auto &a, const auto &b) { return a.first < b.first; });
+        std::pair<std::vector<double>, std::vector<float>> axis;
+        for (const auto &p : pairs) {
+            if (!axis.first.empty() && !(p.first > axis.first.back()))
+                continue;
+            axis.first.push_back(p.first);
+            axis.second.push_back(p.second);
+        }
+        return axis;
+    };
+    const auto ac = prepare(acDepthsM, acUsPerM);
+    const auto den = prepare(denDepthsM, denValues);
+    std::vector<double> depths = ac.first;
+    depths.insert(depths.end(), den.first.begin(), den.first.end());
     std::sort(depths.begin(), depths.end());
     depths.erase(std::unique(depths.begin(), depths.end()), depths.end());
     auto interp = [preserveMissing](const std::vector<double> &xs, const std::vector<float> &ys,
@@ -97,22 +120,27 @@ std::vector<paleo::inversion::ReflSpike> reflectivitySpikes(
             return ys.back();
         const auto it = std::upper_bound(xs.begin(), xs.end(), x);
         const size_t hi = size_t(it - xs.begin());
+        if (hi == 0 || hi >= xs.size())
+            return std::numeric_limits<double>::quiet_NaN();
         const size_t lo = hi - 1;
         if(x==xs[lo])return ys[lo];
-        const double f = (x - xs[lo]) / (xs[hi] - xs[lo]);
+        const double span = xs[hi] - xs[lo];
+        if (!(span > 0.0))
+            return ys[lo];
+        const double f = (x - xs[lo]) / span;
         return double(ys[lo]) + f * (double(ys[hi]) - double(ys[lo]));
     };
     std::vector<paleo::inversion::ReflSpike> spikes;
     double zPrev = std::numeric_limits<double>::quiet_NaN();
     double dPrev = 0.0;
     for (double d : depths) {
-        const double dt = interp(acDepthsM, acUsPerM, d);
-        const double den = interp(denDepthsM, denValues, d);
-        if (!(dt > 1e-6) || !(den > 0.0) || !std::isfinite(dt) || !std::isfinite(den)){
+        const double dt = interp(ac.first, ac.second, d);
+        const double density = interp(den.first, den.second, d);
+        if (!(dt > 1e-6) || !(density > 0.0) || !std::isfinite(dt) || !std::isfinite(density)){
             if(preserveMissing)zPrev=std::numeric_limits<double>::quiet_NaN();
             continue;
         }
-        const double z = den * (1e6 / dt);
+        const double z = density * (1e6 / dt);
         if (std::isfinite(zPrev)) {
             const double denom = z + zPrev;
             const double r = std::fabs(denom) > 1e-9 ? (z - zPrev) / denom : 0.0;

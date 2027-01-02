@@ -493,7 +493,9 @@ void guiEvidenceScenario() {
 
 int main(int argc, char *argv[]) {
   QTemporaryDir profile;
-  qputenv("QGIS_CUSTOM_CONFIGPATH", profile.path().toUtf8());
+  if (!profile.isValid())
+    return 2;
+  qputenv("QGIS_CUSTOM_CONFIG_PATH", profile.path().toUtf8());
   const bool needGui = qEnvironmentVariableIsSet("PALEO_J2_GUI_EVIDENCE_DIR");
   QgsApplication app(argc, argv, needGui);
   app.setPrefixPath(QString::fromLatin1(qgetenv("QGIS_PREFIX_PATH")), true);

@@ -23,6 +23,10 @@
 
 namespace paleo {
 
+// 工程侧车随工程目录分发，属不可信输入：整读+DOM 前先设字节上限
+// （与 litholexicon/datacatalog 的 16MB 侧车口径一致）。
+inline constexpr qint64 kMaxSidecarJsonBytes = 16 * 1024 * 1024;
+
 // 读 JSON 文档（损坏清洗：静默回空会把「有回收清单/有标签/有可撤销挂接」
 // 读成「从未有过」，必须 qWarning 留痕）。
 //   · 文件不存在 → 空 doc，*ok=true（合法初始态，调用方按空处理）；
@@ -46,8 +50,17 @@ inline QJsonDocument readJsonFile( const QString &path, const char *context,
                << f.errorString();
     return QJsonDocument();
   }
+  const QByteArray raw = f.read( kMaxSidecarJsonBytes + 1 );
+  if ( raw.size() > kMaxSidecarJsonBytes )
+  {
+    if ( ok )
+      *ok = false;
+    qWarning() << context << "oversized, treated as empty:" << path
+               << raw.size() << "bytes >" << kMaxSidecarJsonBytes;
+    return QJsonDocument();
+  }
   QJsonParseError err;
-  const QJsonDocument doc = QJsonDocument::fromJson( f.readAll(), &err );
+  const QJsonDocument doc = QJsonDocument::fromJson( raw, &err );
   if ( err.error != QJsonParseError::NoError )
   {
     if ( ok )

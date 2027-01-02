@@ -21,7 +21,6 @@
       "src/ui/paleomainwindow_undogroup.cpp",
       "src/ui/paleomainwindow_unsaved.cpp",
       "src/ui/paleostartupscreen.cpp",
-      "src/ui/chrome/contexttoolbaractions.cpp",
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [

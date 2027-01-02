@@ -132,7 +132,7 @@ CuttingsTable parseCuttingsSheet( const WorkbookSheet &sheet )
   if ( !missing.isEmpty() )
   {
     table.error = QStringLiteral( "工作表「%1」缺少必需列表头：%2" )
-                      .arg( sheet.name, missing.join( QLatin1String( "、" ) ) );
+                      .arg( sheet.name, missing.join( QStringLiteral( "、" ) ) );
     return table;
   }
 

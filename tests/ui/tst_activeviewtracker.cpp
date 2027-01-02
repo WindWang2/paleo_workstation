@@ -1,7 +1,6 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "../../src/services/commandspec.h"
 #include "../../src/ui/chrome/workbenchcontexttoolbar.h"
 #include "../../src/ui/chrome/workbenchinspector.h"
 #include "../../src/ui/chrome/workbenchshell.h"
@@ -543,16 +542,9 @@ private slots:
     QVERIFY(tracker->registerView(QStringLiteral("view.map.1"), &mapView));
     QVERIFY(tracker->registerView(QStringLiteral("view.doc.1"), &docView));
 
-    const auto resolveCommandContext = [&shell](const QString &fallbackPage) {
-      paleo::command::CommandContext ctx;
-      const QString tracked =
-          shell.activeViewTracker() ? shell.activeViewTracker()->activeViewId() : QString();
-      ctx.activeViewId = !tracked.isEmpty() ? tracked : fallbackPage;
-      return ctx;
-    };
-
-    // 无活跃视图时回退至当前页
-    QCOMPARE(resolveCommandContext(QStringLiteral("data")).activeViewId, QStringLiteral("data"));
+    // 无活跃视图时回退至当前页（与生产 contextProvider 共用 activeviewtracker.h 的解析）。
+    QCOMPARE(paleo::workspace::commandContextActiveViewId(tracker, QStringLiteral("data")),
+             QStringLiteral("data"));
 
     // 激活 2D 地图视图：工具栏、通道、空间槽与命令上下文联动
     QVERIFY(tracker->setActiveView(QStringLiteral("view.map.1")));
@@ -563,7 +555,7 @@ private slots:
     QVERIFY(shell.contextToolbar()->isSpatialSlotVisible());
     QVERIFY(shell.contextToolbar()->isViewToolsVisible());
     QCOMPARE(mapView.toolCreateCount, 1);
-    QCOMPARE(resolveCommandContext(QStringLiteral("data")).activeViewId,
+    QCOMPARE(paleo::workspace::commandContextActiveViewId(tracker, QStringLiteral("data")),
              QStringLiteral("view.map.1"));
 
     // 点击文档视图子控件：自动切换工具栏（隐藏空间槽）、通道与命令上下文
@@ -578,7 +570,7 @@ private slots:
     QVERIFY(!shell.contextToolbar()->isSpatialSlotVisible());
     QVERIFY(shell.contextToolbar()->isViewToolsVisible());
     QCOMPARE(docView.toolCreateCount, 1);
-    QCOMPARE(resolveCommandContext(QStringLiteral("data")).activeViewId,
+    QCOMPARE(paleo::workspace::commandContextActiveViewId(tracker, QStringLiteral("data")),
              QStringLiteral("view.doc.1"));
 
     // 切回地图视图命中缓存，不重复创建工具控件
@@ -589,7 +581,8 @@ private slots:
     QVERIFY(tracker->unregisterView(QStringLiteral("view.doc.1")));
     QVERIFY(tracker->unregisterView(QStringLiteral("view.map.1")));
     QVERIFY(!shell.contextToolbar()->isViewToolsVisible());
-    QCOMPARE(resolveCommandContext(QStringLiteral("data")).activeViewId, QStringLiteral("data"));
+    QCOMPARE(paleo::workspace::commandContextActiveViewId(tracker, QStringLiteral("data")),
+             QStringLiteral("data"));
   }
 };
 

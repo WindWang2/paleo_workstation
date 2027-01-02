@@ -2,6 +2,7 @@
 #include "agentwelldisplayadapter.h"
 #include "datapreview/datapreviewtabs.h"
 #include "domain/agentnavigationaccess.h"
+#include "domain/wellnumeric.h"
 #include "wellcomposite/wellcompositeagentdisplay.h"
 #include "wellcomposite/wellcompositepanel.h"
 #include "wellcomposite/wellcompositetrack.h"
@@ -329,7 +330,7 @@ QJsonObject AgentWellDisplayAdapter::curveJson(View &view, const QString &trackR
     double low = std::numeric_limits<double>::infinity();
     double high = -std::numeric_limits<double>::infinity();
     for (float value : curve.values)
-      if (std::isfinite(value) && value > -9000.0f) { // -9999 为装配期的缺测哨兵
+      if (!paleo::wellnumeric::isNullCurveValue(double(value))) { // 与 wellnumeric 空值口径一致
         low = qMin(low, double(value));
         high = qMax(high, double(value));
       }

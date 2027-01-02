@@ -420,7 +420,8 @@ void wireDataListSeismicSections(
                        shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                        if (mw) {
-                         for (auto *sv : mw->findChildren<seismic::SeismicSectionView *>()) {
+                         for (auto *sv : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+                                  mw, QStringLiteral("seismicSectionView"))) {
                            if (sv && sv->sectionId() == sectionId) {
                              sv->enableStrataPresentation();
                            }

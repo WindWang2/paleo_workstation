@@ -72,11 +72,22 @@ std::vector<int> rasterizeZoneRings(const ZoneGrid &grid, const std::vector<Zone
       {
         if (ring.xs.size() < 3 || ring.xs.size() != ring.ys.size())
           continue;
-        if (pointInRing(px, py, ring.xs, ring.ys))
+        if (!pointInRing(px, py, ring.xs, ring.ys))
+          continue;
+        bool inHole = false;
+        for (const ZoneHole &hole : ring.holes)
         {
-          zones[static_cast<std::size_t>(grid.columnIndex(i, j))] = ring.code;
-          break; // 先命中先得（环序确定）
+          if (hole.xs.size() >= 3 && hole.xs.size() == hole.ys.size() &&
+              pointInRing(px, py, hole.xs, hole.ys))
+          {
+            inHole = true;
+            break;
+          }
         }
+        if (inHole)
+          continue;
+        zones[static_cast<std::size_t>(grid.columnIndex(i, j))] = ring.code;
+        break; // 先命中先得（环序确定）
       }
     }
   }

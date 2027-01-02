@@ -150,7 +150,15 @@ void LayerTreeItemBar::setLayerState(
   m_opacityValue->setText(QStringLiteral("%1%").arg(state.valid ? state.opacityPercent : 100));
   m_opacitySlider->setToolTip(state.valid ? tr("调整当前图层不透明度（0–100%）") : noLayerTip);
 
-  const int blendIdx = state.valid ? m_blendCombo->findData(state.blendMode) : 0;
+  // 未列出的混合模式（QGIS 原生属性/.qgz 可设）不得静默回退「正常」：
+  // 动态补一项显示真实模式代码，避免控件值与图层状态漂移。
+  while (m_blendCombo->count() > 6)
+    m_blendCombo->removeItem(m_blendCombo->count() - 1);
+  int blendIdx = state.valid ? m_blendCombo->findData(state.blendMode) : 0;
+  if (state.valid && blendIdx < 0) {
+    m_blendCombo->addItem(QStringLiteral("其他（%1）").arg(state.blendMode), state.blendMode);
+    blendIdx = m_blendCombo->count() - 1;
+  }
   m_blendCombo->setCurrentIndex(blendIdx >= 0 ? blendIdx : 0);
   m_blendCombo->setToolTip(state.valid ? tr("调整当前图层叠加混合模式") : noLayerTip);
 

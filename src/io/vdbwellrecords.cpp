@@ -7,6 +7,7 @@
 
 #include <QHash>
 #include <QStringList>
+#include <ogr_spatialref.h>
 
 #include <algorithm>
 #include <cmath>
@@ -127,6 +128,22 @@ QString formatNumber(double value, int decimals) {
   return text == QLatin1String("-0") ? QStringLiteral("0") : text;
 }
 
+// 经纬度行（数值是度）只接受地理坐标系的声明；投影/无法解析的声明不得沿用，
+// 否则度值会被当作该投影 CRS 的米值放行或错误变换（IO-02-F03）。
+bool declaredGeographicCrs(const QString &crs) {
+  QString text = crs.trimmed();
+  if (text.isEmpty()) return false;
+  bool digits = true;
+  for (const QChar c : text)
+    if (!c.isDigit()) { digits = false; break; }
+  if (digits) text = QStringLiteral("EPSG:") + text;
+  OGRSpatialReference srs;
+  if (srs.SetFromUserInput(text.toUtf8().constData(),
+                           OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) != OGRERR_NONE)
+    return false;
+  return srs.IsGeographic();
+}
+
 bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *rows, QStringList *rejected) {
   if (!rows) return false;
   reset(rows, rejected);
@@ -163,6 +180,9 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
     if (!projected) { row.x = longitude; row.y = latitude; }
     row.geographic = !projected;
     row.coordinateSystem = recordText(record, QLatin1String("Horizontal_coordinate_system"));
+    if (row.geographic && !row.coordinateSystem.isEmpty() &&
+        !declaredGeographicCrs(row.coordinateSystem))
+      row.coordinateSystem.clear();
     row.hasKb = optionalNumber(record, "KB", &row.kb, kDepthDecimals);
     row.hasSurfaceElevation = optionalNumber(record, "Surface_Elevation", &row.surfaceElevation, kDepthDecimals);
     row.hasTd = optionalNumber(record, "Drilled_MD", &row.td, kDepthDecimals);

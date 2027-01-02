@@ -299,6 +299,11 @@ void SourceSinkInspectorWidget::setReadOnly( bool readOnly )
 
 void SourceSinkInspectorWidget::refresh()
 {
+  // 文档切换/关闭或源汇内容变化后，上一次拓扑检查的摘要、问题条目与坐标不再可信。
+  m_topoTree->clear();
+  m_topoSummaryLabel->clear();
+  m_topoSummaryLabel->hide();
+  m_topoTree->hide();
   const bool hasDoc = m_controller && m_controller->workflow() &&
                       m_controller->workflow()->hasActiveDocument();
   const auto activeUnit = m_controller ? m_controller->activeStratigraphicUnit()

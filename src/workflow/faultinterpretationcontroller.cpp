@@ -511,17 +511,6 @@ void FaultInterpretationController::reset()
 
 // ---- 内部 ----
 
-bool FaultInterpretationController::commitModel()
-{
-    QString err;
-    const bool ok = m_store->save(m_set, &err);
-    m_lastError = ok ? QString() : err;
-    ensureFaultRoleLink();
-    refreshMapLayer();
-    emit faultSetChanged();
-    return ok;
-}
-
 // 原子提交一次原语修改：落盘失败时把模型与活动态恢复为修改前快照，
 // 避免被拒绝的编辑残留内存且无法撤销（WF-07-F08）。
 bool FaultInterpretationController::commitMutation(const std::function<void()> &mutate)

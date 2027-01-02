@@ -286,7 +286,7 @@ function Invoke-EnsureQgisResources {
   $prefix = $env:QGIS_PREFIX_PATH
   if (-not $prefix) { throw 'A locked QGIS prefix is required. Run ./paleo-dev.ps1 bootstrap fetch-only.' }
   $py = if ($env:PALEO_PYTHON) { $env:PALEO_PYTHON } else { 'python' }
-  & $py (Join-Path $Root 'tools\ensure_qgis_resources.py') --prefix $prefix --layout win --cache (Join-Path $Vendor 'cache/osgeo4w-offline')
+  & $py (Join-Path $Root 'tools/ensure_qgis_resources.py') --prefix $prefix --layout win --cache (Join-Path $Vendor 'cache/osgeo4w-offline')
   if ($LASTEXITCODE -ne 0) { throw 'QGIS resource recovery failed. Reprepare the locked prefix.' }
 }
 
@@ -384,21 +384,6 @@ switch ($Verb) {
     if ($Arg -eq 'fetch-only') {
       Write-Host "== fetch-only: skip build/selfcheck (run 'build' then 'selfcheck') =="
     } else {
-      $office = if ($env:PALEO_OFFICE_EDITOR) { $env:PALEO_OFFICE_EDITOR } else { Join-Path $Vendor 'ranuts-document' }
-      $missingOffice = @(Get-Content -LiteralPath (Join-Path $Vendor 'office-editor-required.txt') | Where-Object {
-        $asset = Get-Item -LiteralPath (Join-Path $office $_) -ErrorAction SilentlyContinue
-        -not $asset -or $asset.PSIsContainer -or $asset.Length -eq 0
-      })
-      if ($missingOffice.Count) {
-        if ($env:PALEO_OFFICE_EDITOR) { throw "PALEO_OFFICE_EDITOR 缺少组件文件：$($missingOffice -join ', ')" }
-        if ($env:PALEO_VENDOR_OFFLINE -eq '1') {
-          throw "Missing offline Office assets in $office ($($missingOffice -join ', ')). Supply the prepared editor tree or set PALEO_OFFICE_EDITOR."
-        }
-        $gitBash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
-        if (-not (Test-Path -LiteralPath $gitBash)) { throw 'Office 组件需要 Git Bash 或已就绪的 PALEO_OFFICE_EDITOR' }
-        & $gitBash (Join-Path $Vendor 'fetch-ranuts-document.sh') --ensure
-        if ($LASTEXITCODE -ne 0) { throw 'Office editor bootstrap failed' }
-      }
       & $PSCommandPath build
       if ($LASTEXITCODE -ne 0) { throw 'Windows bootstrap build failed' }
       & $PSCommandPath selfcheck
@@ -542,37 +527,103 @@ switch ($Verb) {
       $rerunPassed = @()
       $unhandled = $names.Count -eq 0
       foreach ($n in $names) {
-        # 有些 ctest 项不是可执行文件（layering 是 python 脚本）；未处理的
-        # 失败项必须保留红，不能把它误当成可重跑通过。
-        $exe = Join-Path $Build "$n.exe"
-        if (-not (Test-Path $exe)) { $unhandled = $true; continue }
-        "=== $n (direct run) ===" | Tee-Object -FilePath $log -Append
+        # 有些 ctest 项不是可执行文件（layering 是 python 脚本），#980 批量化后
+        # 测试名也不再等于可执行名（逻辑测试名是 runner 的位置参数）；从
+        # ctest --show-only=json-v1 取真实命令/工作目录/环境，解析不到或可执行
+        # 缺失的失败项必须保留红，不能把它误当成可重跑通过。
         # QtTest 在无控制台的 Windows 上把结果走 OutputDebugString，
         # stdout 重定向收不到——用 -o 落文件再回放（崩溃栈仍走 stderr）。
         $qtout = Join-Path $logDir "$n.qtout.txt"
-        # 直跑复现 ctest 环境（该测试的 ENVIRONMENT 属性 + 工作目录=构建目录）。
         $saved = @{}
         # #765：该 ctest 项的 TIMEOUT 属性，用作下面直跑的单测超时（缺省 300s）。
         $timeoutSec = 0
+        $exe = ''
+        $argList = @()
+        $workDir = $Build
+        $envList = @()
+        $envMods = @()
         try {
           $json = & ctest --test-dir $Build -R "^$([regex]::Escape($n))`$" --show-only=json-v1 2>$null | Out-String | ConvertFrom-Json
           foreach ($t in @($json.tests)) {
+            if (-not $t -or $t.name -ne $n) { continue }
+            if ($t.command) {
+              $cmd = @($t.command)
+              $exe = [string]$cmd[0]
+              $argList = @($cmd | Select-Object -Skip 1)
+            }
             foreach ($p in @($t.properties)) {
+              if (-not $p) { continue }
               if ($p.name -eq 'TIMEOUT') { $timeoutSec = [int]$p.value }
-              if ($p.name -ne 'ENVIRONMENT') { continue }
-              foreach ($kv in @($p.value)) {
-                $i = $kv.IndexOf('=')
-                if ($i -le 0) { continue }
-                $k = $kv.Substring(0, $i)
-                $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
-                [Environment]::SetEnvironmentVariable($k, $kv.Substring($i + 1), 'Process')
-              }
+              elseif ($p.name -eq 'WORKING_DIRECTORY') { $workDir = [string]$p.value }
+              elseif ($p.name -eq 'ENVIRONMENT') { $envList += @($p.value) }
+              elseif ($p.name -eq 'ENVIRONMENT_MODIFICATION') { $envMods += @($p.value) }
             }
           }
         } catch { "  (ctest env 解析失败：$_)" | Tee-Object -FilePath $log -Append }
+        if ($exe -and -not [IO.Path]::IsPathRooted($exe)) {
+          $candidate = Join-Path $Build $exe
+          if (Test-Path -LiteralPath $candidate) { $exe = $candidate }
+          else {
+            $found = Get-Command $exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $exe = $found.Source }
+          }
+        }
+        if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { $unhandled = $true; continue }
+        if ($workDir -and -not [IO.Path]::IsPathRooted($workDir)) {
+          $workDir = Join-Path $Build $workDir
+        }
+        if (-not $workDir) { $workDir = $Build }
+        "=== $n (direct run) ===" | Tee-Object -FilePath $log -Append
+        # QtTest 输出改写为独立文件，不覆盖首轮证据（-o <file>,txt）。
+        for ($ai = 0; $ai -lt $argList.Count - 1; $ai++) {
+          if ($argList[$ai] -eq '-o' -and $argList[$ai + 1] -match ',txt$') {
+            $argList[$ai + 1] = "$qtout,txt"
+            break
+          }
+        }
         $rerunExit = 1
-        Push-Location $Build
+        Push-Location $workDir
         try {
+          # 直跑复现 ctest 环境：ENVIRONMENT 先于 ENVIRONMENT_MODIFICATION 应用。
+          # 后者含 PATH=path_list_prepend:<build>/bin（共享 DLL 落点），漏掉即 0xC0000135。
+          foreach ($kv in $envList) {
+            if (-not $kv) { continue }
+            $i = $kv.IndexOf('=')
+            if ($i -le 0) { continue }
+            $k = $kv.Substring(0, $i)
+            if (-not $saved.ContainsKey($k)) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
+            [Environment]::SetEnvironmentVariable($k, $kv.Substring($i + 1), 'Process')
+          }
+          foreach ($mod in $envMods) {
+            if (-not $mod) { continue }
+            $i = $mod.IndexOf('=')
+            if ($i -le 0) { continue }
+            $k = $mod.Substring(0, $i)
+            $rest = $mod.Substring($i + 1)
+            $j = $rest.IndexOf(':')
+            if ($j -le 0) { continue }
+            $op = $rest.Substring(0, $j)
+            $val = $rest.Substring($j + 1)
+            if (-not $saved.ContainsKey($k)) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
+            $cur = [Environment]::GetEnvironmentVariable($k, 'Process')
+            if ($null -eq $cur) { $cur = '' }
+            $sep = [IO.Path]::PathSeparator
+            if ($op -eq 'set') {
+              [Environment]::SetEnvironmentVariable($k, $val, 'Process')
+            } elseif ($op -eq 'unset') {
+              [Environment]::SetEnvironmentVariable($k, $null, 'Process')
+            } elseif ($op -eq 'string_append') {
+              [Environment]::SetEnvironmentVariable($k, $cur + $val, 'Process')
+            } elseif ($op -eq 'string_prepend') {
+              [Environment]::SetEnvironmentVariable($k, $val + $cur, 'Process')
+            } elseif ($op -eq 'path_list_append') {
+              $next = if ($cur) { $cur.TrimEnd($sep) + $sep + $val } else { $val }
+              [Environment]::SetEnvironmentVariable($k, $next, 'Process')
+            } elseif ($op -eq 'path_list_prepend') {
+              $next = if ($cur) { $val + $sep + $cur.TrimStart($sep) } else { $val }
+              [Environment]::SetEnvironmentVariable($k, $next, 'Process')
+            }
+          }
           # #765：直跑必须带单测超时。此前 `& $exe | Tee-Object` 无超时，挂死的
           # 测试会让 windows 车道干等到 job 级 360 分钟才被杀。这里复用该 ctest
           # 项的 TIMEOUT 属性（缺省 300s，与 Linux ctest 同源），超时即杀进程树
@@ -580,10 +631,14 @@ switch ($Verb) {
           # 同口径）。stdout/stderr 走异步读（ReadToEndAsync + Task.WaitAll）——
           # 管道缓冲被写满时同步读会与「进程阻塞在写」互锁，造成假超时。
           if ($timeoutSec -le 0) { $timeoutSec = 300 }
+          $argText = ($argList | ForEach-Object {
+            $a = [string]$_
+            if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
+          }) -join ' '
           $psi = New-Object System.Diagnostics.ProcessStartInfo
           $psi.FileName = $exe
-          $psi.Arguments = '-o "' + $qtout + ',txt"'
-          $psi.WorkingDirectory = $Build
+          $psi.Arguments = $argText
+          $psi.WorkingDirectory = $workDir
           $psi.UseShellExecute = $false
           $psi.CreateNoWindow = $true
           $psi.RedirectStandardOutput = $true

@@ -2,7 +2,6 @@
 #include "aiagentfeatureplugin.h"
 
 #include "../../io/dataimportservice.h"
-#include "../../services/host/ilocalonnxbackend.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/pythonrepl.h"
 #include "../../services/scriptrunner.h"
@@ -41,9 +40,6 @@ QStringList AiAgentFeaturePlugin::dependsOn() const {
 
 paleo::VoidResult AiAgentFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
-  auto *onnx = app.findService<paleo::host::ILocalOnnxBackend>(
-      QString::fromLatin1(paleo::host::ServiceIds::kLocalOnnxBackend));
-  m_hasLocalOnnx = (onnx != nullptr && onnx->isRuntimeAvailable());
   (void)app.findService<AiChatController>(
       QString::fromLatin1(paleo::host::ServiceIds::kAiChatController));
 
@@ -69,7 +65,6 @@ paleo::VoidResult AiAgentFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
   }
 
   WindowAttachment att;
-  m_projectReadOnly = shell.isProjectReadOnly();
 
   const QPointer<AiAgentFeaturePlugin> self(this);
   const QPointer<QWidget> mwPtr(mw);
@@ -83,10 +78,6 @@ paleo::VoidResult AiAgentFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
     if (self->m_pythonConsole) {
       self->m_pythonConsole->cancelAll();
     }
-  }));
-  att.shellHookHandles.append(shell.registerReadOnlyHook([self](bool readOnly) {
-    if (!self) return;
-    self->m_projectReadOnly = readOnly;
   }));
 
   shell.bindCommand(
@@ -177,8 +168,6 @@ void AiAgentFeaturePlugin::shutdown() {
   }
   delete m_pythonConsole.data();
   m_pythonConsole = nullptr;
-  m_hasLocalOnnx = false;
-  m_projectReadOnly = false;
   m_app = nullptr;
 }
 

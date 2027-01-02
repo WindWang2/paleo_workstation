@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <cstdio>
 #include "dataimport_internal.h"
+#include "dataimport_log.h"
 #include "projectcoordinates.h"
 #include "welltableconvert.h"
 
@@ -280,9 +281,16 @@ QString importHorizonFamily(FamilyContext &ctx)
       derived.fileName = tifName;
       derived.parentVersionIds = QStringList{versionId};
       QString tifPath;
-      const QString derr = deriveHorizonRaster(s, sourcePath, ctx.inputCrs, &derived, &tifPath, error);
+      // 受管 RAW 已复制到暂存副本：派生读同一份字节，保证 DERIVED 与 RAW 同源。
+      const QString stagedRaw = ctx.version.managed
+          ? DataCatalog::resolvedVersionPath(s.stagingRoot, ctx.version) : QString();
+      const QString deriveSource = stagedRaw.isEmpty() ? sourcePath : stagedRaw;
+      const QString derr = deriveHorizonRaster(s, deriveSource, ctx.inputCrs, &derived, &tifPath, error);
       if (!derr.isEmpty())
         return derr;
+      // 外链（无暂存副本）路径：派生后再核源字节与入库 SHA 一致（IO-01-F06）。
+      if (stagedRaw.isEmpty() && logFileDigest(sourcePath) != ctx.version.sha256)
+        return QStringLiteral("源文件在导入期间发生变化，请重试：%1").arg(sourcePath);
       if (!cat->addVersion(derived, error))
         return *error;
 
@@ -315,6 +323,9 @@ QString importSeismicFamily(FamilyContext &ctx)
     QString serr;
     if (!reader.open(sourcePath, &serr))
       return serr;
+    // IO-01-F06：外链 SEG-Y 不复制，几何读取后再核源字节与入库 SHA 一致。
+    if (logFileDigest(sourcePath) != ctx.version.sha256)
+      return QStringLiteral("源文件在导入期间发生变化，请重试：%1").arg(sourcePath);
     const SegyGeometry g = reader.geometry();
     const QString surveyId = QStringLiteral("survey-%1").arg(stem);
     if (!cat->hasEntity(surveyId))
@@ -518,9 +529,14 @@ QString dedupHorizonRederive(DataCatalog *cat, ImportSession &s,
               QStringLiteral("derived"), existing.assetId, derived.id, derived.fileName);
           derived.sourceUri = sourcePath;
           derived.parentVersionIds = QStringList{existing.id};
-          const QString derr = deriveHorizonRaster(s, sourcePath, inputCrs, &derived, nullptr, error);
+          // 受管 RAW 直接读库内副本；外链读源并在派生后复核字节未变（IO-01-F06）。
+          const QString stored = existing.managed ? cat->versionFilePath(existing) : QString();
+          const QString deriveSource = stored.isEmpty() ? sourcePath : stored;
+          const QString derr = deriveHorizonRaster(s, deriveSource, inputCrs, &derived, nullptr, error);
           if (!derr.isEmpty())
             return derr;
+          if (stored.isEmpty() && logFileDigest(sourcePath) != existing.sha256)
+            return QStringLiteral("源文件在导入期间发生变化，请重试：%1").arg(sourcePath);
           if (!cat->addVersion(derived, error))
             return error ? *error : QStringLiteral("catalog addVersion failed");
         }

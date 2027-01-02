@@ -14,6 +14,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class QgsAdvancedDigitizingDockWidget;
 class QgsMapTool;
+class SelectionContext;
 struct PaleoUndoTarget;
 
 namespace paleo::fault {
@@ -32,7 +33,8 @@ class PALEO_DOMAIN_UI_SEISMIC_EXPORT FaultManagerPanel : public QWidget
     Q_OBJECT
 public:
     FaultManagerPanel(FaultInterpretationController *controller,
-                      QgisCanvasController *canvasCtl, QWidget *parent = nullptr);
+                      QgisCanvasController *canvasCtl, QWidget *parent = nullptr,
+                      SelectionContext *selection = nullptr);
 
     // 当前树中选中的断层（无 → 空串）
     QString selectedFaultId() const;
@@ -63,12 +65,14 @@ private slots:
 private:
     void buildUi();
     void refreshTree();
+    void refreshHangingSideCombo();
     void teardownCutTool();
     void refreshUndoActions();
     QTreeWidgetItem *itemForFault(const QString &faultId) const;
 
     FaultInterpretationController *m_controller = nullptr;
     QgisCanvasController *m_canvasCtl = nullptr;
+    SelectionContext *m_selection = nullptr;
     QToolButton *m_btnAdd = nullptr;
     QToolButton *m_btnRename = nullptr;
     QToolButton *m_btnRemove = nullptr;

@@ -203,12 +203,11 @@ QJsonObject AgentMapNavigation::locateWells(
     envelope.setYMaximum(std::max(envelope.yMaximum(), mapped.y()));
     resolved.append(well.id);
   }
-  // 零宽/极小包络：适度缓冲成明确窗口（单井点定位语义）。
+  // 零宽/极小包络：适度缓冲成明确窗口（单井点定位语义）。缓冲按目标
+  // CRS 单位换算（地理 CRS 为度、英尺投影为英尺），不得把 500 m 直接
+  // 加到度数坐标上（X-CRS-01-F04）。
   if (envelope.width() < 1e-9 && envelope.height() < 1e-9) {
-    envelope.setXMinimum(envelope.xMinimum() - kPointBufferMeters);
-    envelope.setXMaximum(envelope.xMaximum() + kPointBufferMeters);
-    envelope.setYMinimum(envelope.yMinimum() - kPointBufferMeters);
-    envelope.setYMaximum(envelope.yMaximum() + kPointBufferMeters);
+    paleo::mapreference::growExtentByMetres(envelope, dest, kPointBufferMeters);
   }
   // 审查修复（I4-R3）：井层可见性按 manifest 声明解析（wells 或 wells@<层位>
   // 作用域变体，同 constraintfactorjobs 的 wellsLayerIdFor 口径）——只认已
@@ -260,7 +259,7 @@ QJsonObject AgentMapNavigation::locateLayer(const QString &layerId, bool fit)
                                 QStringLiteral("layer_extent_unavailable")}});
   if (sourceExtent.isEmpty()) {
     // 单点/零宽层：源坐标域先给有效范围再变换（zoomToLayer 同先例）。
-    sourceExtent.grow(layer->crs().isGeographic() ? 0.005 : kPointBufferMeters);
+    paleo::mapreference::growExtentByMetres(sourceExtent, layer->crs(), kPointBufferMeters);
   }
   // 严格变换：失败即拒绝（不回落图层原始范围——那是 UI 容错，不是 Agent
   // 成功路径）。

@@ -22,9 +22,64 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 using namespace segydetail;
+
+namespace
+{
+// 缓存命中前按 open()/并行扫描同一口径解析文本头声明的 INLINE/X-LINE 字节位：
+// snapshot() 落盘的是 resolve 之后的偏移，命中判定必须与之一致（IO-02-F01）。
+std::optional<std::array<int, 4>> resolveCachedHeaderWords(const QString &path,
+                                                           const AreaRules::SegyIndexing &baseRules)
+{
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly))
+    return std::nullopt;
+  const qint64 fileSize = file.size();
+  uchar bin[400];
+  if (fileSize < 3600 || !file.seek(3200) ||
+      file.read(reinterpret_cast<char *>(bin), 400) != 400)
+    return std::nullopt;
+  const bool le = segyDetectLittleEndian(bin);
+  const int binNs = rdU16(bin + 20, le);
+  const qint16 formatCode = rdI16(bin + 24, le);
+  const qint16 extHeaders = rdI16(bin + 304, le);
+  const int sampleBytes = segySampleBytesForFormat(formatCode);
+  if (binNs <= 0 || sampleBytes <= 0 || extHeaders < -1)
+    return std::nullopt;
+  qint64 offset = 3600;
+  if (extHeaders == -1)
+  {
+    bool foundEnd = false;
+    while (offset + 3200 <= fileSize)
+    {
+      if (!file.seek(offset))
+        return std::nullopt;
+      const QByteArray record = file.read(3200);
+      if (record.size() != 3200)
+        return std::nullopt;
+      offset += 3200;
+      if (paleo::segycodec::isEndTextHeaderRecord(record))
+      {
+        foundEnd = true;
+        break;
+      }
+    }
+    if (!foundEnd)
+      return std::nullopt;
+  }
+  else
+    offset += static_cast<qint64>(extHeaders) * 3200;
+  if (offset <= 0 || offset >= fileSize)
+    return std::nullopt;
+  AreaRules::SegyIndexing rules = baseRules;
+  resolveTextHeaderLineOffsets(file, le, sampleBytes, offset, fileSize, binNs, &rules);
+  return std::array<int, 4>{rules.inlineWordOffset, rules.crosslineWordOffset,
+                            rules.fieldRecordOffset, rules.cdpXlineOffset};
+}
+} // namespace
 
 // ===========================================================================
 // wave/io-perf-cache D2：磁盘索引层（openCached/snapshot/restore）+ 并行扫描
@@ -479,6 +534,15 @@ bool SegyReader::openCached(const QString &path, const QString &indexCacheDir,
   m_indexingRules = AreaRules::active().segy;
   const std::array<int, 4> requestedWords = {m_indexingRules.inlineWordOffset,
       m_indexingRules.crosslineWordOffset, m_indexingRules.fieldRecordOffset, m_indexingRules.cdpXlineOffset};
+  const AreaRules::SegyIndexing baseRules = m_indexingRules;
+  std::optional<std::array<int, 4>> resolvedWords;
+  const auto offsetsMatch = [&](const std::array<int, 4> &storedOffsets) {
+    if (storedOffsets == requestedWords)
+      return true;
+    if (!resolvedWords.has_value())
+      resolvedWords = resolveCachedHeaderWords(path, baseRules);
+    return resolvedWords.has_value() && storedOffsets == *resolvedWords;
+  };
   SegyIndexStore::ensureLegacyGlobalCacheDir(); // D2.1：vendor 全局缓存目录预建
   const QFileInfo fi(path);
   if (!fi.exists())
@@ -492,7 +556,7 @@ bool SegyReader::openCached(const QString &path, const QString &indexCacheDir,
   QString reason;
   if (auto stored = store.load(fi, /*partialOk=*/false, &reason))
   {
-    if (stored->headerWordOffsets == requestedWords && restore(*stored, path))
+    if (offsetsMatch(stored->headerWordOffsets) && restore(*stored, path))
     {
       if (opts && opts->progress)
         opts->progress(fi.size(), fi.size()); // 命中即收敛 100%
@@ -510,7 +574,7 @@ bool SegyReader::openCached(const QString &path, const QString &indexCacheDir,
   // 2) checkpoint / 追加增长 → 断点续扫（D2.5/D2.8）。
   if (auto partial = store.loadForResume(fi, &reason))
   {
-    if (partial->headerWordOffsets == requestedWords && restore(*partial, path))
+    if (offsetsMatch(partial->headerWordOffsets) && restore(*partial, path))
     {
       if (resumeScan(file, *partial, error, opts))
       {

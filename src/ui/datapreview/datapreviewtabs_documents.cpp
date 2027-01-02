@@ -365,6 +365,7 @@ void DataPreviewTabs::disposeAsset(const QString &assetId)
 {
   if (!m_pageOfAsset.contains(assetId))
     return;
+  const QString chosenVersionId = m_chosenVersionOfAsset.value(assetId);
   // I4：typed 导航挂起回执随页关闭收口（cancelled——晚到的解码结果无人等待，不产生第二终态）。
   dropNavigationWatch(assetId, QStringLiteral("cancelled"), tr("预览页面已关闭"));
   m_pageOfAsset.remove(assetId);
@@ -375,9 +376,16 @@ void DataPreviewTabs::disposeAsset(const QString &assetId)
   forgetWellDisplay(assetId); // K2：视图代次作废，旧句柄不再可解析
   // D1：标签关掉即释放该资产的索引缓存（持有文件句柄级状态）与世代号；进行中的解码任务请求取消。
   if (m_doc) {
+    // 外链 SHA 失配负缓存与正向已验缓存同口径：关标签即清，重开按当前源文件重新复验
+    // （否则源文件恢复原字节后重开仍被旧失配短路，见 externalShaGateError）。
+    CatalogQuery catalog = m_doc->catalogQuery();
+    if (catalog)
+      m_shaFailedOfVersion.remove(catalog->currentVersion(assetId).id);
     m_doc->releaseSection(assetId, this);
     m_doc->releaseLas(assetId, this);
   }
+  if (!chosenVersionId.isEmpty())
+    m_shaFailedOfVersion.remove(chosenVersionId);
   m_pendingSection.remove(assetId);
   m_pendingLas.remove(assetId);
 }

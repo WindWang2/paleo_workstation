@@ -223,9 +223,18 @@ private slots:
     QgsMapMouseEvent insertDbl(&canvas, QEvent::MouseButtonDblClick, px(5, 0), Qt::LeftButton);
     tool->canvasDoubleClickEvent(&insertDbl);
     nativeedittest::moveEvent(tool.get(), canvas, px(5, 0), Qt::NoButton);
+    // QgsVertexTool：双击后的 release 进入「新增顶点」拖动，再点击一次提交落点。
+    nativeedittest::clickAt(tool.get(), canvas, px(5, 0), Qt::LeftButton);
     nativeedittest::clickAt(tool.get(), canvas, px(5, 0), Qt::LeftButton);
     nativeedittest::pumpEvents();
-    QVERIFY(f.feature().geometry().constGet()->nCoordinates() >= 3);
+    QCOMPARE(f.feature().geometry().constGet()->nCoordinates(), 4);
+    QVERIFY(f.consistent());
+    // Shift+点击选中新顶点，Delete 删除（QGIS 原生顶点工具手势）。
+    nativeedittest::clickAt(tool.get(), canvas, px(5, 0), Qt::LeftButton, Qt::ShiftModifier);
+    QKeyEvent deleteKey(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
+    tool->keyPressEvent(&deleteKey);
+    nativeedittest::pumpEvents();
+    QCOMPARE(f.feature().geometry().constGet()->nCoordinates(), 3);
     QVERIFY(f.consistent());
     canvas.unsetMapTool(tool.get());
     tool.reset();

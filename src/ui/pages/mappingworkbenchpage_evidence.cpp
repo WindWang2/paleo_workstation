@@ -268,17 +268,6 @@ void MappingWorkbenchPage::wireEvidenceControls() {
       m_evidenceType->setCurrentIndex(qMax(0, m_evidenceType->findData(row.value("type", "manual"))));
       m_verification->setCurrentIndex(qMax(0, m_verification->findData(row.value("verification", "Unverified"))));
     }
-    auto *b = commandButton("removeEvidence");
-    b->setEnabled(nativeSelectionMatchesEvidence() && selectedLayer().startsWith("draft.") &&
-                  m_evidence->currentItem() && !row.value("quality_error").toBool());
-    b->setToolTip(b->isEnabled() ? tr("移除此条证据，可撤销")
-                                 : tr("请先选择编辑副本中的证据"));
-    if (auto *locate = commandButton("locateEvidence")) locate->setEnabled(m_evidence->currentItem() || m_generationEvidence->currentItem());
-    const auto actorText = m_evidenceActor->text().trimmed();
-    const bool localActorOk = actorText.startsWith(QStringLiteral("local:"))
-        && !actorText.mid(6).trimmed().isEmpty();
-    const bool ready = nativeSelectionMatchesEvidence() && selectedLayer().startsWith("draft.") && !row.isEmpty() && !row.value("quality_error").toBool() &&
-        m_workbench->selectedFeatures(selectedLayer()).size() == 1 && !m_evidenceReason->text().trimmed().isEmpty() && localActorOk;
-    commandButton("updateEvidence")->setEnabled(ready); commandButton("verifyEvidence")->setEnabled(ready);
+    refreshEvidenceCommandGates();
   });
 }

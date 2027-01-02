@@ -22,6 +22,7 @@
 #include "../../workflow/seismicsectionobjectcontroller.h"
 #include "../../workflow/sourcesinkworkflow.h"
 
+#include <QCoreApplication>
 #include <QMainWindow>
 #include <QMetaMethod>
 #include <QMetaObject>
@@ -95,6 +96,28 @@ QVector<SourceSink::SeismicMarkerSeed> collectSeismicMarkerSeeds(
     }
   }
   return out;
+}
+
+void exportSourceSinkVectorWithParams(SourceSink::SourceSinkDrawController *ctl, QWidget *mw,
+                                      const QVariantMap &params)
+{
+  const QString destPath = params.value(QStringLiteral("path")).toString();
+  if (destPath.isEmpty()) {
+    ctl->promptExportVector(mw);
+    return;
+  }
+  const QString fmt = params.value(QStringLiteral("format"), QStringLiteral("gpkg")).toString();
+  const auto res = ctl->exportVector(destPath, fmt);
+  const QString notice =
+      res ? QCoreApplication::translate("SourceSink::SourceSinkDrawController",
+                                        "已导出源汇矢量：%1")
+                .arg(res.value().join(QStringLiteral(", ")))
+          : res.message();
+  if (!notice.isEmpty()) {
+    if (auto *mainWin = qobject_cast<QMainWindow *>(mw)) {
+      if (mainWin->statusBar()) mainWin->statusBar()->showMessage(notice, 8000);
+    }
+  }
 }
 
 void wireSeismicOriginLinkage(
@@ -465,14 +488,8 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.exportVector"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &params) {
-                      if (!m_sourceSinkCtl) return;
-                      const QString destPath = params.value(QStringLiteral("path")).toString();
-                      if (!destPath.isEmpty()) {
-                        const QString fmt = params.value(QStringLiteral("format"), QStringLiteral("gpkg")).toString();
-                        (void)m_sourceSinkCtl->exportVector(destPath, fmt);
-                        return;
-                      }
-                      m_sourceSinkCtl->promptExportVector(mwPtr.data());
+                      if (m_sourceSinkCtl)
+                        exportSourceSinkVectorWithParams(m_sourceSinkCtl.data(), mwPtr.data(), params);
                     });
 
   if (auto *listPanel = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(

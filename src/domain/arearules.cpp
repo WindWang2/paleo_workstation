@@ -20,6 +20,9 @@ namespace
 {
 const char kConfigFileName[] = "project_area.json";
 constexpr int kMaxTraceHeaderOffset = 236; // i32 字完整落在 240 字节道头内
+// 侧车 JSON 随工程目录分发、属不可信输入：整读 + 全量 DOM 无字节预算会被
+// 恶意/超大文件拖垮（与 datacatalog.cpp / litholexicon.cpp 同口径）。
+constexpr qint64 kMaxProjectAreaJsonBytes = 16 * 1024 * 1024;
 
 QString errAt(const QString &where, const QString &what)
 {
@@ -394,8 +397,15 @@ bool loadFromProjectDir(const QString &projectDir, Rules *out, QString *error,
     *err = errAt(path, QStringLiteral("cannot open for reading"));
     return false;
   }
+  const QByteArray raw = f.read(kMaxProjectAreaJsonBytes + 1);
+  if (raw.size() > kMaxProjectAreaJsonBytes)
+  {
+    *err = errAt(path, QStringLiteral("file exceeds size limit of %1 bytes")
+                           .arg(kMaxProjectAreaJsonBytes));
+    return false;
+  }
   QJsonParseError parseError{};
-  const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &parseError);
+  const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseError);
   if (parseError.error != QJsonParseError::NoError)
   {
     *err = errAt(path, QStringLiteral("JSON parse error at offset %1: %2")

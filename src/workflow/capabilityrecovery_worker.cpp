@@ -224,6 +224,14 @@ PaleoTask *CapabilityRecovery::start(const QString &scope,const QString &id,QObj
     if(task->cancelRequested())cancel();
     *output=recovery_detail::run(h,r,worker,validator,attempt,checkpoint);return output->ok?QString():output->code;
   },QString(),quiet);
+  if(!created) {
+    if(!prepared) {
+      r.execution="interrupted";r.code="task_service_unavailable";
+      recovery_detail::store(log,r,OperationLog::Transition::Reconcile);
+    }
+    recovery_detail::release(h.projectDir,id);
+    return reject("task_service_unavailable");
+  }
   const QPointer<PaleoTask> task(created);
   QObject::connect(created,&PaleoTask::finished,created,[guard,root=h.projectDir,id]{
     if(!guard)recovery_detail::release(root,id);

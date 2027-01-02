@@ -462,6 +462,8 @@ void WellCompositePanel::onTrackDuplicateRequested(int trackIndex)
     return;
   dup->setTitle(dup->title() + tr(" 副本"));
   m_canvas->insertTrack(trackIndex + 1, dup);
+  if (m_hiddenBar)
+    m_hiddenBar->setTracks(currentSpecs());
 }
 
 void WellCompositePanel::onTrackVisibilityChanged(int trackIndex)
@@ -473,6 +475,10 @@ void WellCompositePanel::onTrackVisibilityChanged(int trackIndex)
 
 void WellCompositePanel::onTrackOrderOrWidthChanged()
 {
+  // 隐藏道条缓存的是道序号（= 画布绝对下标）：重排/宽度变化后重建索引，
+  // 否则旧 chip 点击会恢复到错误下标。
+  if (m_hiddenBar)
+    m_hiddenBar->setTracks(currentSpecs());
   // K2：Agent 应用期不落会话记忆（临时显示不持久化）；用户来源的变化先按值
   // 对账移交被改字段，再写去掉仍归 Agent 所有覆盖后的基底投影。
   if (agentApplying())

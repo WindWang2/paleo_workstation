@@ -224,6 +224,8 @@ bool FrozenRasterReader::read(int row,int col,int rows,int cols,QVector<float> &
   if(GDALRasterIO(band,GF_Read,col,row,cols,rows,raw.data(),cols,rows,GDT_Float64,0,0)!=CE_None)
     return fail(error,"raster_read_failed");
   int present=0; const double nodata=GDALGetRasterNoDataValue(band,&present);
+  const double nodataCmp=(present && GDALGetRasterDataType(band)==GDT_Float32)
+      ? static_cast<double>(static_cast<float>(nodata)) : nodata;
   QVector<quint8> mask;
   if(!(GDALGetMaskFlags(band)&GMF_ALL_VALID)) {
     mask.resize(raw.size());
@@ -232,7 +234,7 @@ bool FrozenRasterReader::read(int row,int col,int rows,int cols,QVector<float> &
   }
   QVector<float> values(raw.size());
   for(qsizetype i=0;i<raw.size();++i) {
-    if(!std::isfinite(raw[i]) || (present && raw[i]==nodata) || (!mask.isEmpty() && !mask[i]))
+    if(!std::isfinite(raw[i]) || (present && raw[i]==nodataCmp) || (!mask.isEmpty() && !mask[i]))
       values[i]=std::numeric_limits<float>::quiet_NaN();
     else {
       if(std::abs(raw[i])>std::numeric_limits<float>::max())return fail(error,"raster_value_out_of_float32_range");

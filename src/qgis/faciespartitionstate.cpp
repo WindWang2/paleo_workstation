@@ -2,15 +2,16 @@
 #include "faciespartitionstate.h"
 
 #include "../io/atomicwrite.h"
+#include "../metadata/managedpath.h"
 
 #include <QAtomicInt>
 #include <QCryptographicHash>
-#include <QDir>
 #include <QObject>
 #include <qgsgeometry.h>
 #include <qgsvectorlayer.h>
 
 namespace {
+constexpr qint64 kMaxFootprintBytes = 16 * 1024 * 1024;
 bool fail(QString *error, const QString &text) { if (error) *error = text; return false; }
 }
 
@@ -68,10 +69,17 @@ QVariantMap saveFootprint(const QString &projectDir, const QString &workingPath,
   if (base64Wkb.isEmpty()) return {};
   const auto bytes = QByteArray::fromBase64(base64Wkb.toLatin1());
   const auto relative = footprintSidecarPath(workingPath);
+  // working_path 来自 version.extra（工程数据可控）：先按工程内受管路径校验，
+  // 拒绝绝对路径/.. 等越界拼接，再落盘。
+  const auto target = paleo::managedpath::resolveManagedPath(projectDir, relative);
+  if (target.isEmpty()) {
+    fail(error, QObject::tr("无法写入相图覆盖范围文件：%1").arg(relative));
+    return {};
+  }
   // 原子整写并校验（旧实现忽略 write() 返回值，磁盘满时留半截 WKB 却照常
   // 登记摘要）。
   QString writeErr;
-  if (!paleo::writeFileAtomic(QDir(projectDir).filePath(relative), bytes, &writeErr,
+  if (!paleo::writeFileAtomic(target, bytes, &writeErr,
                               /*mkdirs=*/true)) {
     fail(error, QObject::tr("无法写入相图覆盖范围文件：%1").arg(writeErr));
     return {};
@@ -92,9 +100,14 @@ QString loadFootprint(const QString &projectDir, const QVariantMap &extra) {
   g_footprintReads.fetchAndAddRelease(1); // P5 W6：诊断 oracle
   const auto relative = extra.value(QString::fromLatin1(kFootprintPathKey)).toString();
   if (!relative.isEmpty()) {
-    QFile file(QDir(projectDir).filePath(relative));
-    if (file.open(QIODevice::ReadOnly))
-      return QString::fromLatin1(file.readAll().toBase64());
+    // partition_footprint_path 来自 version.extra（不可信）：只读工程内受管
+    // 相对路径，并加大小闸防整读任意大文件/OOM。
+    const auto target = paleo::managedpath::resolveManagedPath(projectDir, relative);
+    if (!target.isEmpty()) {
+      QFile file(target);
+      if (file.open(QIODevice::ReadOnly) && file.size() <= kMaxFootprintBytes)
+        return QString::fromLatin1(file.readAll().toBase64());
+    }
   }
   // 读取兼容：#540 子项 2 之前的版本把 WKB base64 直接钉在 extra 里。
   return extra.value(QString::fromLatin1(kLegacyFootprintWkbKey)).toString();

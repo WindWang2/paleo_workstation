@@ -56,7 +56,7 @@ public:
   VdbError multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,
                           const QString &existingFileId, VdbMultipartState *out);
   VdbError uploadPart(const QString &fileId, int partNumber, const QString &localPath,
-                      qint64 offset, qint64 length);
+                      qint64 offset, qint64 length, qint64 totalBytes = -1);
   VdbError mergeChunks(const QString &fileId);
 
   // V2.8 §4.16~4.18 协同查询与令牌生成

@@ -298,7 +298,7 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         !parameter.enumValues.isEmpty() &&
         !parameter.enumValues.contains(arguments.value(parameter.name).toString()))
       return QObject::tr("参数 %1 取值须为：%2")
-        .arg(parameter.name, parameter.enumValues.join(QLatin1String("、")));
+        .arg(parameter.name, parameter.enumValues.join(QStringLiteral("、")));
   }
   for (auto it = arguments.begin(); it != arguments.end(); ++it) {
     bool known = false;

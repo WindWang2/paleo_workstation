@@ -73,8 +73,9 @@ void setWorkbenchBinding(QObject *observer, QObject *workbench);
 
 // ---- 冻结覆盖范围的 sidecar 契约 ------------------------------------------
 // working_path（extra 里登记的 "artifacts/working/<draft>/features.gpkg"）
-// → 同目录 sidecar。绝对/相对路径都按原样拼接，调用方再经 QDir(projectDir)
-// 解析。
+// → 同目录 sidecar。sidecar 读写一律按工程内受管相对路径校验（managedpath::
+// resolveManagedPath：拒绝对路径/.. /盘符/UNC/符号链接），version.extra 中
+// 的路径文本不可信，不得直接拼到 projectDir 之外。
 inline QString footprintSidecarPath(const QString &workingPath)
 {
   return QFileInfo(workingPath).path() + QStringLiteral("/partition-footprint.wkb");

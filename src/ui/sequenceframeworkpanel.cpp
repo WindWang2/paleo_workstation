@@ -3,14 +3,14 @@
 #include "notifications/paleonotify.h"
 #include "common/layouthelpers.h"
 #include "paleotheme_tokens.h"
+#include "paleofiledialog.h"
 #include "paleoprompt.h"
 
-#include <QDir>
-#include <QFile>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSplitter>
@@ -168,8 +168,12 @@ SequenceFrameworkPanel::SequenceFrameworkPanel( QWidget *parent )
   connect( refreshDiagButton, &QPushButton::clicked, this,
            &SequenceFrameworkPanel::onRefreshDiagnostics );
   connect( exportButton, &QPushButton::clicked, this, [this]() {
+    const QString path = PaleoFileDialog::getSaveFileName(
+        this, tr( "导出报告" ), QStringLiteral( "sequence-framework-report.md" ),
+        tr( "Markdown 文件 (*.md)" ) );
+    if ( path.isEmpty() )
+      return;
     QString err;
-    const QString path = QStringLiteral( "%1/sequence-framework-report.md" ).arg( QDir::currentPath() );
     if ( exportReport( path, &err ) )
       emit statusMessage( tr( "诊断报告已导出：%1" ).arg( path ) );
     else
@@ -485,7 +489,9 @@ void SequenceFrameworkPanel::refreshDiagnostics()
 
 bool SequenceFrameworkPanel::exportReport( const QString &path, QString *error ) const
 {
-  QFile f( path );
+  // 旁写 + 原子替换：写失败不截断旧报告（同仓导出 QSaveFile 口径）。
+  QSaveFile f( path );
+  f.setDirectWriteFallback( false );
   if ( !f.open( QIODevice::WriteOnly ) )
   {
     if ( error )
@@ -495,8 +501,15 @@ bool SequenceFrameworkPanel::exportReport( const QString &path, QString *error )
   const QByteArray bytes = m_report.toMarkdown().toUtf8();
   if ( f.write( bytes ) != bytes.size() )
   {
+    f.cancelWriting();
     if ( error )
       *error = tr( "报告写入不完整：%1" ).arg( path );
+    return false;
+  }
+  if ( !f.commit() )
+  {
+    if ( error )
+      *error = tr( "文件无法写入：%1" ).arg( path );
     return false;
   }
   if ( error )

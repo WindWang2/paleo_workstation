@@ -536,6 +536,11 @@ void SeismicSectionView::setSectionLoader(
 void SeismicSectionView::bindSectionId(const QString &sectionId) {
   if (m_sectionId == sectionId) return;
   m_sectionId = sectionId;
+  // 换绑剖面先清旧画布与原因态：加载中/失败不得继续显示上一条剖面的图像。
+  if (m_canvas) {
+    m_canvas->clearData();
+    m_canvas->setNoDataReason(QString());
+  }
   syncFromController();
   if (m_canvas)
     m_canvas->syncCornerAnnotationState(!m_sectionId.isEmpty(), m_readOnly,

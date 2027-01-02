@@ -240,16 +240,16 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   const auto rasterChanged = [this] {
     if ( m_suppressSignals )
       return;
+    if ( sender() == m_minSpin || sender() == m_maxSpin ) m_manualRangeEdited = true;
     if ( auto *rl = qobject_cast<QgsRasterLayer *>( currentLayer() ) )
       applyRasterStyle( rl );
     saveMemory();
   };
   connect( m_rampCombo, &QComboBox::currentIndexChanged, this, rasterChanged );
   connect( m_stretchCombo, &QComboBox::currentIndexChanged, this, [this, rasterChanged]( int ) {
-    const bool manual = m_stretchCombo->currentData().toInt() ==
-                        int( PreviewRasterAnalysis::Stretch::Manual );
-    syncManualRangeTip( m_minSpin, m_maxSpin,
-                        manual );
+    const bool manual = m_stretchCombo->currentData().toInt() == int( PreviewRasterAnalysis::Stretch::Manual );
+    if ( !m_suppressSignals ) m_manualRangeEdited = manual;
+    syncManualRangeTip( m_minSpin, m_maxSpin, manual );
     rasterChanged();
   } );
   connect( m_invertCheck, &QCheckBox::toggled, this, rasterChanged );
@@ -780,13 +780,13 @@ void PreviewTocPanel::rebuildQuickPanel()
   if ( auto *rl = qobject_cast<QgsRasterLayer *>( l );
        rl && !rl->customProperty(QStringLiteral("paleoBasemap")).toBool() )
   {
-    m_quickPanel->setCurrentIndex( 1 );
+    m_quickPanel->setCurrentIndex( 1 ); m_manualRangeEdited = false;
     // 底图保留原生 RGB 样式。全球 XYZ 不能按分析栅格扫描统计/直方图。
     const QPointer<QgsRasterLayer> selected = rl;
     PreviewRasterAnalysis::requestSummary(
         rl->source(), m_tasks, this,
         [this, selected](const PreviewRasterAnalysis::BandSummary &sum) {
-          if (!selected || currentLayer() != selected)
+          if (!selected || currentLayer() != selected || m_manualRangeEdited)
             return;
           const bool suppressed = m_suppressSignals;
           m_suppressSignals = true;
@@ -862,12 +862,13 @@ void PreviewTocPanel::applyRasterStyle( QgsRasterLayer *rl )
   if (!rl || rl->customProperty(QStringLiteral("paleoBasemap")).toBool()) return;
   const QString rampId = m_rampCombo->currentData().toString();
   const auto *preset = PreviewRasterAnalysis::rampPreset( rampId );
-  if ( !preset )
-    return;
+  if ( !preset ) return;
   const auto stretch = PreviewRasterAnalysis::Stretch( m_stretchCombo->currentData().toInt() );
   const auto generation = ++m_styleGeneration;
   const QPointer<QgsRasterLayer> selected = rl;
   const double manualLo = m_minSpin->value(), manualHi = m_maxSpin->value();
+  if ( stretch == PreviewRasterAnalysis::Stretch::Manual && !( manualLo < manualHi ) ) {
+    PaleoNotify::warning( this, QObject::tr( "色带未更新" ), QStringLiteral( "手动拉伸值域无效：下限必须小于上限，色带和拉伸没有应用" ) ); return; }
   const bool invert = m_invertCheck->isChecked();
   PreviewRasterAnalysis::requestHistogram(
       rl->source(), 64, m_tasks, this,
@@ -879,8 +880,7 @@ void PreviewTocPanel::applyRasterStyle( QgsRasterLayer *rl )
         if (!hist.valid)
         {
           // 直方图读取失败：保留当前渲染，不套 0..1 假拉伸。
-          const QString name = selected->name().isEmpty() ? QObject::tr("当前栅格")
-                                                          : selected->name();
+          const QString name = selected->name().isEmpty() ? QObject::tr("当前栅格") : selected->name();
           PaleoNotify::warning(
               this, QObject::tr("色带未更新"),
               QObject::tr("「%1」的直方图读取失败，色带和拉伸没有应用").arg(name));

@@ -1003,11 +1003,6 @@ target_sources(paleo_ai_obj PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/synthetictracewiring.cpp)
 
 add_paleo_test(tst_l1_synthetic_kernel LIBS paleo_algorithms paleo_services MODULE algorithms)
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_l1_synthetic_pi)
-  set_property(TEST tst_l1_synthetic_pi APPEND PROPERTY ENVIRONMENT
-    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
-    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
-endif()
 
 # ==== merged from cmake/extra-m3-agent-tool-catalog-selection.cmake ====
 # 并行方向挂点：codex/paleo-m3-agent-tool-catalog-selection-20261201（M3 有预算的工具目录与按需声明）
@@ -1051,12 +1046,6 @@ endif()
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/wellclustertools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/wellclusterwiring.cpp)
 
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_m1_cluster_pi)
-  set_property(TEST tst_m1_cluster_pi APPEND PROPERTY ENVIRONMENT
-    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
-    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
-endif()
-
 # 9 个 agent 原子集成测试（l1 合成地震记录/m1 聚类/m4 曲线表达式的 inputs/operations/pi/runner）
 # 已并入共享 runner——ctest 逻辑名、逐项进程、输出文件、沙箱与 label 不变，只是不再
 # 重复链接 9 份 paleo_app+paleo_ai+Qt6::Sql 静态闭包。合并资格已审计：测试类名唯一；
@@ -1086,6 +1075,11 @@ add_paleo_test_batch(tst_agent_atoms_l1m1m4_batch
     tests/ai/tst_m1_cluster_inputs.cpp
     tests/ai/tst_m1_cluster_operations.cpp
     tests/ai/tst_m1_cluster_pi.cpp)
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+  set_property(TEST tst_l1_synthetic_pi tst_m1_cluster_pi APPEND PROPERTY ENVIRONMENT
+    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
+    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
+endif()
 
 # 7 个 agent 显示原子 e2e 测试（k2 井显示 model/panel/pi/views + l2 地震显示 pi +
 # m2 连井剖面显示 pi + m5 三维 pi）并入共享 runner——ctest 逻辑名、逐项进程、输出文件、
@@ -1115,6 +1109,12 @@ add_paleo_test_batch(tst_agent_display_atoms_batch
     tests/ai/tst_m2_wellsection_display_pi.cpp
     tests/ai/tst_m5_seismic3d_pi.cpp
 )
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+  set_property(TEST tst_k2_well_display_pi tst_m2_wellsection_display_pi
+    tst_l2_seismic_display_pi tst_m5_seismic3d_pi APPEND PROPERTY ENVIRONMENT
+    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
+    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
+endif()
 
 # NOORT 档登记（#980：批次 runner 无条件构建，noort 测试只在 PALEO_HAVE_ORT=OFF
 # 档存在，必须留条件注册，不进批）

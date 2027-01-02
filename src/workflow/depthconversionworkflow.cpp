@@ -8,6 +8,7 @@
 #include "../catalog/datacatalog.h"
 #include "../io/horizonbinner.h"
 #include "../domain/timedeptool.h"
+#include "../io/lasparser.h" // LasParser::fileSizeLimit（大文件防护共用口径）
 #include "../io/wellfileparsers.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/qgislayerservice.h"
@@ -119,7 +120,7 @@ struct WellCoord
   double x = qQNaN(), y = qQNaN();
 };
 
-QHash<QString, WellCoord> readWellCoords(const QStringList &wellHeadPaths)
+QHash<QString, WellCoord> readWellCoords(const QStringList &wellHeadPaths, QStringList *notes)
 {
   QHash<QString, WellCoord> out;
   for (const QString &path : wellHeadPaths)
@@ -127,6 +128,14 @@ QHash<QString, WellCoord> readWellCoords(const QStringList &wellHeadPaths)
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
       continue;
+    if (f.size() > LasParser::fileSizeLimit())
+    {
+      if (notes)
+        *notes << QStringLiteral("井头文件过大（%1 MB 上限）：%2")
+                      .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                      .arg(path);
+      continue;
+    }
     const QVector<WellHeadRecord> heads = parseWellHeadText(f.readAll());
     for (const WellHeadRecord &h : heads)
     {
@@ -148,6 +157,13 @@ void collectTopsControls(const QStringList &paths, const QHash<QString, WellCoor
     if (!f.open(QIODevice::ReadOnly))
     {
       *notes << QStringLiteral("读不了分层文件 %1").arg(path);
+      continue;
+    }
+    if (f.size() > LasParser::fileSizeLimit())
+    {
+      *notes << QStringLiteral("分层文件过大（%1 MB 上限）：%2")
+                    .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                    .arg(path);
       continue;
     }
     const QVector<WellTopRecord> tops = parseWellTopsText(f.readAll());
@@ -184,6 +200,13 @@ void collectTdControls(const QStringList &paths, const QHash<QString, WellCoord>
     if (!f.open(QIODevice::ReadOnly))
     {
       *notes << QStringLiteral("读不了时深文件 %1").arg(path);
+      continue;
+    }
+    if (f.size() > LasParser::fileSizeLimit())
+    {
+      *notes << QStringLiteral("时深文件过大（%1 MB 上限）：%2")
+                    .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                    .arg(path);
       continue;
     }
     const TimeDepthTable td = parseTimeDepthText(f.readAll());
@@ -312,9 +335,9 @@ void DepthConversionWorkflow::rebind(DataCatalog *catalog, const QString &projec
 paleo::velmodel::VelocityModel DepthConversionWorkflow::buildModel(
     const VelocityModelBuildRequest &req, QString *error, QStringList *notesOut)
 {
-  const QHash<QString, WellCoord> coords = readWellCoords(req.wellHeadFilePaths);
-  QHash<QString, paleo::velmodel::VelocityWellControl> byWell;
   QStringList notes;
+  const QHash<QString, WellCoord> coords = readWellCoords(req.wellHeadFilePaths, &notes);
+  QHash<QString, paleo::velmodel::VelocityWellControl> byWell;
   collectTopsControls(req.topsFilePaths, coords, byWell, &notes);
   collectTdControls(req.tdFilePaths, coords, byWell, &notes);
 
@@ -455,6 +478,13 @@ paleo::velmodel::VelocityModel DepthConversionWorkflow::loadModel(const QString 
   if (!f.open(QIODevice::ReadOnly))
   {
     setError(error, QStringLiteral("读不了模型文件 %1").arg(modelJsonPath));
+    return paleo::velmodel::VelocityModel();
+  }
+  if (f.size() > LasParser::fileSizeLimit())
+  {
+    setError(error, QStringLiteral("模型文件过大（%1 MB 上限）：%2")
+                         .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                         .arg(modelJsonPath));
     return paleo::velmodel::VelocityModel();
   }
   const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());

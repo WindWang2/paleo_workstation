@@ -148,7 +148,15 @@ bool ensureQcSidecarEvidence( const QString &projectDir, const QString &versionI
     {
       // 旧绑定已失效/指纹过期：先置 stale，再以内容摘要后缀登记新绑定（id 主键不可复用）。
       std::string invalidateError;
-      ds.invalidateSubIntervalResult( baseId.toStdString(), invalidateError );
+      if( !ds.invalidateSubIntervalResult( baseId.toStdString(), invalidateError ) )
+      {
+        // 置 stale 失败时不得继续登记第二条 current 绑定（旧绑定会永久滞留有效态）。
+        if( reason )
+          *reason = invalidateError.empty()
+              ? QStringLiteral( "QC 证据旧绑定失效失败" )
+              : QString::fromStdString( invalidateError );
+        return false;
+      }
       bindingId = baseId + QLatin1Char( '.' ) + QString::fromLatin1(
           QCryptographicHash::hash( ( qcSha + QLatin1Char( '|' ) + unit.revision ).toUtf8(),
                                     QCryptographicHash::Sha256 ).toHex().left( 12 ) );

@@ -18,6 +18,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QUrl>
+#include <QUuid>
 #include <QXmlStreamWriter>
 
 namespace paleo::onlinebasemap {
@@ -25,6 +26,10 @@ namespace {
 const char *kSourcesKey = "basemap/onlineSources";
 const char *kScope = "paleo";
 const char *kEntry = "survey/onlineBasemap";
+// 自定义 XYZ 地址按工程内随机 token 存本机设置（工程文件只留 token 标记），
+// 工程目录移动/改名后仍能找回地址（QG-02-F02）。
+const char *kTokenEntry = "survey/onlineBasemapToken";
+const QString kXyzPrefix = QStringLiteral("xyz:");
 const QString kUserAgent = QStringLiteral("PaleoWorkbench (+https://github.com/WindWang2/paleo_workstation)");
 
 QString gdalXyzUri(const Source &source)
@@ -292,20 +297,48 @@ QgsMapLayer *findLayer(const QList<QgsMapLayer *> &layers)
 
 QString savedChoice(const QgsProject *project)
 {
+  bool xyzMarker = false;
   if (project) {
     bool ok = false;
     const QString v = project->readEntry(kScope, kEntry, QString(), &ok);
     if (ok && !v.isEmpty() && v != QLatin1String("xyz")) return v;
+    xyzMarker = ok && v == QLatin1String("xyz");
   }
   const QString key = projectKey(project);
+  if (xyzMarker) {
+    // 先按工程内 token 查（抗路径移动/改名），再兼容旧版按工程路径分键的记录。
+    const QString token = project->readEntry(kScope, kTokenEntry);
+    if (!token.isEmpty()) {
+      const QString stored =
+          QSettings().value(QStringLiteral("basemap/xyz/%1").arg(token)).toString();
+      if (stored.startsWith(kXyzPrefix)) return stored;
+    }
+    if (!key.isEmpty()) {
+      const QString stored = QSettings().value(key).toString();
+      if (stored.startsWith(kXyzPrefix)) return stored;
+    }
+    // 工程标记了自定义 XYZ 但本机无记录（换机/设置被清）：返回空地址的
+    // xyz 选择串，让调用方按既有失败路径给出提示而非静默回落 none。
+    return kXyzPrefix;
+  }
   return key.isEmpty() ? noneId() : QSettings().value(key, noneId()).toString();
 }
 
 void saveChoice(QgsProject *project, const QString &id)
 {
   // 自定义 XYZ 地址可能带访问密钥：只记在本机设置，工程文件里只留标记。
-  const bool privateUrl = id.startsWith(QLatin1String("xyz:"));
-  if (project) project->writeEntry(kScope, kEntry, privateUrl ? QStringLiteral("xyz") : id);
+  const bool privateUrl = id.startsWith(kXyzPrefix);
+  if (project) {
+    if (privateUrl) {
+      QString token = project->readEntry(kScope, kTokenEntry);
+      if (token.isEmpty()) {
+        token = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        project->writeEntry(kScope, kTokenEntry, token);
+      }
+      QSettings().setValue(QStringLiteral("basemap/xyz/%1").arg(token), id);
+    }
+    project->writeEntry(kScope, kEntry, privateUrl ? QStringLiteral("xyz") : id);
+  }
   const QString key = projectKey(project);
   if (!key.isEmpty()) QSettings().setValue(key, id);
 }

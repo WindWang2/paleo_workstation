@@ -96,7 +96,7 @@ namespace paleo::dlis_detail
           else if (attr.repc == RepIdent || attr.repc == RepAscii ||
                    attr.repc == RepUnits)
           {
-            const QString s = c.ident();
+            const QString s = attr.repc == RepAscii ? c.asciiString() : c.ident();
             if (attr.value.kind == ElValue::Empty)
               attr.value.kind = ElValue::Str;
             if (attr.count > 1 && attr.value.kind == ElValue::Str)

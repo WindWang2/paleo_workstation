@@ -695,7 +695,7 @@ paleo::Result<QVector<SinkPolygonPart>> wktToMultiPolygon( const QString &wkt )
 QJsonObject toJson( const SystemDocument &doc )
 {
   QJsonObject root;
-  root.insert( QStringLiteral( "schemaVersion" ), doc.schemaVersion > 0 ? kSchemaVersion : kSchemaVersion );
+  root.insert( QStringLiteral( "schemaVersion" ), doc.schemaVersion > 0 ? doc.schemaVersion : kSchemaVersion );
   root.insert( QStringLiteral( "title" ), doc.title );
   root.insert( QStringLiteral( "crsWkt" ), doc.crsWkt );
 

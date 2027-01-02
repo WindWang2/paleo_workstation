@@ -91,7 +91,7 @@ using paleo::workflow_detail::raiseToErrorHub;
 
   bool isNodata( float v, const GridSpec &g )
   {
-    return std::isnan( v ) || ( g.hasNodata && static_cast<double>( v ) == g.nodata );
+    return std::isnan( v ) || ( g.hasNodata && v == static_cast<float>( g.nodata ) ); // #165：float 口径
   }
 
   // 尺寸 + geotransform + nodata 三者一致才能相减（autoplan §5C）。

@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include "domain/result.h"
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -74,5 +75,5 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PredictPage : public QWidget
     void setOnnxAdvancedExpanded(bool expanded);
     void setupSeismicMaskChrome(QVBoxLayout *lay);
     void syncSeismicMaskChrome();
-    void collectSeismicMaskParams(QVariantMap *params);
+    paleo::VoidResult collectSeismicMaskParams(QVariantMap *params);
 };

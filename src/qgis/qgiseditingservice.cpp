@@ -73,7 +73,13 @@ void QgisEditingService::pruneSessions() const
   {
     QgsVectorLayer *vl = *it;
     if (!vl || !vl->isEditable())
+    {
+      // 非约束层服务会话已结束（外部停编辑/图层失效）：补释放本服务持有的
+      // edit busy；约束层仍由约束会话收尾路径释放，避免留下悬空会话。
+      if (vl && m_store && !isConstraintLayer(vl))
+        m_store->releaseLayerBusy(busyKey(vl), QStringLiteral("edit"));
       it = m_serviceSessions.erase(it);
+    }
     else
       ++it;
   }
@@ -87,12 +93,18 @@ void QgisEditingService::trackServiceSession(QgsVectorLayer *layer)
   if (m_watchedSessionLayers.contains(layer))
     return;
   m_watchedSessionLayers.insert(layer);
-  connect(layer, &QgsVectorLayer::editingStopped, this, [this, layer] {
-    m_serviceSessions.remove(layer);
+  const QString key = busyKey(layer);
+  const bool constraintLayer = isConstraintLayer(layer);
+  connect(layer, &QgsVectorLayer::editingStopped, this, [this, layer, key, constraintLayer] {
+    const bool hadSession = m_serviceSessions.remove(layer);
+    if (hadSession && !constraintLayer && m_store)
+      m_store->releaseLayerBusy(key, QStringLiteral("edit"));
   });
-  connect(layer, &QObject::destroyed, this, [this, layer] {
-    m_serviceSessions.remove(layer);
+  connect(layer, &QObject::destroyed, this, [this, layer, key] {
+    const bool hadSession = m_serviceSessions.remove(layer);
     m_watchedSessionLayers.remove(layer);
+    if (hadSession && m_store)
+      m_store->releaseLayerBusy(key, QStringLiteral("edit"));
   });
 }
 

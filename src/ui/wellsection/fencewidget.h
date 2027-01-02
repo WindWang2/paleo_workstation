@@ -71,6 +71,10 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
     // 全部剖面面板（程序化 setter，不回发信号——防环路）。
     void setDepthDomain(wellsection::DepthDomain domain);
     void setSpacingMode(wellsection::SpacingMode mode);
+    // 用户入口（情境工具条）：与面板菜单动作同口径——更新权威快照、
+    // 同步全部剖面面板、落库并向上传播（三处一致性）。
+    void applyDepthDomain(wellsection::DepthDomain domain);
+    void applySpacingMode(wellsection::SpacingMode mode);
 
     // ---- 测试钩子 ----
     struct SectionPath
@@ -114,6 +118,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
     void rebuild(bool persist = true);
     void saveToStore();   // fence-<n> 节写（版本推进）+ 尾部清理
     void loadFromStore();
+    void refreshChoicesFromCatalog(); // catalog 变更后按 workflow 重算井选项
     void editSectionWells(int index); // 手工指定某条的井与顺序
     int visibleSectionIndex() const;  // 当前可见页签；无剖面 → -1
     void addManualSection();
@@ -132,8 +137,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
     // 最近落库的域/间距快照（等值短路；nullopt = 无节/间距未存档）。
     std::optional<wellsection::DepthDomain> m_persistedDomain;
     std::optional<wellsection::SpacingMode> m_persistedSpacing;
-    // loadFromStore 读回的域/间距（rebuild 建面板后程序化应用；nullopt =
-    // 无存档或缺列回落——缺列时记 m_storeNote 如实标注）。
+    // 权威域/间距快照（loadFromStore 读回，用户动作经 set/apply 同步更新；
+    // rebuild 建面板后程序化应用；nullopt = 无存档或缺列回落，记 m_storeNote）。
     std::optional<wellsection::DepthDomain> m_loadedDomain;
     std::optional<wellsection::SpacingMode> m_loadedSpacing;
     QString m_storeNote; // 读回回落标注（提示行尾附注；空 = 无回落）

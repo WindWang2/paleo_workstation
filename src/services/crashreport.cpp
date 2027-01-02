@@ -39,6 +39,8 @@
 #include <io.h>
 #include <process.h>
 #include <sys/stat.h>
+#include <cwchar>
+#include <string>
 #else
 #include <fcntl.h>
 #include <signal.h>
@@ -59,7 +61,11 @@ namespace
 constexpr int kMaxFrames = 64;
 
 // ---- 处理器可读的静态状态（只在非信号上下文写入）----
+#if defined(Q_OS_WIN)
+wchar_t s_dirW[4096] = {0};   // 报告落盘目录（UTF-16，_wopen 不受 ANSI 代码页限制）
+#else
 char s_dir[4096] = {0};       // 报告落盘目录（UTF-8，install 时解析）
+#endif
 char s_header[2048] = {0};    // 预渲染报告头（app/qt/qgis/project/pid 行）
 int s_headerLen = 0;
 QString s_project;            // 当前工程路径（重渲染头用；handler 不读它）
@@ -111,15 +117,18 @@ qint64 flagOwnerPid(const QString &path)
 }
 
 // ---- fd 原语（两个平台同一语义）----
+#if defined(Q_OS_WIN)
+int openReport(const wchar_t *path)
+{
+  return _wopen(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+}
+#else
 int openReport(const char *path)
 {
-#if defined(Q_OS_WIN)
-  return _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
-#else
   return ::open(path, O_WRONLY | O_CREAT | O_EXCL,
                 S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
-#endif
 }
+#endif
 
 void writeAllBytes(int fd, const char *data, size_t len)
 {
@@ -184,6 +193,55 @@ struct CharBuf
     return false; // 超长 → 放弃这一份报告，不写坏路径
   }
 };
+
+#if defined(Q_OS_WIN)
+// 宽字符路径排版：Windows 崩溃报告目录可能含当前 ANSI 代码页不可表示的字符，
+// 窄字符 _open 会静默失败；用 _wopen 打开 UTF-16 路径。
+struct WCharBuf
+{
+  wchar_t data[4224];
+  size_t len = 0;
+
+  void add(const wchar_t *s)
+  {
+    const size_t n = std::wcslen(s);
+    if (len + n < sizeof data / sizeof data[0])
+    {
+      std::memcpy(data + len, s, n * sizeof(wchar_t));
+      len += n;
+    }
+  }
+  void add1(wchar_t c)
+  {
+    if (len + 1 < sizeof data / sizeof data[0])
+      data[len++] = c;
+  }
+  void addUint(unsigned long v, int width)
+  {
+    wchar_t tmp[24];
+    int n = 0;
+    do
+    {
+      tmp[n++] = static_cast<wchar_t>(L'0' + v % 10);
+      v /= 10;
+    } while (v > 0);
+    while (n < width)
+      tmp[n++] = L'0';
+    for (int i = n - 1; i >= 0; --i)
+      add1(tmp[i]);
+  }
+  bool terminated()
+  {
+    if (len < sizeof data / sizeof data[0])
+    {
+      data[len] = L'\0';
+      return true;
+    }
+    data[sizeof data / sizeof data[0] - 1] = L'\0';
+    return false;
+  }
+};
+#endif
 
 // epoch 秒 → UTC "YYYYmmdd-HHMMSS"（Hinnant civil_from_days；纯整数运算）。
 void formatTimestamp(char out[16])
@@ -259,13 +317,31 @@ void closeReport(int fd)
 // 崩溃落盘核心：处理器与 writeReportForSignal（测试/诊断）共用，行为一致。
 bool writeReportFd(int sig)
 {
+#if defined(Q_OS_WIN)
+  if (!s_dirW[0])
+    return false;
+#else
   if (!s_dir[0])
     return false;
+#endif
   char ts[16];
   formatTimestamp(ts);
 
   for (int attempt = 0; attempt < 100; ++attempt)
   {
+#if defined(Q_OS_WIN)
+    WCharBuf path;
+    path.add(s_dirW);
+    path.add1(L'/');
+    for (int i = 0; i < 15; ++i)
+      path.add1(static_cast<wchar_t>(ts[i]));
+    if (attempt > 0)
+    {
+      path.add1(L'-');
+      path.addUint(static_cast<unsigned long>(attempt + 1), 0);
+    }
+    path.add(L".txt");
+#else
     CharBuf path;
     path.add(s_dir);
     path.add1('/');
@@ -276,6 +352,7 @@ bool writeReportFd(int sig)
       path.addUint(static_cast<unsigned long>(attempt + 1), 0);
     }
     path.add(".txt");
+#endif
     if (!path.terminated())
       return false;
     const int fd = openReport(path.data);
@@ -434,6 +511,17 @@ SessionStart installCrashHandler(const QString &baseDir)
   if (out.previousDirtyExit)
     out.lastReportPath = latestReportPath(baseDir);
 
+#if defined(Q_OS_WIN)
+  const std::wstring dirW = dir.toStdWString();
+  if (dirW.size() >= sizeof s_dirW / sizeof s_dirW[0])
+  {
+    // #416：路径超长时旗标绝不落盘——clearRunningFlag() 经 s_dirW 寻址，
+    // s_dirW 装不下就清不掉，已写的 .running* 会变成永久陈旧标记，
+    // 此后每次启动都假报脏退出。历史脏退出检测不受影响（上面已扫完）。
+    qWarning("CrashReport: crash dir path too long, handler disabled");
+    return out;
+  }
+#else
   const QByteArray dir8 = QFile::encodeName(dir);
   if (dir8.size() >= static_cast<int>(sizeof s_dir))
   {
@@ -443,6 +531,7 @@ SessionStart installCrashHandler(const QString &baseDir)
     qWarning("CrashReport: crash dir path too long, handler disabled");
     return out;
   }
+#endif
 
   const QByteArray flagContent = QStringLiteral("pid=%1\nstarted=%2\n")
                                      .arg(currentPid())
@@ -461,7 +550,11 @@ SessionStart installCrashHandler(const QString &baseDir)
   else
     qWarning("CrashReport: cannot write running flag: %s", qPrintable(flag));
 
+#if defined(Q_OS_WIN)
+  std::memcpy(s_dirW, dirW.c_str(), (dirW.size() + 1) * sizeof(wchar_t));
+#else
   std::memcpy(s_dir, dir8.constData(), static_cast<size_t>(dir8.size()) + 1);
+#endif
   s_project.clear();
   renderHeader(); // 新会话：工程上下文从 (none) 重新开始
   installSignalHandlers();
@@ -476,9 +569,15 @@ void setProjectContext(const QString &projectDir)
 
 void clearRunningFlag()
 {
+#if defined(Q_OS_WIN)
+  if (!s_dirW[0])
+    return;
+  const QString dir = QString::fromWCharArray(s_dirW);
+#else
   if (!s_dir[0])
     return;
   const QString dir = QFile::decodeName(s_dir);
+#endif
   QFile::remove(pidFlagPath(dir));
 
   const QStringList remaining = QDir(dir).entryList(

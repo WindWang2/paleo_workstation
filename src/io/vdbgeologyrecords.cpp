@@ -235,10 +235,61 @@ paleo::Result<QByteArray> encodeVdbHorizonJson(const VdbHorizonData &data) {
 }
 
 QByteArray horizonToScatterText(const VdbHorizonData &data) {
+  // HorizonBinner 头文法要求 Grid_size + P1/P2/P3（IO-02-F04）：按点里的
+  // inline/crossline 整数号域与坐标范围推导；任一条件不足则保持无头散点
+  // （binHorizon 会明确报缺 Grid_size，而不是按伪造网格错装箱）。
+  int ilMin = 0, ilMax = 0, xlMin = 0, xlMax = 0;
+  double xMin = 0, xMax = 0, yMin = 0, yMax = 0;
+  bool haveGrid = !data.points.isEmpty();
+  bool haveCoord = false;
+  bool firstUseXY = false;
+  for (int i = 0; i < data.points.size(); ++i) {
+    const auto &pt = data.points.at(i);
+    bool okIl = false, okXl = false;
+    const int il = pt.inlineId.trimmed().toInt(&okIl);
+    const int xl = pt.xlineOrTrace.trimmed().toInt(&okXl);
+    if (!okIl || !okXl) { haveGrid = false; break; }
+    if (i == 0) firstUseXY = pt.hasXY;
+    else if (pt.hasXY != firstUseXY) { haveGrid = false; break; }
+    if (i == 0) {
+      ilMin = ilMax = il; xlMin = xlMax = xl;
+    } else {
+      ilMin = std::min(ilMin, il); ilMax = std::max(ilMax, il);
+      xlMin = std::min(xlMin, xl); xlMax = std::max(xlMax, xl);
+    }
+    const double cx = pt.hasXY ? pt.x : pt.lon;
+    const double cy = pt.hasXY ? pt.y : pt.lat;
+    if (!std::isfinite(cx) || !std::isfinite(cy)) { haveGrid = false; break; }
+    if (!haveCoord) {
+      xMin = xMax = cx; yMin = yMax = cy; haveCoord = true;
+    } else {
+      xMin = std::min(xMin, cx); xMax = std::max(xMax, cx);
+      yMin = std::min(yMin, cy); yMax = std::max(yMax, cy);
+    }
+  }
+  const qint64 rows = qint64(ilMax) - qint64(ilMin) + 1;
+  const qint64 cols = qint64(xlMax) - qint64(xlMin) + 1;
+  const bool gridHeader = haveGrid && haveCoord && rows >= 2 && cols >= 2 &&
+                          rows <= 16000000LL && cols <= 16000000LL &&
+                          rows * cols <= 100000000LL && xMax > xMin && yMax > yMin;
+
   QString out;
   out += QStringLiteral("# Horizon : %1\n").arg(data.strataName.isEmpty() ? data.typeCode : data.strataName);
   out += QStringLiteral("# VerticalDomain : %1\n").arg(data.zUnit);
   out += QStringLiteral("# Dimension : %1D\n").arg(data.dimension);
+  if (gridHeader) {
+    out += QStringLiteral("# Grid_size: %1x%2\n").arg(rows).arg(cols);
+    out += QStringLiteral("# P1: %1, %2, %3, %4\n").arg(ilMin).arg(xlMin)
+               .arg(QString::number(xMin, 'f', 6), QString::number(yMin, 'f', 6));
+    out += QStringLiteral("# P2: %1, %2, %3, %4\n").arg(ilMin).arg(xlMax)
+               .arg(QString::number(xMax, 'f', 6), QString::number(yMin, 'f', 6));
+    out += QStringLiteral("# P3: %1, %2, %3, %4\n").arg(ilMax).arg(xlMax)
+               .arg(QString::number(xMax, 'f', 6), QString::number(yMax, 'f', 6));
+    // 坐标由点集仿射拟合（可旋转测网）；不声明具体 CRS。
+    out += QStringLiteral("# NativeGrid: affine\n");
+    if (data.zUnit == QLatin1String("ms") || data.zUnit == QLatin1String("s"))
+      out += QStringLiteral("# Z_units: %1\n").arg(data.zUnit);
+  }
   out += QStringLiteral("X\tY\tZ\tInline\tCrossline\n");
   for (const auto &pt : data.points) {
     const double cx = pt.hasXY ? pt.x : pt.lon;
@@ -611,11 +662,14 @@ paleo::Result<VdbHorizonGrid> parseVdbHorizonGridJson(const QString &typeCode, c
     double il = 0, xl = 0, z = 0, conf = 1.0;
     if (!readNum(o.contains(QLatin1String("Inline")) ? o.value(QLatin1String("Inline")) : o.value(QLatin1String("inline")), &il) ||
         !readNum(o.contains(QLatin1String("Crossline")) ? o.value(QLatin1String("Crossline")) : o.value(QLatin1String("xline")), &xl) ||
-        !readNum(o.contains(QLatin1String("Z")) ? o.value(QLatin1String("Z")) : o.value(QLatin1String("value")), &z))
+        !readNum(o.contains(QLatin1String("Z")) ? o.value(QLatin1String("Z")) : o.value(QLatin1String("value")), &z) ||
+        std::floor(il) != il || std::floor(xl) != xl ||
+        il < std::numeric_limits<int>::min() || il > std::numeric_limits<int>::max() ||
+        xl < std::numeric_limits<int>::min() || xl > std::numeric_limits<int>::max())
       return paleo::Result<VdbHorizonGrid>::error(QStringLiteral("vdbgeo.grid_bad_cell"),
                                                   QStringLiteral("层位网格单元格缺少合法 Inline/Crossline/Z"));
     readNum(o.value(QLatin1String("confidence")), &conf);
-    g.cells.append({int(std::llround(il)), int(std::llround(xl)), z, std::clamp(conf, 0.0, 1.0)});
+    g.cells.append({int(il), int(xl), z, std::clamp(conf, 0.0, 1.0)});
     g.zMin = std::min(g.zMin, z);
     g.zMax = std::max(g.zMax, z);
   }
@@ -698,11 +752,14 @@ paleo::Result<paleo::vdb::VdbZmapGrid> horizonGridToZmapGrid(const VdbHorizonGri
     ilMin = std::min(ilMin, c.inlineNumber); ilMax = std::max(ilMax, c.inlineNumber);
     xlMin = std::min(xlMin, c.crosslineNumber); xlMax = std::max(xlMax, c.crosslineNumber);
   }
-  const int rows = ilMax - ilMin + 1;
-  const int cols = xlMax - xlMin + 1;
-  if (rows <= 0 || cols <= 0 || qint64(rows) * qint64(cols) > 16000000LL)
+  const qint64 rows64 = qint64(ilMax) - qint64(ilMin) + 1;
+  const qint64 cols64 = qint64(xlMax) - qint64(xlMin) + 1;
+  if (rows64 <= 0 || cols64 <= 0 || rows64 > 16000000LL || cols64 > 16000000LL ||
+      rows64 * cols64 > 16000000LL)
     return paleo::Result<paleo::vdb::VdbZmapGrid>::error(QStringLiteral("vdbgeo.zmap_extent"),
                                                          QStringLiteral("层位网格行列数超出 ZMAP+ 上限"));
+  const int rows = static_cast<int>(rows64);
+  const int cols = static_cast<int>(cols64);
   paleo::vdb::VdbZmapGrid z;
   z.typeCode = grid.typeCode;
   if (!grid.horizonName.isEmpty()) z.comments.append(grid.horizonName);

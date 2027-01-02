@@ -91,7 +91,10 @@ bool parseHorizonHeader(const QByteArray &text, HorizonHeader *out, QString *err
 {
   HorizonHeader h;
   const auto projectionHeader = text.left(8192).toUpper();
-  const bool nativeGrid = projectionHeader.contains("# PROJECTION: UTM") || projectionHeader.contains("# PROJECTION: EPSG:");
+  // `# NativeGrid: affine`：无 CRS 声明时按点集 XY 仿射拟合原生网格（VDB 交换）。
+  const bool nativeGrid = projectionHeader.contains("# PROJECTION: UTM") ||
+                          projectionHeader.contains("# PROJECTION: EPSG:") ||
+                          projectionHeader.contains("# NATIVEGRID: AFFINE");
   qsizetype position = 0;
   while (position < text.size())
   {

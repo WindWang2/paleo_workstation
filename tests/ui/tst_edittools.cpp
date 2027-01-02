@@ -2325,6 +2325,12 @@ void TestEditTools::toolbarNativeToolsAndOperationsEditAndUndo()
   QVERIFY(poly.isValid() && line.isValid() && multi.isValid());
   const auto p1 = seedFeature(poly, QgsGeometry::fromWkt(squareWkt(10, 10, 20)));
   const auto p2 = seedFeature(poly, QgsGeometry::fromWkt(squareWkt(30, 10, 20)));
+  const int nameIndex = poly.fields().indexOf(QStringLiteral("name"));
+  QVERIFY(nameIndex >= 0);
+  QgsChangedAttributesMap seededNames;
+  seededNames[p1][nameIndex] = QStringLiteral("源一");
+  seededNames[p2][nameIndex] = QStringLiteral("目标二");
+  QVERIFY(poly.dataProvider()->changeAttributeValues(seededNames));
   const auto l1 = seedFeature(line, QgsGeometry::fromWkt(QStringLiteral("LineString(10 10, 50 10, 80 30)")));
   const auto m1 = seedFeature(multi, QgsGeometry::fromWkt(
       QStringLiteral("MultiPolygon(((10 10,30 10,30 30,10 30,10 10)),((50 10,70 10,70 30,50 30,50 10)))")));
@@ -2397,6 +2403,18 @@ void TestEditTools::toolbarNativeToolsAndOperationsEditAndUndo()
   bar.actionMergeAttributes()->trigger();
   nativeedittest::pumpEvents();
   paleo::nativeedit::presetMergeAttributesChoice(-1);
+  const auto nameOf = [&poly, nameIndex](QgsFeatureId fid) {
+    QgsFeature feature;
+    QgsFeatureIterator it = poly.getFeatures(QgsFeatureRequest(fid));
+    return it.nextFeature(feature) ? feature.attribute(nameIndex).toString() : QString();
+  };
+  QCOMPARE(poly.featureCount(), 2LL); // 仅合并属性，不合并几何
+  QCOMPARE(nameOf(p1), QStringLiteral("源一"));
+  QCOMPARE(nameOf(p2), QStringLiteral("源一")); // preset 来源 p1 覆盖所有选中要素
+  bar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(nameOf(p1), QStringLiteral("源一"));
+  QCOMPARE(nameOf(p2), QStringLiteral("目标二")); // 单次撤销恢复合并前属性
 
   // Copy -> Paste -> DeleteSelected -> Cut + undo checks.
   poly.selectByIds({p1});

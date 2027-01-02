@@ -528,6 +528,19 @@ FactorDiscovery discoverFactorCandidates( const WorkbookSheet &sheet, double min
   }
   const int depthColumn = depthColumnIndex( sheet.headers );
 
+  // 预算闸：本函数按 表头列数×行数 稠密分配序列（每格 8 字节），而读取期的
+  // kMaxWorkbookCells 按每行实际宽度扣减——宽表头 + 窄数据行可绕过读取预算
+  // 触发 GB 级分配。沿用同一总量闸拒绝此类工作表。
+  if ( qint64( sheet.headers.size() ) * qint64( sheet.rows.size() ) > kMaxWorkbookCells )
+  {
+    discovery.error = QStringLiteral( "工作表「%1」表头列数×行数（%2×%3）超出 %4 格预算，无法评估因素候选" )
+                          .arg( sheet.name )
+                          .arg( sheet.headers.size() )
+                          .arg( sheet.rows.size() )
+                          .arg( kMaxWorkbookCells );
+    return discovery;
+  }
+
   // 行对齐数值序列（NaN = 空单元格/非数值）；曲线列 = 有限值行数 ≥ minRows 且
   // 不是深度列（与 curveSheetStatistics 的曲线列判定同口径）。
   std::vector<int> curveColumns;

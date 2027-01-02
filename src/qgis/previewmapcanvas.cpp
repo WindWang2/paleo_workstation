@@ -373,7 +373,8 @@ QgsRectangle PreviewMapCanvas::fullExtent() const
     // 退化范围（单点/共线层）不视为空——井位单点层是真实场景。
     if (l->customProperty("paleoBasemap").toBool()) continue;
     auto bounds = le;
-    if (bounds.isEmpty()) bounds.grow(5);
+    if (bounds.isEmpty())
+      paleo::mapreference::growExtentByMetres(bounds, l->crs(), 5.0);
     const auto mapped = paleo::mapreference::mapExtent(m_canvas, bounds, l->crs());
     if (mapped.isNull()) continue;
     if ( ext.isNull() )
@@ -381,13 +382,10 @@ QgsRectangle PreviewMapCanvas::fullExtent() const
     else
       ext.combineExtentWith( mapped );
   }
-  // 完全退化的联合范围（只有点层）扩 10 m 防零视口。
+  // 完全退化的联合范围（只有点层）扩 10 m 防零视口（按画布 CRS 单位换算）。
   if ( !ext.isNull() && ( ext.width() <= 0.0 || ext.height() <= 0.0 ) )
   {
-    ext.setXMinimum( ext.xMinimum() - 5.0 );
-    ext.setXMaximum( ext.xMaximum() + 5.0 );
-    ext.setYMinimum( ext.yMinimum() - 5.0 );
-    ext.setYMaximum( ext.yMaximum() + 5.0 );
+    paleo::mapreference::growExtentByMetres( ext, crs(), 5.0 );
   }
   return ext;
 }
@@ -440,11 +438,8 @@ void PreviewMapCanvas::zoomToLayer( const QgsMapLayer *layer )
     return;
   if ( ext.width() <= 0.0 || ext.height() <= 0.0 )
   {
-    // 单点/共线层：scale 无效，手动扩边距。
-    ext.setXMinimum( ext.xMinimum() - 50.0 );
-    ext.setXMaximum( ext.xMaximum() + 50.0 );
-    ext.setYMinimum( ext.yMinimum() - 50.0 );
-    ext.setYMaximum( ext.yMaximum() + 50.0 );
+    // 单点/共线层：scale 无效，手动扩边距（按图层 CRS 单位换算 50 m）。
+    paleo::mapreference::growExtentByMetres( ext, layer->crs(), 50.0 );
   }
   else
     ext.scale( 1.08 );

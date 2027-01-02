@@ -133,72 +133,6 @@ def corpus_reference_problem(root: Path, relative, expected_sha256=None,
     return None
 
 
-def validate_office_font_corpus(base: Path) -> list[str]:
-    root = base / "share/paleo/licenses/office-fonts"
-    index = load_license_json(root / "index.json")
-    problems = []
-    fonts = index.get("fonts")
-    ran_fonts = index.get("ranFonts", [])
-    if not isinstance(fonts, list) or not isinstance(ran_fonts, list):
-        return ["office-fonts/index.json: fonts/ranFonts must be arrays"]
-
-    # Catalog text files are named for the extracted evidence string before the
-    # generator adds its final newline.  ranFonts entries instead preserve exact
-    # upstream license-file bytes and therefore use the raw file hash.
-    for row in fonts:
-        refs = row.get("licenseTextFiles", []) if isinstance(row, dict) else []
-        if not isinstance(refs, list):
-            problems.append("office-fonts/index.json: licenseTextFiles must be an array")
-            continue
-        for relative in refs:
-            target = PurePosixPath(relative).name.removesuffix(".txt") if isinstance(relative, str) else None
-            problem = corpus_reference_problem(
-                root, relative, target, strip_one_final_newline=True)
-            if problem:
-                problems.append(problem)
-    for row in ran_fonts:
-        refs = row.get("licenseTextFiles", []) if isinstance(row, dict) else []
-        if not isinstance(refs, list):
-            problems.append("office-fonts/index.json: ranFonts licenseTextFiles must be an array")
-            continue
-        for relative in refs:
-            target = PurePosixPath(relative).name.removesuffix(".txt") if isinstance(relative, str) else None
-            problem = corpus_reference_problem(root, relative, target)
-            if problem:
-                problems.append(problem)
-            elif row.get("licenseFileSha256") and row["licenseFileSha256"] != target:
-                problems.append(f"office-fonts/{relative}: licenseFileSha256 does not match evidence name")
-    return problems
-
-
-def validate_office_webjs_corpus(base: Path) -> list[str]:
-    root = base / "share/paleo/licenses/office-webjs"
-    index = load_license_json(root / "index.json")
-    packages = index.get("packages")
-    if not isinstance(packages, list):
-        return ["office-webjs/index.json: packages must be an array"]
-    problems = []
-    for package in packages:
-        instances = package.get("instances", []) if isinstance(package, dict) else []
-        if not isinstance(instances, list):
-            problems.append(f"office-webjs {package.get('name', '?')}: instances must be an array")
-            continue
-        for instance in instances:
-            files = instance.get("files", []) if isinstance(instance, dict) else []
-            if not isinstance(files, list):
-                problems.append(f"office-webjs {package.get('name', '?')}: files must be an array")
-                continue
-            for evidence in files:
-                if not isinstance(evidence, dict):
-                    problems.append("office-webjs evidence row is not an object")
-                    continue
-                problem = corpus_reference_problem(
-                    root, evidence.get("text"), evidence.get("sha256"))
-                if problem:
-                    problems.append(problem)
-    return problems
-
-
 def validate_osgeo4w_corpus(base: Path) -> list[str]:
     root = base / "share/paleo/licenses/osgeo4w"
     index = load_license_json(root / "index.json")
@@ -334,7 +268,7 @@ def check_release_licenses(package, allow_unlicensed=False):
 
     # Project and detailed corpus indexes are release inputs, not decorative JSON.
     # Parse them and validate every frozen evidence reference they carry; this is
-    # what makes a partially copied office-webjs/osgeo4w/office-fonts tree fail.
+    # what makes a partially copied osgeo4w/appimage-runtime tree fail.
     load_license_json(base / "share/paleo/licenses/components.json")
     windows_payload = any_file(base, "*.exe") or any_file(base, "bin/*.exe") or any_file(base, "Qt6Core*.dll")
     validate_evidence_corpora(

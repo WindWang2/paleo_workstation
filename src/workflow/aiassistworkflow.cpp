@@ -48,29 +48,50 @@ struct AssistGrid
   bool fromDecl = false;
 };
 
-// 已声明 raster 层里 horizon.* 的 (layerId, 数据源路径) 快照；按当前
+// 已声明 raster 层里 horizon.* 的 (layerId, 绑定层位, 数据源路径) 快照；按当前
 // AreaRules::active().targetHorizon 做与 horizonRasterPath 相同的匹配，
 // 使取数闭包在标定层位变化后仍指向正确栅格（WF X-LYR-01-F02）。
-QVector<QPair<QString, QString>> declaredHorizonRasters( const QgisLayerService *layers )
+struct DeclaredHorizonRaster
 {
-  QVector<QPair<QString, QString>> out;
+  QString layerId;
+  QString horizon; // LayerDeclaration::horizon；空 = 旧声明未绑定，按 layerId 边界兼容
+  QString path;
+};
+
+QVector<DeclaredHorizonRaster> declaredHorizonRasters( const QgisLayerService *layers )
+{
+  QVector<DeclaredHorizonRaster> out;
   if ( !layers )
     return out;
   for ( const LayerDeclaration &d : layers->declared() )
     if ( d.layerId.startsWith( QStringLiteral( "horizon." ) ) &&
          d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) == 0 )
-      out.append( { d.layerId, d.source.section( QLatin1Char( '|' ), 0, 0 ) } );
+      out.append( { d.layerId, d.horizon, d.source.section( QLatin1Char( '|' ), 0, 0 ) } );
   return out;
 }
 
-QString horizonRasterPathFrom( const QVector<QPair<QString, QString>> &rasters,
+QString horizonRasterPathFrom( const QVector<DeclaredHorizonRaster> &rasters,
                                const QString &horizon )
 {
+  if ( horizon.isEmpty() )
+    return QString();
   const QString prefix = QStringLiteral( "horizon.%1" ).arg( horizon );
+  const QString childPrefix = prefix + QLatin1Char( '.' );
+  QString fallback;
   for ( const auto &entry : rasters )
-    if ( entry.first.startsWith( prefix ) )
-      return entry.second;
-  return QString();
+  {
+    // 边界匹配：horizon.T1 只接受 horizon.T1 本身或 horizon.T1.*，不撞 horizon.T10。
+    if ( entry.layerId != prefix && !entry.layerId.startsWith( childPrefix ) )
+      continue;
+    // 声明显式绑定其它层位时排除；horizon 字段为空的旧声明按 layerId 边界兼容。
+    if ( !entry.horizon.isEmpty() && entry.horizon != horizon )
+      continue;
+    if ( entry.layerId == prefix )
+      return entry.path; // 精确 id 优先于带后缀声明
+    if ( fallback.isEmpty() )
+      fallback = entry.path;
+  }
+  return fallback;
 }
 
 // horizon.<target>* 声明里第一个 raster 的数据源路径（无则空串）。
@@ -415,7 +436,7 @@ bool AiAssistWorkflow::writeTileProducts( const QString &horizon, const QString 
     const DerivedStaging st = registrar.stage( p.assetType, p.title, p.fileName, &stageErr );
     if ( !st.isValid() )
     {
-      *error = stageErr;
+      if ( error ) *error = stageErr;
       discardCommitted();
       transaction.abort();
       return false;
@@ -443,7 +464,7 @@ bool AiAssistWorkflow::writeTileProducts( const QString &horizon, const QString 
                                     QStringLiteral( "aiassist/%1" ).arg( model ), prov.toVariantMap(),
                                     &commitErr ) )
     {
-      *error = commitErr;
+      if ( error ) *error = commitErr;
       QFile::remove( st.absolutePath );
       discardCommitted();
       transaction.abort();
@@ -478,7 +499,7 @@ bool AiAssistWorkflow::writeTileProducts( const QString &horizon, const QString 
   {
     // 整批落盘失败：catalog 内存已由 BatchSave 回滚到批次前，受管字节与
     // 图层声明同步回收——不留下「盘上有、库里无」的孤儿产物。
-    *error = tr( "AI 相分类产品登记落盘失败：%1" ).arg( flushErr );
+    if ( error ) *error = tr( "AI 相分类产品登记落盘失败：%1" ).arg( flushErr );
     discardCommitted();
     return false;
   }
@@ -530,7 +551,7 @@ AiAssistWorkflow::GridFetch AiAssistWorkflow::horizonGridFetch( QgisLayerService
   struct PathSnapshot
   {
     std::mutex mutex;
-    QVector<QPair<QString, QString>> rasters;
+    QVector<DeclaredHorizonRaster> rasters;
   };
   auto snapshot = std::make_shared<PathSnapshot>();
   snapshot->rasters = declaredHorizonRasters( layers );

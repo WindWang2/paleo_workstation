@@ -458,6 +458,12 @@ PreviewMapToolManager::PreviewMapToolManager( QgsMapCanvas *canvas, QObject *par
   , m_canvas( canvas )
 {
   registerBuiltins();
+  if ( m_canvas )
+    connect( m_canvas, &QgsMapCanvas::mapToolSet, this, [this]( QgsMapTool *tool, QgsMapTool * ) {
+      // 画布工具可被外部直接 setMapTool/unsetMapTool（坐标拾取等）：同步
+      // activeId，避免陈旧 id 让同名按钮 activate 早退失效（QG-02-F03）。
+      m_activeId = tool ? m_tools.key( tool ) : QString();
+    } );
 }
 
 PreviewMapToolManager::~PreviewMapToolManager()
@@ -537,7 +543,7 @@ bool PreviewMapToolManager::activate( const QString &id )
   QgsMapTool *t = m_tools.value( id );
   if ( !t || !m_canvas )
     return false;
-  if ( id == m_activeId )
+  if ( id == m_activeId && m_canvas->mapTool() == t )
     return true; // 幂等
   const QString prev = m_activeId;
   m_canvas->setMapTool( t ); // QGIS 内部先 deactivate 旧工具

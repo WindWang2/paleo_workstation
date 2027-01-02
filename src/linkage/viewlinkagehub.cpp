@@ -126,12 +126,14 @@ int ViewLinkageHub::registeredCount() const {
 
 bool ViewLinkageHub::isWellSelectionDomain(const QString &domain) {
   const QString d = domain.trimmed().toLower();
-  return d == QLatin1String("well") ||
-         d == QLatin1String("wellpanel") ||
-         d == QLatin1String("wellsection") ||
-         d == QLatin1String("wellcomposite") ||
-         d == QLatin1String("well_log") ||
-         d == QLatin1String("stratigraphy");
+  // 井域 origin 的唯一词表：WellMapLink / SeismicMapLink 均复用本函数（AI-01-F01）。
+  static const QStringList wellOrigins{
+      QStringLiteral("well"), QStringLiteral("well_map"), QStringLiteral("wellpanel"),
+      QStringLiteral("wellsection"), QStringLiteral("wellcomposite"), QStringLiteral("well_log"),
+      QStringLiteral("stratigraphy"), QStringLiteral("datatree"), QStringLiteral("datapreview"),
+      QStringLiteral("tree"), QStringLiteral("crossplot"), QStringLiteral("agent_navigation"),
+      QStringLiteral("evidence_well"), QStringLiteral("linkage"), QStringLiteral("rebind")};
+  return wellOrigins.contains(d);
 }
 
 bool ViewLinkageHub::acceptsEvent(const Endpoint &ep, const ViewLinkageEvent &event) const {

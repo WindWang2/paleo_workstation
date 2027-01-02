@@ -144,31 +144,70 @@ inline HorizonPick findHorizonRaster(DataCatalog *catalog, const QString &projec
 }
 
 
-// WKT POLYGON/MULTIPOLYGON → 外环坐标对（孔洞不另取——编图产物是无重叠
-// 邻接瓦片，孔洞口径递延）。解析不出 ≥3 点 → 空。
-inline std::vector<std::vector<std::pair<double, double>>>
-outerRingsFromWkt(const QString &wkt)
+// WKT POLYGON/MULTIPOLYGON → 每个多边形的外环 + 孔洞环（WKT 首环为壳、
+// 其后为孔洞）。解析不出 ≥3 点的环忽略；空多边形丢弃。
+struct WktPolygonRings
 {
-  std::vector<std::vector<std::pair<double, double>>> rings;
+  std::vector<std::pair<double, double>> shell;
+  std::vector<std::vector<std::pair<double, double>>> holes;
+};
+
+inline std::vector<WktPolygonRings> polygonsWithHolesFromWkt(const QString &wkt)
+{
+  std::vector<WktPolygonRings> polygons;
   const QString trimmed = wkt.trimmed();
-  if (!trimmed.contains(QLatin1String("POLYGON"), Qt::CaseInsensitive))
-    return rings;
+  const bool multi = trimmed.contains(QLatin1String("MULTIPOLYGON"), Qt::CaseInsensitive);
+  if (!multi && !trimmed.contains(QLatin1String("POLYGON"), Qt::CaseInsensitive))
+    return polygons;
   static const QRegularExpression numRe(
       QStringLiteral("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?"));
-  const QStringList chunks = trimmed.split(QLatin1Char('('));
-  for (const QString &chunk : chunks)
+  // POLYGON：depth 2 = 环；MULTIPOLYGON：depth 2 = 多边形、depth 3 = 环。
+  const int ringDepth = multi ? 3 : 2;
+  int depth = 0;
+  int ringStart = -1;
+  bool shellSeen = false;
+  for (int i = 0; i < trimmed.size(); ++i)
   {
-    QRegularExpressionMatchIterator it = numRe.globalMatch(chunk);
-    std::vector<double> nums;
-    while (it.hasNext())
-      nums.push_back(it.next().captured().toDouble());
-    std::vector<std::pair<double, double>> pts;
-    for (std::size_t i = 0; i + 1 < nums.size(); i += 2)
-      pts.emplace_back(nums[i], nums[i + 1]);
-    if (pts.size() >= 3)
-      rings.push_back(std::move(pts));
+    const QChar ch = trimmed.at(i);
+    if (ch == QLatin1Char('('))
+    {
+      ++depth;
+      if (multi && depth == 2)
+        shellSeen = false;
+      if (depth == ringDepth)
+        ringStart = i + 1;
+    }
+    else if (ch == QLatin1Char(')'))
+    {
+      if (depth == ringDepth && ringStart >= 0)
+      {
+        const QString body = trimmed.mid(ringStart, i - ringStart);
+        QRegularExpressionMatchIterator it = numRe.globalMatch(body);
+        std::vector<double> nums;
+        while (it.hasNext())
+          nums.push_back(it.next().captured().toDouble());
+        std::vector<std::pair<double, double>> pts;
+        for (std::size_t k = 0; k + 1 < nums.size(); k += 2)
+          pts.emplace_back(nums[k], nums[k + 1]);
+        if (pts.size() >= 3)
+        {
+          if (!shellSeen)
+          {
+            polygons.push_back({std::move(pts), {}});
+            shellSeen = true;
+          }
+          else if (!polygons.empty())
+          {
+            polygons.back().holes.push_back(std::move(pts));
+          }
+        }
+        ringStart = -1;
+      }
+      if (depth > 0)
+        --depth;
+    }
   }
-  return rings;
+  return polygons;
 }
 
 

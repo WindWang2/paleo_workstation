@@ -1,4 +1,4 @@
-# 2026-12-21 D4 显式裁决：algorithms(18) + ui 原生控件(67) 移入 qgs_audit_whitelist；余 14 个主窗宿主接线文件如实留册。
+# 2026-12-21 D4 显式裁决：algorithms(18) + ui 原生控件(67) 移入 qgs_audit_whitelist；余 13 个主窗宿主接线文件如实留册（c312199c 移除 ribbonpanels.cpp 后同步）。
 # 2026-10-27 +3：qgis.h / Qgis:: 对两正则隐形（盲区修复入册，非新增散布）——
 # paleomainwindow_ribbon/_seismic、evidencerecord 为存量直连。
 # qgis-spread 基线 —— Qgs 散布符号级现状冻结清单（#472，

@@ -17,6 +17,8 @@
 namespace paleo::io::vdbprops {
 namespace {
 
+constexpr qint64 kMaxPropertyTableJsonBytes = 256LL * 1024 * 1024; // JSON 整读上限，防 OOM
+
 QString jsonValueToText(const QJsonValue &val) {
   if (val.isNull() || val.isUndefined()) return {};
   if (val.isString()) return val.toString();
@@ -255,6 +257,10 @@ paleo::Result<PropertyTable> readPropertyTableFile(const QString &path, const QS
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly)) {
     return paleo::Result<PropertyTable>::error(QStringLiteral("vdbprops.io"), f.errorString());
+  }
+  if (f.size() > kMaxPropertyTableJsonBytes) {
+    return paleo::Result<PropertyTable>::error(QStringLiteral("vdbprops.too_large"),
+                                               QStringLiteral("属性表文件过大"));
   }
   return parsePropertyTableJson(fallbackTypeCode, f.readAll());
 }

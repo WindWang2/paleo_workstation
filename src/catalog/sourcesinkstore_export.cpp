@@ -4,6 +4,7 @@
 
 #include "../metadata/atomicfile.h"
 #include "../metadata/gdalreg_internal.h"
+#include "../metadata/localgridcrs.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -38,6 +39,15 @@ paleo::Result<QStringList> exportGeoJson( const SystemDocument &doc, const QStri
   QJsonObject fc;
   fc.insert( QStringLiteral( "type" ), QStringLiteral( "FeatureCollection" ) );
   fc.insert( QStringLiteral( "name" ), doc.title.isEmpty() ? doc.binding.unitPath : doc.title );
+  // 坐标是工程局部网格米：与 GPKG/SHP 及 catalog 其它 GeoJSON 同口径写 crs，
+  // 否则 RFC 7946 消费方按 EPSG:4326 解读，要素全部错位。
+  QJsonObject crsProps;
+  crsProps.insert( QStringLiteral( "name" ),
+                   doc.crsWkt.trimmed().isEmpty() ? paleo::metadata::localGridCrsWkt()
+                                                  : doc.crsWkt.trimmed() );
+  fc.insert( QStringLiteral( "crs" ),
+             QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "name" ) },
+                          { QStringLiteral( "properties" ), crsProps } } );
   QJsonArray features;
 
   for ( const SourceFeature &s : doc.sources )

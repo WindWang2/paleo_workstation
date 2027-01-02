@@ -10,9 +10,23 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 
 #include "ai/wellfacieskeystore.h"
 #include "ai/wellfaciesservice.h"
+
+namespace {
+// 保存环境变量原值并在离开作用域时恢复（含断言失败提前返回的路径）。
+auto restoreEnvOnExit(const char *name)
+{
+  const QByteArray prev = qgetenv(name);
+  const bool hadPrev = qEnvironmentVariableIsSet(name);
+  return qScopeGuard([name, prev, hadPrev] {
+    if (hadPrev) qputenv(name, prev);
+    else qunsetenv(name);
+  });
+}
+} // namespace
 
 class TestWellFaciesConfig : public QObject
 {
@@ -178,14 +192,17 @@ private slots:
     QVERIFY2(err.contains(QStringLiteral("allowInsecureHttp")), qPrintable(err));
     QVERIFY2(err.contains(QStringLiteral("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP=1")), qPrintable(err));
     // 显式环境变量开启后才允许。
+    const auto restoreInsecure = restoreEnvOnExit("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP");
     qputenv("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP", "1");
     QVERIFY(WellFaciesConfig::load().allowInsecureHttp);
-    qunsetenv("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP");
     QFile::remove(WellFaciesConfig::path());
   }
 
   void envOverrides()
   {
+    const auto restoreUrl = restoreEnvOnExit("PALEO_WELL_FACIES_URL");
+    const auto restoreKey = restoreEnvOnExit("PALEO_WELL_FACIES_API_KEY");
+    const auto restoreInsecure = restoreEnvOnExit("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP");
     qputenv("PALEO_WELL_FACIES_URL", "https://env.example.com/api");
     qputenv("PALEO_WELL_FACIES_API_KEY", "env-key");
     qputenv("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP", "1");
@@ -193,13 +210,11 @@ private slots:
     QCOMPARE(c.baseUrl, QUrl(QStringLiteral("https://env.example.com/api")));
     QCOMPARE(c.apiKey, QByteArray("env-key"));
     QVERIFY(c.allowInsecureHttp);
-    qunsetenv("PALEO_WELL_FACIES_URL");
-    qunsetenv("PALEO_WELL_FACIES_API_KEY");
-    qunsetenv("PALEO_WELL_FACIES_ALLOW_INSECURE_HTTP");
   }
 
   void keychainCanBeDisabled()
   {
+    const auto restoreNoKeychain = restoreEnvOnExit("PALEO_WELL_FACIES_NO_KEYCHAIN");
     qputenv("PALEO_WELL_FACIES_NO_KEYCHAIN", "1");
     QVERIFY(!WellFaciesKeyStore::available());
     bool called = false;

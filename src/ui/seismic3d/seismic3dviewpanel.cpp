@@ -228,8 +228,16 @@ void Seismic3DViewPanel::updateTimeMsLabel(int sampleIdx) {
         timeMsLabel_->setText(QStringLiteral("%1").arg(sampleIdx));
         return;
     }
-    const double ms = sampleIdx * (vol->SampleIntervalUs() / 1000.0);
+    const double ms = timeOriginMs_ + sampleIdx * (vol->SampleIntervalUs() / 1000.0);
     timeMsLabel_->setText(QStringLiteral("%1 ms").arg(ms, 0, 'f', 1));
+}
+
+void Seismic3DViewPanel::setTimeOriginMs(double ms) {
+    if (!std::isfinite(ms))
+        return;
+    timeOriginMs_ = ms;
+    if (timeMsLabel_)
+        updateTimeMsLabel(currentTimeSample());
 }
 
 void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType type, int index) {

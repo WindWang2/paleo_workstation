@@ -81,6 +81,13 @@ bool FrameworkStore::load( Framework *out, QString *error ) const
       *error = QStringLiteral( "格架文件打不开：%1" ).arg( abs );
     return false;
   }
+  constexpr qint64 kMaxFrameworkJsonBytes = 16 * 1024 * 1024;
+  if ( f.size() > kMaxFrameworkJsonBytes )
+  {
+    if ( error )
+      *error = QStringLiteral( "格架文件过大：%1" ).arg( abs );
+    return false;
+  }
   const QByteArray bytes = f.readAll();
   QJsonParseError pe;
   const QJsonDocument doc = QJsonDocument::fromJson( bytes, &pe );

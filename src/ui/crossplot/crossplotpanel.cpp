@@ -645,7 +645,7 @@ void CrossplotPanel::setSelection(const Selection &s,
   m_canvas->setSelection(s.indices);
   QStringList values;
   for (int i = 0; i < s.means.size(); ++i)
-    values << tr("%1 均值=%2").arg(names.value(i)).arg(s.means[i], 0, 'g', 6);
+    values << tr("%1 均值=%2").arg(names.value(i), QString::number(s.means[i], 'g', 6));
   m_stats->setText(tr("选区：N=%1，占比=%2% · %3")
                        .arg(s.indices.size())
                        .arg(s.fraction * 100, 0, 'f', 2)
@@ -775,9 +775,8 @@ void CrossplotPanel::setTrainingQuality(const QVariantMap &report) {
   QStringList metrics;
   for (int i = 0; i < c && i < precision.size() && i < recall.size(); ++i)
     metrics << tr("%1：查准率 %2，查全率 %3")
-                  .arg(names[i].toHtmlEscaped())
-                  .arg(pct(precision[i].toDouble()))
-                  .arg(pct(recall[i].toDouble()));
+                  .arg(names[i].toHtmlEscaped(), pct(precision[i].toDouble()),
+                       pct(recall[i].toDouble()));
   html += QStringLiteral("<div>%1</div>").arg(metrics.join(QStringLiteral(" · ")));
   const QStringList warnings = report.value("warnings").toStringList();
   if (!warnings.isEmpty()) {

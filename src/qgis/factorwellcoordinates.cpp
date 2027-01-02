@@ -2,6 +2,7 @@
 #include "factorwellcoordinates.h"
 #include "../catalog/datacatalog.h"
 #include "io/areamodel.h"
+#include "io/projectcoordinates.h"
 #include <paleo_data/service.h>
 #include <qgscoordinatereferencesystem.h>
 #include <qgscoordinatetransform.h>
@@ -50,8 +51,10 @@ bool readFactorWellCoordinates(const DataCatalog *catalog,
     if (error) *error = QString::fromStdString(detail);
     return false;
   }
-  QgsCoordinateReferenceSystem targetCrs;
-  targetCrs.createFromUserInput(QString::fromStdString(coordinates.coordinateSystem));
+  // CRS 文本来自 DataService 工区库（工程数据可控）：与 GH#1125 同纪律，
+  // 经 coordinateWkt 的 SET_FROM_USER_INPUT_LIMITATIONS 解析，拒绝路径/URL。
+  const auto targetWkt = paleo::io::coordinateWkt(QString::fromStdString(coordinates.coordinateSystem));
+  const QgsCoordinateReferenceSystem targetCrs = QgsCoordinateReferenceSystem::fromWkt(targetWkt);
   if (!targetCrs.isValid() || coordinates.coordinateUnit != "m") {
     if (error) *error = QObject::tr("单因素需要 DataService 已声明的工区米制坐标系");
     return false;
@@ -67,8 +70,8 @@ bool readFactorWellCoordinates(const DataCatalog *catalog,
     const auto well = byId.value(id);
     const auto definition = well.coordinateSystem.empty() ? coordinates.coordinateSystem : well.coordinateSystem;
     const auto unit = well.coordinateUnit.empty() ? coordinates.coordinateUnit : well.coordinateUnit;
-    QgsCoordinateReferenceSystem source;
-    source.createFromUserInput(QString::fromStdString(definition));
+    const auto source = QgsCoordinateReferenceSystem::fromWkt(
+        paleo::io::coordinateWkt(QString::fromStdString(definition)));
     if (source.isValid() && unit == "m" && std::isfinite(well.wellheadX) && std::isfinite(well.wellheadY)) {
       pt = transformPoint({true, well.wellheadX, well.wellheadY}, source, targetCrs);
     }

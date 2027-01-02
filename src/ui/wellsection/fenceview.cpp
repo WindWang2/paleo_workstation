@@ -123,19 +123,19 @@ QWidget *FenceView::createContextToolWidget(QWidget *parent) {
           &QToolButton::clicked, host, [fence] { if (fence) fence->autoPlan(3); });
   connect(addBtn(QStringLiteral("fenceCtxMd"), QStringLiteral("MD"), tr("切换为测深域 (MD)")),
           &QToolButton::clicked, host, [fence] {
-            if (fence) fence->setDepthDomain(wellsection::DepthDomain::MD);
+            if (fence) fence->applyDepthDomain(wellsection::DepthDomain::MD);
           });
   connect(addBtn(QStringLiteral("fenceCtxTvd"), QStringLiteral("TVD"), tr("切换为垂深域 (TVD)")),
           &QToolButton::clicked, host, [fence] {
-            if (fence) fence->setDepthDomain(wellsection::DepthDomain::TVD);
+            if (fence) fence->applyDepthDomain(wellsection::DepthDomain::TVD);
           });
   connect(addBtn(QStringLiteral("fenceCtxEqual"), tr("等距"), tr("等距井距模式")),
           &QToolButton::clicked, host, [fence] {
-            if (fence) fence->setSpacingMode(wellsection::SpacingMode::Equal);
+            if (fence) fence->applySpacingMode(wellsection::SpacingMode::Equal);
           });
   connect(addBtn(QStringLiteral("fenceCtxProp"), tr("比例"), tr("按井口距离比例排布")),
           &QToolButton::clicked, host, [fence] {
-            if (fence) fence->setSpacingMode(wellsection::SpacingMode::Proportional);
+            if (fence) fence->applySpacingMode(wellsection::SpacingMode::Proportional);
           });
   return host;
 }
@@ -168,6 +168,10 @@ void FenceView::setCompanionVisualState(CompanionVisualState state) {
   if (m_visualState == state) return;
   m_visualState = state;
   publishCompanionFootprint();
+}
+
+void FenceView::setChoices(const QVector<WellSectionPanel::WellChoice> &choices) {
+  if (m_fence) m_fence->setChoices(choices);
 }
 
 void FenceView::publishCompanionFootprint() {

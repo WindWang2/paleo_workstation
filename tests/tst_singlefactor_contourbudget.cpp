@@ -173,21 +173,6 @@ PipelineResult runDetourAndContours( const GridSpec &grid, const std::vector<dou
   return result;
 }
 
-qint64 sampleFixedContours( const QString &raster, const QString &output, const QVector<double> &levels, QString *error )
-{
-  const auto started = std::chrono::steady_clock::now();
-  QString local;
-  const bool ok = FactorContourService::generateFixedContours( raster, output, levels, &local );
-  const qint64 ms = elapsedMs( started );
-  if ( !ok )
-  {
-    if ( error )
-      *error = local;
-    return -1;
-  }
-  return ms;
-}
-
 } // namespace
 
 class SingleFactorContourBudgetTests : public QObject
@@ -247,35 +232,7 @@ void SingleFactorContourBudgetTests::extractionPlusDetourMedianWithinTwentySecon
   };
 
   const PipelineResult warm = run();
-  if ( !warm.detourOk )
-  {
-    QString contourError;
-    const qint64 contourWarm =
-        sampleFixedContours( rampPath, dir.filePath( QStringLiteral( "ramp-lines-warm.gpkg" ) ), qtLevels,
-                             &contourError );
-    QVERIFY2( contourWarm >= 0, qPrintable( contourError ) );
-    std::vector<qint64> contourSamples;
-    contourSamples.reserve( 3 );
-    for ( int trial = 0; trial < 3; ++trial )
-    {
-      const qint64 ms = sampleFixedContours( rampPath, dir.filePath( QStringLiteral( "ramp-lines-%1.gpkg" ).arg( trial ) ),
-                                              qtLevels, &contourError );
-      QVERIFY2( ms >= 0, qPrintable( contourError ) );
-      contourSamples.push_back( ms );
-    }
-    std::sort( contourSamples.begin(), contourSamples.end() );
-    const qint64 contourMedian = contourSamples[contourSamples.size() / 2];
-    const qint64 contourMax = contourSamples.back();
-    qInfo().noquote() << QStringLiteral( "contour-only median=%1ms max=%2ms grid=512 (detour skipped)" )
-                             .arg( contourMedian )
-                             .arg( contourMax );
-    const QByteArray message =
-        QStringLiteral( "buildCartographicWork cannot run on a pure ramp without wells: %1. "
-                        "Contour-only median %2 ms is not a §15 detour pass." )
-            .arg( warm.error, QString::number( contourMedian ) )
-            .toUtf8();
-    QSKIP( message.constData() );
-  }
+  QVERIFY2( warm.detourOk, qPrintable( warm.error ) );
 
   QVERIFY2( warm.pipelineOk, qPrintable( warm.error ) );
   QVERIFY2( !warm.unchanged && warm.modifiedCells > 0,

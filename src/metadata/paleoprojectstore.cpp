@@ -303,6 +303,12 @@ PaleoProjectStore::CommitOp PaleoProjectStore::readCommitJournal( const QString 
     op.stage = kStageCorrupt;
     return op;
   }
+  constexpr qint64 kMaxCommitJournalBytes = 16 * 1024 * 1024;
+  if ( f.size() > kMaxCommitJournalBytes )
+  {
+    op.stage = kStageCorrupt;
+    return op;
+  }
   QJsonParseError pe;
   const QJsonDocument doc = QJsonDocument::fromJson( f.readAll(), &pe );
   if ( pe.error != QJsonParseError::NoError || !doc.isObject() )

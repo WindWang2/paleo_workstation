@@ -4,6 +4,7 @@
 #include "domain/paleoexport.h"
 #include "domain/workspace/spatialcompanionfootprint.h"
 #include "ui/host/ipaleoview.h"
+#include "wellsectionpanel.h"
 
 #include <QPointer>
 #include <QString>
@@ -35,6 +36,8 @@ public:
   ~FenceView() override;
 
   WellSectionFenceWidget *fenceWidget() const { return m_fence; }
+  // 井选项刷新入口（同步选井列表、自动布点输入、井网预览与伴随足迹）。
+  void setChoices(const QVector<WellSectionPanel::WellChoice> &choices);
   void publishCompanionFootprint();
   void setCompanionVisualState(paleo::workspace::CompanionVisualState state);
   paleo::workspace::CompanionVisualState companionVisualState() const { return m_visualState; }

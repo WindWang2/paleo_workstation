@@ -78,7 +78,13 @@ void SeismicSectionCanvas::setAgcEnabled(bool enabled, int windowMs) {
 // ---- D2.4 手动增益曲线 ----
 void SeismicSectionCanvas::setGainCurve(const std::vector<SectionGainNode> &nodes) {
     touchDisplay();
-    m_gainCurve = nodes;
+    m_gainCurve.clear();
+    m_gainCurve.reserve(nodes.size());
+    // 非有限节点丢弃（与 applyGainBatch 的 isfinite 拒绝同口径）：NaN 进
+    // std::sort 会破坏严格弱序，gainAtTwt 也会被静默污染。
+    for (const SectionGainNode &node : nodes)
+        if (std::isfinite(node.twtMs) && std::isfinite(node.gain))
+            m_gainCurve.push_back(node);
     std::sort(m_gainCurve.begin(), m_gainCurve.end(),
               [](const SectionGainNode &a, const SectionGainNode &b) { return a.twtMs < b.twtMs; });
     // 清空曲线同样是状态变更——旧实现只在非空时重建，清空后屏幕保持旧

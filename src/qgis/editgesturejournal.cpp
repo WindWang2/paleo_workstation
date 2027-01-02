@@ -159,10 +159,11 @@ struct QgisEditGestureJournal::Impl
   QHash<QgsVectorLayer *, QMetaObject::Connection> startConnections;
   QHash<QgsVectorLayer *, QMetaObject::Connection> stopConnections;
   QList<QMetaObject::Connection> projectConnections;
-  QList<QMetaObject::Connection> destroyedConnections;
+  QHash<QgsVectorLayer *, QMetaObject::Connection> destroyedConnections;
 
   void unwatchAll();
   void watchLayer(QgsVectorLayer *layer);
+  void forgetLayer(QgsVectorLayer *layer);
   void attach(QgsVectorLayer *layer);
   void detach(QgsVectorLayer *layer);
   void onCommandEnded(QgsVectorLayer *layer);
@@ -196,9 +197,25 @@ void QgisEditGestureJournal::Impl::watchLayer(QgsVectorLayer *layer)
     return;
   startConnections.insert(layer, QObject::connect(layer, &QgsVectorLayer::editingStarted, q, [this, layer] { attach(layer); }));
   stopConnections.insert(layer, QObject::connect(layer, &QgsVectorLayer::editingStopped, q, [this, layer] { detach(layer); }));
-  destroyedConnections << QObject::connect(layer, &QObject::destroyed, q, [this, layer] { detach(layer); });
+  destroyedConnections.insert(layer, QObject::connect(layer, &QObject::destroyed, q, [this, layer] { forgetLayer(layer); }));
   if (layer->isEditable())
     attach(layer);
+}
+
+// 图层销毁：清掉全部以裸指针为键的连接记录。否则同地址新 QgsVectorLayer
+// 被 watchLayer 的 contains() 早退跳过，手势日志对该层静默失效；destroyed
+// 连接列表也会无界累积。
+void QgisEditGestureJournal::Impl::forgetLayer(QgsVectorLayer *layer)
+{
+  if (!layer)
+    return;
+  detach(layer);
+  if (startConnections.contains(layer))
+    QObject::disconnect(startConnections.take(layer));
+  if (stopConnections.contains(layer))
+    QObject::disconnect(stopConnections.take(layer));
+  if (destroyedConnections.contains(layer))
+    QObject::disconnect(destroyedConnections.take(layer));
 }
 
 void QgisEditGestureJournal::Impl::attach(QgsVectorLayer *layer)

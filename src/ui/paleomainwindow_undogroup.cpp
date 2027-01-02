@@ -212,6 +212,10 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   sectionHooks.selection = refs.selection;
   sectionHooks.linkageHub = refs.hub;
   sectionHooks.loadSection = [safeMapWin](WellSectionPanel *p, const QString &sid) { return safeMapWin && safeMapWin->loadWellSectionIntoPanel(p, sid); };
+  const QPointer<PreviewDocService> previewDoc = refs.previewDoc;
+  sectionHooks.resolveModelWellId = [previewDoc](qlonglong modelWellId) {
+    return previewDoc ? previewDoc->entityIdForModelWell(modelWellId) : QString();
+  };
   QPointer<WellSectionPanel> srcWellSection(refs.wellSectionPanel);
   sectionHooks.onViewCreated = [srcWellSection](WellSectionView *view) {
     if (!view || !view->panel() || !srcWellSection || !view->boundSectionId().isEmpty()) return;

@@ -31,6 +31,7 @@
 namespace
 {
 using paleo::qgis_detail::setError;
+constexpr qint64 kMaxStructuralSidecarBytes = 64LL * 1024 * 1024; // 结构面侧卡整读上限，防 OOM
 
 // 等值线 GPKG 落盘走「同目录临时文件 + 成功后原子替换」（#588 B.13）：
 // 直接 remove 旧文件再 GDALCreate，一旦创建失败（磁盘满/权限/驱动缺失）
@@ -279,6 +280,12 @@ bool readStructuralRaster( const QString &rasterPath, std::vector<double> *grid,
   }
   int hasNodata = 0;
   const double nodata = GDALGetRasterNoDataValue( band, &hasNodata );
+  // #165：Float32 波段经 GDT_Float64 读出的像元是 (double)(float) 值，与元数据
+  // double nodata 直比会漏判非 float 可表示的哨兵。
+  const double nodataCmp =
+      ( hasNodata && GDALGetRasterDataType( band ) == GDT_Float32 )
+          ? static_cast<double>( static_cast<float>( nodata ) )
+          : nodata;
   // L-09 同口径像元预算闸（algorithms/faciespolygonize.cpp:1424，1 亿格）：
   // raw + grid 两份 double 全栅格常驻（约 16 字节/像元），无闸的超大输入是
   // bad_alloc/OOM 而不是如实报错。
@@ -306,7 +313,7 @@ bool readStructuralRaster( const QString &rasterPath, std::vector<double> *grid,
     for ( int c = 0; c < nx; ++c )
     {
       const double v = raw[srcOff + static_cast<std::size_t>( c )];
-      if ( hasNodata && v == nodata )
+      if ( hasNodata && v == nodataCmp )
         continue;
       ( *grid )[dst + static_cast<std::size_t>( c )] = v;
     }
@@ -582,6 +589,13 @@ bool generateStructuralContours( const QString &rasterPath,
   if ( !file.open( QIODevice::ReadOnly ) )
   {
     setError( error, QStringLiteral( "无法读取 %1" ).arg( structuralJsonPath ) );
+    if ( srs )
+      OSRDestroySpatialReference( srs );
+    return false;
+  }
+  if ( file.size() > kMaxStructuralSidecarBytes )
+  {
+    setError( error, QStringLiteral( "结构面侧卡过大：%1" ).arg( structuralJsonPath ) );
     if ( srs )
       OSRDestroySpatialReference( srs );
     return false;

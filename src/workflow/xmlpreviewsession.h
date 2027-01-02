@@ -40,8 +40,10 @@ signals:
 private:
   PaleoTaskService *m_tasks = nullptr;
   QPointer<paleo::document::DocumentSession> m_document;
+  QMetaObject::Connection m_documentConn;
   QString m_wellId;
   std::shared_ptr<QTemporaryDir> m_directory;
   std::shared_ptr<std::atomic_bool> m_verificationCancelled;
   quint64 m_generation = 0;
+  quint64 m_activeRequest = 0;
 };

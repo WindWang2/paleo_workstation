@@ -417,6 +417,11 @@ void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume
   }
   m_sliceIndex = -1; // 去抖键随体身份作废（同号线也不再等价）
   ++m_generation;
+  m_lastAttrResult = {};
+  m_lastAttrParams = {};
+  m_lastAttrSourcePath.clear();
+  if (m_attrPanel)
+    m_attrPanel->clearResult();
   m_route.clear();
   m_distances.clear();
   // finding-155：换体即作废旧体的剖面身份与追踪原料——不清的话，新体首条
@@ -673,6 +678,10 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->setLineTitle(guard->tr("切片提取失败: %1").arg(error));
                 guard->m_canvas->clearData();
                 guard->m_canvas->setNoDataReason(guard->tr("剖面不可用\n%1").arg(error));
+                // 失败态作废剖面身份与追踪原料：追踪/传播不得在旧测线上执行
+                guard->m_lastSlice = SgySliceImage{};
+                guard->m_canvas->setSectionRef(SectionRef{});
+                guard->refreshInterpretationOverlay();
                 guard->agentDisplayOnContentFailed(request, error); // L2
                 // 书签/定位的重放视口随失败提取作废——不污染后续成功切片
                 guard->m_hasPendingViewReplay = false;
@@ -685,6 +694,9 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->m_canvas->clearData();
                 guard->m_canvas->setNoDataReason(
                     guard->tr("%1\n该线无有效地震道（工区覆盖范围外）").arg(title));
+                guard->m_lastSlice = SgySliceImage{};
+                guard->m_canvas->setSectionRef(SectionRef{});
+                guard->refreshInterpretationOverlay();
                 guard->agentDisplayOnContentFailed(request, guard->tr("空切片")); // L2
                 guard->m_hasPendingViewReplay = false;
                 guard->notifySectionExtractionFinished(false, guard->tr("空切片"));

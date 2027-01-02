@@ -34,7 +34,7 @@ FaciesPartitionTool::FaciesPartitionTool(QgsMapCanvas *canvas,
     if (!m_applying && m_splitTargets.contains(id)) discardStroke();
   });
 }
-FaciesPartitionTool::~FaciesPartitionTool() = default;
+FaciesPartitionTool::~FaciesPartitionTool() { clearPreview(); }
 void FaciesPartitionTool::activate() { QgsMapToolCapture::activate(); startCapturing(); updateHint(); }
 void FaciesPartitionTool::deactivate() {
   m_splitTargets.clear();
@@ -50,9 +50,14 @@ void FaciesPartitionTool::discardStroke() {
   emit editAborted();
 }
 void FaciesPartitionTool::clearPreview() {
-  m_kept.reset();
-  m_cut.reset();
-  m_issueMarker.reset();
+  // 橡皮带属画布 scene：画布先销毁时 QPointer 已置空，不得再碰（同
+  // previewmaptools/seismicsectiontool 生命周期口径）。
+  delete m_kept.data();
+  delete m_cut.data();
+  delete m_issueMarker.data();
+  m_kept = nullptr;
+  m_cut = nullptr;
+  m_issueMarker = nullptr;
   m_repairing = false;
   m_previewStroke.clear();
   m_previewArea.clear();
@@ -73,9 +78,9 @@ bool FaciesPartitionTool::previewCut(const QgsGeometry &stroke) {
   clearPreview();
   m_previewStroke = stroke.asWkb();
   m_previewArea = kept.asWkb();
-  m_kept = std::make_unique<QgsRubberBand>(canvas(), Qgis::GeometryType::Polygon);
+  m_kept = new QgsRubberBand(canvas(), Qgis::GeometryType::Polygon);
   m_kept->setToGeometry(kept, m_layer);
-  m_cut = std::make_unique<QgsRubberBand>(canvas(), Qgis::GeometryType::Polygon);
+  m_cut = new QgsRubberBand(canvas(), Qgis::GeometryType::Polygon);
   m_cut->setBrushStyle(Qt::BDiagPattern);
   m_cut->setLineStyle(Qt::DashLine);
   m_cut->setToGeometry(cut, m_layer);
@@ -133,7 +138,7 @@ void FaciesPartitionTool::markIssue(const QgsGeometry &geometry) {
     geometry.validateGeometry(issues, Qgis::GeometryValidationEngine::Geos);
     for (const auto &issue : issues) if (issue.hasWhere()) { point = issue.where(); break; }
   }
-  m_issueMarker = std::make_unique<QgsRubberBand>(canvas(), Qgis::GeometryType::Point);
+  m_issueMarker = new QgsRubberBand(canvas(), Qgis::GeometryType::Point);
   m_issueMarker->setIcon(QgsRubberBand::ICON_X);
   m_issueMarker->setToGeometry(QgsGeometry::fromPointXY(point), m_layer);
 }

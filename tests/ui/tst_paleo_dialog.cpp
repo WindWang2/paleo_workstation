@@ -50,7 +50,13 @@ void driveModal(const std::function<void(QDialog *)> &drive)
         timer->deleteLater();
         delete tries;
         if (dlg)
+        {
             drive(dlg);
+            // 回调内的 QVERIFY/QCOMPARE 失败只从 lambda 返回，不会关窗；
+            // 这里兜底关闭，避免 exec() 无人关闭把断言失败拖成 ctest 超时。
+            if (dlg->isVisible())
+                dlg->done(QDialog::Rejected);
+        }
         else if (auto *stuck = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
             stuck->reject();
         else
@@ -384,6 +390,7 @@ private slots:
             PaleoTheme::applyTheme(theme);
             driveModal([&](QDialog *d) {
                 auto *name = d->findChild<QLineEdit *>(QStringLiteral("paleoPromptField.name"));
+                QVERIFY(name);
                 name->setText(QStringLiteral("SQ2 长兴组"));
                 QTest::qWait(50);
                 shots.append(d->grab().toImage());

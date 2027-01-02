@@ -474,7 +474,11 @@ private:
   void refillValueEdit()
   {
     const FilterDim d = currentDim();
-    const QString keep = m_value->currentText();
+    // 只有同一维度内词表刷新才保留已输入值：切维度（尤其从开关型的
+    // 占位项「（开关条件）」切回普通维度）不得把旧文本/占位当值回填。
+    const QString keep =
+        int(d) == m_valueDim ? m_value->currentText() : QString();
+    m_valueDim = int(d);
     m_value->clear();
     if (isSwitchDim(d))
     {
@@ -497,6 +501,7 @@ private:
   QToolButton *m_mode = nullptr;
   QComboBox *m_preset = nullptr;
   QHash<int, QStringList> m_vocab;
+  int m_valueDim = -1;
 };
 
 // ---- D2.3 未决项快捷过滤行（独立过滤 + 计数徽标）----------------------------

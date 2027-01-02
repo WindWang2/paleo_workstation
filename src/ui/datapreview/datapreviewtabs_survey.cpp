@@ -254,7 +254,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   if (wellsExtent.isNull())
     wellsExtent = QgsRectangle(0, 0, 10000, 10000);
   else if (wellsExtent.isEmpty())
-    wellsExtent.grow(50.0);
+    paleo::mapreference::growExtentByMetres(wellsExtent, surveyCrs, 50.0);
 
   // 坐标系标签；完整工区范围由数据服务异步恢复，状态写入工具提示。
   const QString crsText = canvas->mapSettings().destinationCrs().type() == Qgis::CrsType::Engineering

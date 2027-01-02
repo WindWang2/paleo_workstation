@@ -609,7 +609,9 @@ void DataListPanel::reconcileNavChildren(QTreeWidgetItem *parent,
       }
       it = new QTreeWidgetItem; // 暂无父——归位段按序插入
       applyNavSpec(it, spec, false); // 展开延后到插入完成（见 expandNew）
-      expandNew.append({it, spec.expanded});
+      expandNew.append({it, spec.expanded ||
+                                (spec.sub == QLatin1String("auxiliary") &&
+                                 !spec.children.isEmpty())});
       ++*changed;
     }
     else if (navSpecDiffers(it, spec))
@@ -619,7 +621,6 @@ void DataListPanel::reconcileNavChildren(QTreeWidgetItem *parent,
       ++*changed;
     }
     target.append(it);
-    reconcileNavChildren(it, spec.children, apply, changed);
   }
 
   // 现存未消费项 → 删除（含子树；diff 档按节点数计）。拖拽悬浮目标缓存
@@ -638,33 +639,39 @@ void DataListPanel::reconcileNavChildren(QTreeWidgetItem *parent,
     }
   }
 
-  if (!apply)
-    return;
-  // 归位：i 递增时 0..i-1 已就位；先摘后插保证 want 落在 i。
-  for (int i = 0; i < target.size(); ++i)
+  if (apply)
   {
-    QTreeWidgetItem *want = target.at(i);
-    QTreeWidgetItem *have =
-        parent ? parent->child(i) : m_tree->topLevelItem(i);
-    if (have == want)
-      continue;
-    if (parent)
+    // 归位：i 递增时 0..i-1 已就位；先摘后插保证 want 落在 i。
+    for (int i = 0; i < target.size(); ++i)
     {
-      parent->removeChild(want); // 非子节点时无害
-      parent->insertChild(i, want);
+      QTreeWidgetItem *want = target.at(i);
+      QTreeWidgetItem *have =
+          parent ? parent->child(i) : m_tree->topLevelItem(i);
+      if (have == want)
+        continue;
+      if (parent)
+      {
+        parent->removeChild(want); // 非子节点时无害
+        parent->insertChild(i, want);
+      }
+      else
+      {
+        const int at = m_tree->indexOfTopLevelItem(want);
+        if (at >= 0)
+          m_tree->takeTopLevelItem(at);
+        m_tree->insertTopLevelItem(i, want);
+      }
     }
-    else
-    {
-      const int at = m_tree->indexOfTopLevelItem(want);
-      if (at >= 0)
-        m_tree->takeTopLevelItem(at);
-      m_tree->insertTopLevelItem(i, want);
-    }
+    // 构建默认展开在插入完成后施加——无视图挂靠项的 setExpanded 不保证
+    // 随插入带出展开态（等价面：renderNavChildren 在挂靠后施加，语义一致）。
+    for (const auto &ne : expandNew)
+      ne.first->setExpanded(ne.second);
   }
-  // 构建默认展开在插入完成后施加——无视图挂靠项的 setExpanded 不保证
-  // 随插入带出展开态（等价面：renderNavChildren 在挂靠后施加，语义一致）。
-  for (const auto &ne : expandNew)
-    ne.first->setExpanded(ne.second);
+  // 子层递归必须在本层归位插入之后：新建项挂靠进树后子孙的 setExpanded
+  // 才生效（与全量 renderNavChildren 逐级带父构造同口径）。
+  for (int i = 0; i < specs.size(); ++i)
+    if (target.at(i))
+      reconcileNavChildren(target.at(i), specs.at(i).children, apply, changed);
 }
 
 // 增量通道入口：diff → 阈值内落地（真返回）；超阈值回 false（调用方走

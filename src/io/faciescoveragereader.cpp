@@ -19,6 +19,8 @@ namespace
 // OGR 环几何 → DTO Ring（点数不足的退化环跳过）。
 bool readRing( OGRGeometryH ring, Ring *out )
 {
+  if ( !ring )
+    return false;
   const int count = OGR_G_GetPointCount( ring );
   if ( count < 4 )
     return false;
@@ -38,11 +40,15 @@ bool readPolygon( OGRGeometryH geom, Polygon *out )
   }
   if ( type != wkbPolygon )
     return false;
+  // 0 环空 Polygon（如 GeoJSON coordinates:[]）：OGR_G_GetGeometryRef(geom, 0)
+  // 返回 nullptr，直接交给 OGR_G_GetPointCount 会触发 CPL CE_Failure 把整层判失败。
+  const int rings = OGR_G_GetGeometryCount( geom );
+  if ( rings <= 0 )
+    return false;
   Ring exterior;
   if ( !readRing( OGR_G_GetGeometryRef( geom, 0 ), &exterior ) )
     return false;
   out->exterior = std::move( exterior );
-  const int rings = OGR_G_GetGeometryCount( geom );
   for ( int i = 1; i < rings; ++i )
   {
     Ring hole;

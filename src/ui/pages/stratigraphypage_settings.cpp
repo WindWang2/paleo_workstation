@@ -66,6 +66,8 @@ void StratigraphyPage::showClustering() {
   table->setRowCount(0);
  };
  const auto refresh=[&]{
+  if(!preview->isEnabled())return;
+  preview->setEnabled(false);
   groups=m_workflow->previewWebClustering(ids,
    static_cast<paleo::stratigraphy_web::ClusterMethod>(method->currentData().toInt()),
    count->value(),sensitivity->value());
@@ -81,6 +83,7 @@ void StratigraphyPage::showClustering() {
    combo->setCurrentIndex(groups.members[i].group);
    table->setCellWidget(int(i),1,combo);
   }
+  preview->setEnabled(true);
  };
  connect(preview,&QPushButton::clicked,&dialog,refresh);
  connect(count,&QSpinBox::valueChanged,&dialog,[&]{clearTable();groups={};});

@@ -96,6 +96,12 @@ QString SeismicSectionDockWidget::registerCurrentAttributeAsset(QString *error) 
             *error = tr("无可登记的成功属性结果");
         return QString();
     }
+    const QString currentPath = m_volume ? paleo::fromFsPath(m_volume->Path()) : QString();
+    if (!m_volume || m_lastAttrSourcePath != currentPath) {
+        if (error)
+            *error = tr("属性结果来源与当前地震体不一致，请重新计算");
+        return QString();
+    }
     return SeismicTaskService::registerAttributeSliceAsset(
         m_catalog, m_catalogAssetId, m_catalogVersionId, m_lastAttrResult,
         m_lastAttrParams, m_lastAttrSourcePath, m_interpretationDir, error);

@@ -322,8 +322,9 @@ using paleo::catalog_detail::loadTables;
     return probe;
   }
 
-  // 「无表主库」时决定能否安全建空库：有 .bak 代或 json.migrated 说明数据可能
-  // 还在恢复源里，必须先走 recover；一样都没有才按崩溃残留重建空工程。
+  // 「无表主库」/空壳主库时决定能否安全建空库：有 .bak 代、仍在原位的
+  // catalog.json（待迁移的权威数据）或 json.migrated 说明数据可能还在恢复源
+  // 里，必须先走 recover；一样都没有才按崩溃残留重建空工程。
   bool anyRecoverySource(const QString &sqlitePath, const QString &jsonPath)
   {
     for (int gen = 1; gen <= 9; ++gen)
@@ -333,7 +334,52 @@ using paleo::catalog_detail::loadTables;
       if (QFileInfo::exists(candidate))
         return true;
     }
-    return QFileInfo::exists(jsonPath + QStringLiteral(".migrated"));
+    return QFileInfo::exists(jsonPath) || QFileInfo::exists(jsonPath + QStringLiteral(".migrated"));
+  }
+
+  // Foreign 库能否按崩溃残留重建：只含 catalog 表族（含建表脚本中途崩溃留下的
+  // 半建库）且所有表都为空——没有可丢的数据。混入异表或有任何行一律 false
+  // （异库/误放的库不得覆盖）。
+  bool foreignIsEmptyCatalogShell(const QString &path, const QString &connectionName)
+  {
+    bool emptyCatalog = false;
+    {
+      QSqlDatabase db = MetaStore::openConnection(path, connectionName, nullptr, true,
+                                                  kCatalogUserVersion);
+      if (db.isValid() && db.isOpen())
+      {
+        QSqlQuery tables(db);
+        if (tables.exec(QStringLiteral(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")))
+        {
+          emptyCatalog = true;
+          while (tables.next())
+          {
+            const QString name = tables.value(0).toString();
+            const bool known = name == QLatin1String("entities") ||
+                               name == QLatin1String("assets") ||
+                               name == QLatin1String("versions") ||
+                               name == QLatin1String("entity_asset_links") ||
+                               name == QLatin1String("catalog_meta") ||
+                               name == QLatin1String("paleo_operation_publications") ||
+                               name == QLatin1String("paleo_publication_meta");
+            if (!known)
+            {
+              emptyCatalog = false;
+              break;
+            }
+            QSqlQuery row(db);
+            if (!row.exec(QStringLiteral("SELECT 1 FROM \"%1\" LIMIT 1").arg(name)) || row.next())
+            {
+              emptyCatalog = false;
+              break;
+            }
+          }
+        }
+      }
+    }
+    forgetConnection(connectionName);
+    return emptyCatalog;
   }
 
   bool renameAside(const QString &src, const QString &dest)
@@ -722,14 +768,28 @@ bool CatalogStore::openProject(const QString &projectDir, bool readOnly, Tables 
   const bool haveJson = QFileInfo::exists(jsonPath);
   const bool sqliteFilePresent = QFileInfo::exists(m_sqlitePath);
   // H2：权威性按「库可用」判，不按「文件在」判（详见 probeSqlite）。零长/无表
-  // 库让位给 JSON 迁移 / .bak 恢复链；异构库（有表但非 catalog 表族）直接
-  // 走 recover——有恢复源则恢复，无恢复源则按损坏报错，绝不在异构库上补表
-  // 打开；探不动的库仍交 openExisting 的可写连接与 recover 链。
+  // 库让位给 JSON 迁移 / .bak 恢复链；异构库（有表但非 catalog 表族）走 recover
+  // ——有恢复源则恢复；无恢复源的空半建库（只含空 catalog 表）按新建空工程
+  // 重建，其余按损坏报错，绝不在异构库上补表打开；探不动的库仍交
+  // openExisting 的可写连接与 recover 链。
   const QString probeName = catalogConnectionName(this, m_sqlitePath, true);
   const SqliteProbe probe =
       sqliteFilePresent ? probeSqlite(m_sqlitePath, probeName) : SqliteProbe::Missing;
   if (probe == SqliteProbe::Foreign)
+  {
+    // 半建库（首次建库 DDL 中途崩溃/旧失败写回）：无恢复源且只含空的 catalog
+    // 表时没有可丢的数据，删掉半成品按新建空工程重建——与基线经 openExisting
+    // 补表自愈的结果一致。只读不删不建（#80）；异库/带数据的库仍走 recover 报错。
+    if (!anyRecoverySource(m_sqlitePath, jsonPath) &&
+        foreignIsEmptyCatalogShell(m_sqlitePath, probeName))
+    {
+      if (readOnly)
+        return true;
+      removeSqliteFamily(m_sqlitePath);
+      return createEmpty(out, error);
+    }
     return recover(QStringLiteral("catalog sqlite is not a catalog database"), out, error);
+  }
   const bool schemaLessPrimary = probe == SqliteProbe::SchemaLess;
   const bool haveSqlite = sqliteFilePresent && !schemaLessPrimary;
 

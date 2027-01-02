@@ -708,7 +708,8 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
   // 结果回灌对话框（失败停留，成功关窗）。钥匙串回调以对话框为
   // context——对话框先走则回调自然作废，不会悬垂。
   connect(dock, &AiAssistDock::configureRequested, this, [this] {
-    (void)triggerCommand(QStringLiteral("ai.openConfiguration"));
+    if (!triggerCommand(QStringLiteral("ai.openConfiguration")) && statusBar())
+      paleo::ui::PaleoNotify::statusHint(this, tr("无法打开 AI 配置对话框"), 6000);
   });
   // 会话管理（方向62）：dock 只发意图，打开/重命名/删除落编排器；
   // 删除的确认对话框归宿主（面板不管破坏性动作的确认）。

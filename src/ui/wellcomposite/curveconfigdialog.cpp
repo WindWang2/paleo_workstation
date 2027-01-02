@@ -57,6 +57,12 @@ CurveConfigDialog::CurveConfigDialog(WellCompositeCanvas *canvas, QWidget *paren
   updateButtonStates();
 }
 
+void CurveConfigDialog::setCurvePool(const QVector<CurveData> &curves)
+{
+  m_allCurves = curves;
+  updateButtonStates();
+}
+
 void CurveConfigDialog::setupUi()
 {
   auto *rootLay = contentLayout();

@@ -325,8 +325,18 @@ bool PreviewIdentifyCore::sampleRaster( QgsRasterLayer *layer, const QgsPointXY 
   // QgsRasterDataProvider::sample 对 nodata 像元照常返回哨兵且 ok=true
   // （qgsrasterdataprovider.h sample 文档），需按源 nodata 自行屏蔽
   // （与 previewrasteranalysis::sampleProfile 同口径，QG-05-F04）。
-  if ( provider->sourceHasNoDataValue( band ) && v == provider->sourceNoDataValue( band ) )
-    return false;
+  if ( provider->sourceHasNoDataValue( band ) )
+  {
+    // #165：Float32 波段 sample 返回 (double)(float) 像元，nodata 元数据先钳到
+    // float 再比。
+    const double sourceNoData = provider->sourceNoDataValue( band );
+    const double noDataCmp =
+        provider->dataType( band ) == Qgis::DataType::Float32
+            ? static_cast<double>( static_cast<float>( sourceNoData ) )
+            : sourceNoData;
+    if ( v == noDataCmp )
+      return false;
+  }
   if ( nearest )
     *nearest = v;
   if ( !bilinear )

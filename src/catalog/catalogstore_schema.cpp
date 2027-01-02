@@ -61,8 +61,17 @@ bool CatalogStore::resumeConnection(bool readOnly, int expectedRevision, QString
   {
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);
     QSqlQuery revision(db);
-    if (!revision.exec(QStringLiteral("SELECT value FROM catalog_meta WHERE key='catalog_revision'")) ||
-        !revision.next() || revision.value(0).toInt() != expectedRevision) {
+    bool revisionOk = false;
+    if (revision.exec(QStringLiteral("SELECT value FROM catalog_meta WHERE key='catalog_revision'")))
+    {
+      // 失败写回空壳没有 catalog_revision 行（open 记 revision=0）；缺行按 0
+      // 与 expectedRevision 比较，否则空壳经 prepareOpen→adoptPrepared 永远打不开。
+      if (revision.next())
+        revisionOk = revision.value(0).toInt() == expectedRevision;
+      else
+        revisionOk = expectedRevision == 0;
+    }
+    if (!revisionOk) {
       setError(error, QStringLiteral("目录库在后台读取期间已变化，请重新打开工程"));
     } else {
       ok = readOnly || applyWritablePragmas(db, error);

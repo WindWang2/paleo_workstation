@@ -38,16 +38,25 @@ struct SgsFillMeta
   QString caliber;                     // 口径串（provenance 直接带走）
 };
 
-// 相带多边形环（外环；孔洞递延——编图产物是无重叠邻接瓦片，如实口径）。
+// 相带多边形孔洞环（同外环的 xs/ys 顶点序列）。
+struct ZoneHole
+{
+  std::vector<double> xs;
+  std::vector<double> ys;
+};
+
+// 相带多边形环（外环 + 归属该外环的孔洞；孔洞内不计入本环相带）。
 struct ZoneRing
 {
   int code = 0;
   std::vector<double> xs;
   std::vector<double> ys;
+  std::vector<ZoneHole> holes;
 };
 
-// 环 → 柱相带码：柱心逐环偶奇测试（射线法），先命中先得（环序确定即确定）；
-// 无命中 = -1（背景域，自成参数域——样本不足时如实未充填）。死柱 -1。
+// 环 → 柱相带码：柱心逐环偶奇测试（射线法），外环命中且不在其任一孔洞内
+// 才算命中；先命中先得（环序确定即确定）；无命中 = -1（背景域，自成参数域
+// ——样本不足时如实未充填）。死柱 -1。
 // 返回尺寸 ni*nj。环数或环内点数为零 → 全 -1。
 std::vector<int> rasterizeZoneRings(const ZoneGrid &grid, const std::vector<ZoneRing> &rings);
 

@@ -372,9 +372,16 @@ int WellSectionWorkflow::request(const QStringList &wellIds,
   connect(task, &PaleoTask::finished, this,
           [guard, generation, shared, task]() {
             if (!guard || guard->m_generation != generation || guard->m_sectionTask != task) return;
-            if (task->state() == PaleoTask::State::Succeeded)
-              emit guard->sectionReady(generation, shared->wells,
-                                       shared->warnings);
+            if (task->state() == PaleoTask::State::Succeeded) {
+              emit guard->sectionReady(generation, shared->wells, shared->warnings);
+              return;
+            }
+            // 取消/失败同样给出终态（空剖面 + 原因），面板据此复位 busy 与空态。
+            QStringList w = shared->warnings;
+            const QString why = task->state() == PaleoTask::State::Cancelled ? WellSectionWorkflow::tr("已取消")
+                : task->errorText().isEmpty() ? WellSectionWorkflow::tr("失败") : task->errorText();
+            w << WellSectionWorkflow::tr("连井剖面取数") + QStringLiteral("：") + why;
+            emit guard->sectionReady(generation, {}, w);
           });
   return generation;
 }
@@ -823,7 +830,7 @@ private:
         *m_warnings << msg;
     };
     QFile file(DataCatalog::resolvedVersionPath(m_projectDir, v));
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 16LL * 1024 * 1024) {
       // 读失败不缓存（review S5-1）：瞬时占用/权限问题恢复后 mtime 可能
       // 不变，钉死会永不重试——失败路径保持旧语义（每次请求重试+告警）。
       warn(WellSectionWorkflow::tr("解释岩性资产读取失败：%1").arg(v.fileName));
@@ -1244,32 +1251,25 @@ int WellSectionWorkflow::requestSeismic(
       continue;
     const auto query=pinned?sectionQuery(source.interpretation,*a.timeDepth,*b.timeDepth,gaps):seismic::SeismicDataSectionQuery{};
     ++batch->pending;
+    auto settled = std::make_shared<bool>(false);
+    const auto finishGap = [settled, finishOne]() { if (*settled) return; *settled = true; finishOne(); };
     PaleoTask *task = m_seismicTasks->startDataSection(
         source.path,{{a.x,a.y},{b.x,b.y}},a.timeDepth->timeReference,
-        [strip, finishOne, i](bool ok,std::shared_ptr<const seismic::SeismicSectionData> section,const QString &error) {
+        [strip, finishGap, i](bool ok,std::shared_ptr<const seismic::SeismicSectionData> section,const QString &error) {
           auto &gap = strip->gaps[i];
           if(ok&&section&&section->columns>0&&section->samples>0&&section->values.size()==size_t(section->columns)*section->samples) {
             gap.columns=section->columns;gap.samples=section->samples;
             gap.startMs=section->firstTimeMs;gap.stepMs=section->sampleIntervalMs;
             gap.values=section->values;gap.columnDistancesM=section->distancesM;gap.horizons=section->horizons;
           } else {
-            gap.columns = 0;
-            gap.samples = 0;
-            gap.values.clear();
+            gap.columns = 0; gap.samples = 0; gap.values.clear();
             gap.reason =
-                error.isEmpty()
-                    ? QCoreApplication::translate("WellSectionWorkflow",
-                                                  "剖面提取失败")
-                    : error;
+                error.isEmpty() ? QCoreApplication::translate("WellSectionWorkflow", "剖面提取失败") : error;
           }
-          finishOne();
+          finishGap();
         },pinned?&query:nullptr);
-    if (task)
-      m_gapTasks << task;
-    else {
-      gap.reason = tr("地震剖面任务启动失败");
-      finishOne();
-    }
+    if (task) m_gapTasks << task;
+    else if (!*settled) { *settled = true; gap.reason = tr("地震剖面任务启动失败"); finishOne(); }
   }
   batch->armed = true;
   if (batch->pending == 0)

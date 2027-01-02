@@ -66,16 +66,23 @@ QString baseVersionSidecarPath(const QString &workingPath)
   return workingPath.isEmpty() ? QString() : (workingPath + QStringLiteral(".basever"));
 }
 
-void writeBaseVersionSidecar(const QString &workingPath, int versionNumber)
+bool writeBaseVersionSidecar(const QString &workingPath, int versionNumber)
 {
   const QString sp = baseVersionSidecarPath(workingPath);
-  if (sp.isEmpty() || versionNumber <= 0) return;
+  if (sp.isEmpty() || versionNumber <= 0) return false;
   QSaveFile f(sp);
-  if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
   {
-    f.write(QByteArray::number(versionNumber));
-    f.commit();
+    qWarning("versionedassetsession: basever sidecar open failed: %s", qPrintable(f.errorString()));
+    return false;
   }
+  const QByteArray bytes = QByteArray::number(versionNumber);
+  if (f.write(bytes) != bytes.size() || !f.commit())
+  {
+    qWarning("versionedassetsession: basever sidecar write failed: %s", qPrintable(f.errorString()));
+    return false;
+  }
+  return true;
 }
 
 int readBaseVersionSidecar(const QString &workingPath)
@@ -164,14 +171,19 @@ paleo::Result<CommittedVersion> commitWorkingCopy(WorkingCopyDescriptor &wc, con
   }
 
   const CatalogVersion prev = catalog->currentVersion(assetId);
-  if (!prev.id.isEmpty() && wc.baseVersion > 0 && wc.baseVersion != prev.versionNumber)
+  if (!prev.id.isEmpty() && wc.baseVersion != 0 && wc.baseVersion != prev.versionNumber)
   {
     batch.abort();
+    const QString message =
+        wc.baseVersion > 0
+            ? QStringLiteral("版本冲突：工作副本基线为 v%1，但 catalog 当前已更新至 v%2")
+                  .arg(wc.baseVersion)
+                  .arg(prev.versionNumber)
+            : QStringLiteral("版本冲突：工作副本基线标记缺失或损坏（基线未知），但 catalog 当前已更新至 v%1")
+                  .arg(prev.versionNumber);
     return R::error(
         QStringLiteral("working_copy.version_conflict"),
-        QStringLiteral("版本冲突：工作副本基线为 v%1，但 catalog 当前已更新至 v%2")
-            .arg(wc.baseVersion)
-            .arg(prev.versionNumber),
+        message,
         {{QStringLiteral("baseVersion"), wc.baseVersion},
          {QStringLiteral("currentVersion"), prev.versionNumber}});
   }
@@ -280,7 +292,9 @@ paleo::Result<CommittedVersion> commitWorkingCopy(WorkingCopyDescriptor &wc, con
 
   wc.catalogAssetId = assetId;
   wc.baseVersion = ver.versionNumber;
-  writeBaseVersionSidecar(wc.workingPath, wc.baseVersion);
+  if (!writeBaseVersionSidecar(wc.workingPath, wc.baseVersion))
+    qWarning("versionedassetsession: 工作副本基线 sidecar 写入失败，下次打开将按基线未知处理：%s",
+             qPrintable(wc.workingPath));
   wc.dirty = false;
   if (receiptOut != nullptr)
     *receiptOut = receipt;
@@ -376,9 +390,17 @@ paleo::Result<WorkingCopyDescriptor> GpkgWorkingCopyStore::openOrCreate(
     wc.catalogAssetId = asset;
     const CatalogVersion cur = catalog->currentVersion(asset);
     const int savedBase = existed ? readBaseVersionSidecar(wc.workingPath) : 0;
-    wc.baseVersion = savedBase > 0 ? savedBase : (cur.id.isEmpty() ? 0 : cur.versionNumber);
-    if (!existed && wc.baseVersion > 0)
-      writeBaseVersionSidecar(wc.workingPath, wc.baseVersion);
+    if (savedBase > 0)
+      wc.baseVersion = savedBase;
+    else if (!existed)
+      wc.baseVersion = cur.id.isEmpty() ? 0 : cur.versionNumber;
+    else
+      // 既有工作副本但 sidecar 缺失/损坏：基线未知，不得回落为 catalog 当前版本（否则冲突检查 fail-open）。
+      wc.baseVersion = cur.id.isEmpty() ? 0 : -1;
+    if (!existed && wc.baseVersion > 0 &&
+        !writeBaseVersionSidecar(wc.workingPath, wc.baseVersion))
+      qWarning("versionedassetsession: 工作副本基线 sidecar 写入失败，下次打开将按基线未知处理：%s",
+               qPrintable(wc.workingPath));
   }
   else if (existed)
   {
@@ -484,7 +506,9 @@ paleo::VoidResult GpkgWorkingCopyStore::rollback(const WorkingCopyDescriptor &wc
   if (!bak.isEmpty()) QFile::remove(bak);
   const CatalogVersion cur = wc.catalog && !assetId.isEmpty() ? wc.catalog->currentVersion(assetId) : CatalogVersion{};
   if (!cur.id.isEmpty())
-    writeBaseVersionSidecar(wc.workingPath, cur.versionNumber);
+    if (!writeBaseVersionSidecar(wc.workingPath, cur.versionNumber))
+      // 清掉可能残留的旧基线标记：读侧缺 sidecar 按基线未知 fail-closed，避免旧值错判。
+      QFile::remove(baseVersionSidecarPath(wc.workingPath));
   return paleo::VoidResult::ok({});
 }
 

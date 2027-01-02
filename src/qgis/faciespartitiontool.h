@@ -30,7 +30,9 @@ private:
   QPointer<QgsVectorLayer> m_layer;
   Operation m_operation;
   std::function<int()> m_targetCode;
-  std::unique_ptr<QgsRubberBand> m_kept, m_cut, m_issueMarker;
+  // QgsRubberBand 的生命周期归画布（scene + QObject 父子链）：用 QPointer
+  // 观察，画布先销毁时自动置空，避免 unique_ptr 二次释放（QG-01-F02）。
+  QPointer<QgsRubberBand> m_kept, m_cut, m_issueMarker;
   QByteArray m_previewStroke, m_previewArea;
   QgsFeatureIds m_splitTargets;
   bool m_repairing = false, m_applying = false;

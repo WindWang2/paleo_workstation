@@ -164,6 +164,21 @@ using paleo::io_detail::addIssue;
       p += n;
       return s;
     }
+    // RP66 ASCII（表示码 20）：长度是 UVARI（IDENT/UNITS 才是 1 字节长度）。
+    // 长度 <64 时 UVARI 恰为 1 字节，与 ident 编码重合；≥64 必须按 UVARI 解码。
+    QString asciiString()
+    {
+      const qint64 n = uvari();
+      if (bad)
+        return QString();
+      if (n == 0)
+        return QString();
+      constexpr qint64 kMaxAsciiBytes = 1LL << 20; // 损坏长度字段上限：1 MiB
+      if (n < 0 || n > kMaxAsciiBytes || !need(int(n))) { bad = true; return QString(); }
+      const QString s = QString::fromLatin1(reinterpret_cast<const char *>(p), int(n));
+      p += n;
+      return s;
+    }
     DlisParser::Obname obname()
     {
       DlisParser::Obname o;

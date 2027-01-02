@@ -429,10 +429,10 @@ bool PreviewDocService::geoJsonDocumentAt(const QString &absPath,
                                         QString *error)
 {
   QFile f(absPath);
-  if (!f.open(QIODevice::ReadOnly))
+  if (!f.open(QIODevice::ReadOnly) || f.size() > 500LL * 1024 * 1024)
   {
     if (error)
-      *error = f.errorString();
+      *error = f.isOpen() ? QStringLiteral("GeoJSON 文件过大（超过 500 MB 上限）") : f.errorString();
     return false;
   }
   const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());

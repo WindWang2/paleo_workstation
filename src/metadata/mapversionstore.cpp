@@ -809,8 +809,8 @@ void MapVersionStore::recoverInterruptedPublications() {
     const QString path = dir.filePath(name);
     const QString opId = QFileInfo(path).completeBaseName();
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-      qWarning() << "MapVersionStore: unreadable publication journal" << path;
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 16LL * 1024 * 1024) {
+      qWarning() << "MapVersionStore: unreadable or oversized publication journal" << path;
       continue;
     }
     QJsonParseError parseError;

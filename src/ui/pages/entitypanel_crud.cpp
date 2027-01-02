@@ -215,11 +215,7 @@ void EntityPanel::beginRenameEntity(const QString &entityId)
       }
     }
   EntityOverride next;
-  next.name = newName;
-  next.hasCoords = true;
-  next.surfaceX = dlg.editedX();
-  next.surfaceY = dlg.editedY();
-  next.note = dlg.editedNote();
+  dlg.edited(&next); // 未填坐标的无坐标实体保持 hasCoords=false，不写 (0,0)
   if (m_cmdSvc)
   {
     // P1-W6：走命令服务（守卫/回执确认后再报成功）。

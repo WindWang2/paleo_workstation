@@ -671,7 +671,9 @@ bool DockHost::removeView(const QString &id, QWidget **outContent) {
       if (taken) taken->setParent(nullptr);
     }
     d->mgr->removeDockWidget(entry.dock);
-    delete entry.dock.data();
+    // 关闭可能发生在 CDockWidget::closeRequested 的发送栈内（ADS closeDockWidgetInternal），
+    // 同步 delete 会让发送方返回后继续读取已释放的 this；延后到事件循环释放。
+    entry.dock->deleteLater();
   } else if (taken) {
     taken->setParent(nullptr);
   }
@@ -736,6 +738,24 @@ bool DockHost::isPanelVisible(const QString &id) const {
 }
 bool DockHost::hasView(const QString &id) const { return d->views.contains(id); }
 QStringList DockHost::viewIds() const { return d->views.keys(); }
+QStringList DockHost::openedViewIds() const {
+  QStringList out;
+  const auto appendOpen = [this, &out](const QList<ads::CDockWidget *> &widgets) {
+    for (ads::CDockWidget *dw : widgets) {
+      const QString id = d->idForDock(dw);
+      if (!id.isEmpty() && !out.contains(id)) out.append(id);
+    }
+  };
+  appendOpen(d->mgr->openedDockWidgets());
+  for (ads::CFloatingDockContainer *fc : d->mgr->floatingWidgets())
+    if (fc && fc->dockContainer()) appendOpen(fc->dockContainer()->openedDockWidgets());
+  QStringList rest;
+  for (auto it = d->views.cbegin(); it != d->views.cend(); ++it)
+    if (!out.contains(it.key()) && it->dock && !it->dock->isClosed()) rest.append(it.key());
+  std::sort(rest.begin(), rest.end());
+  out.append(rest);
+  return out;
+}
 QString DockHost::focusedViewId() const { return d->idForDock(d->mgr->focusedDockWidget()); }
 QWidget *DockHost::viewContent(const QString &id) const {
   const auto it = d->views.constFind(id);

@@ -173,7 +173,7 @@ QHash<QString, QVariantMap> MappingWorkbench::loadDraftExplanations(const QStrin
   const QString sidecar = draftExplanationsPath(layerId);
   if (!sidecar.isEmpty()) {
     QFile file(sidecar);
-    if (file.open(QIODevice::ReadOnly)) {
+    if (file.open(QIODevice::ReadOnly) && file.size() <= 16LL * 1024 * 1024) {
       const auto doc = QJsonDocument::fromJson(file.readAll());
       if (doc.isObject()) {
         const auto entries = doc.object().value(QStringLiteral("entries")).toVariant().toMap();

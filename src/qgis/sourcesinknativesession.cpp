@@ -681,11 +681,11 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceProvenance(const QString 
     m_impl->refreshLayerAndCanvas(vl, false);
     return paleo::VoidResult::ok({});
   }
-  if (!vl->readOnly() && vl->dataProvider())
-  {
-    vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
-    m_impl->refreshLayerAndCanvas(vl, false);
-  }
+  if (vl->readOnly() || !vl->dataProvider())
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.update_provenance_failed"), QStringLiteral("源图层只读或数据源不可用，无法写入溯源属性"));
+  if (!vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}}))
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.update_provenance_failed"), QStringLiteral("写入源点溯源属性到数据源失败"));
+  m_impl->refreshLayerAndCanvas(vl, false);
   return paleo::VoidResult::ok({});
 }
 
@@ -799,10 +799,10 @@ paleo::VoidResult SourceSinkNativeSession::removeFeature(const QString &featureI
     return paleo::VoidResult::error(QStringLiteral("sourcesink.layer_not_editable"),
                                     QStringLiteral("源汇图层未附着"));
   auto tryRemove = [this, &featureId](QgsVectorLayer *vl) -> bool {
-    if (!vl || !m_impl->ensureEditable(vl))
+    if (!vl)
       return false;
     const auto fidOpt = findFeatureByKey(vl, featureId);
-    if (!fidOpt)
+    if (!fidOpt || !m_impl->ensureEditable(vl))
       return false;
     const qint64 fid = *fidOpt;
     QScopedValueRollback<bool> guard(m_impl->internalWrite, true);

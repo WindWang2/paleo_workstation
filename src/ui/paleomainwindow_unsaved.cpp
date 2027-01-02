@@ -23,6 +23,10 @@
 #include "seismic3d/seismic3dview.h"
 #include "workbench/clusterpatchinspector.h"
 #include "workspacedockdocuments.h"
+#include "seismic3d/seismic3dviewpanel.h"
+#include "layout/mapbookpanel.h"
+#include "faciesmapping/faciesmappingpanel.h"
+#include "propertymodel/propertymodelpanel.h"
 
 #include <QCoreApplication>
 
@@ -160,11 +164,11 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
     if (id == QLatin1String("seismicSectionDock"))
       return {m_impl->m_seismicSectionDock ? m_impl->m_seismicSectionDock->contentWidget() : nullptr, tr("地震剖面 / 井震综合")};
     if (id == QLatin1String("mapBookDock"))
-      return {findChild<QWidget *>(QStringLiteral("mapBookPanel")), tr("地图册")};
+      return {m_impl->m_mapBookPanel, tr("地图册")};
     if (id == QLatin1String("faciesMappingDock"))
-      return {findChild<QWidget *>(QStringLiteral("faciesMappingPanel")), tr("相图合成")};
+      return {m_impl->m_faciesMappingPanel, tr("相图合成")};
     if (id == QLatin1String("propertyModelDock"))
-      return {findChild<QWidget *>(QStringLiteral("propertyModelPanel")), tr("属性建模")};
+      return {m_impl->m_propModelPanel ? static_cast<QWidget *>(m_impl->m_propModelPanel) : findChild<QWidget *>(QStringLiteral("propertyModelPanel")), tr("属性建模")};
     if (id == QLatin1String("faultPanelDock"))
       return {m_impl->m_faultPanel, tr("断层解释")};
     if (id == QLatin1String("errorHistoryDock"))

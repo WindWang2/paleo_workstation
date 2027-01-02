@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QUuid>
 
 #include <algorithm>
@@ -100,6 +101,15 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
     int count, double sensitivity) {
   if (!canEdit())
     return {};
+  if (d->previewRunning) {
+    emit statusChanged(QStringLiteral("聚类预览正在进行，请稍候"));
+    return {};
+  }
+  d->previewRunning = true;
+  struct PreviewRunningReset {
+    bool *flag;
+    ~PreviewRunningReset() { *flag = false; }
+  } previewRunningReset{&d->previewRunning};
   try {
     auto preview = d->document;
     const std::vector<long long> ids(wellIds.begin(), wellIds.end());
@@ -123,7 +133,8 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
         for (long long id : ids) {
           ++captureIndex;
           emit statusChanged(tr("聚类准备：正在读取井资料 %1/%2…").arg(captureIndex).arg(int(ids.size())));
-          QCoreApplication::processEvents();
+          // 排除用户输入事件：同步捕获循环里不得派发按钮点击造成重入（重复快照/结果覆盖）。
+          QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
           const auto onePlan = paleo::stratigraphy::planQuickInputs(service, {id}, d->preferred);
           paleo::data::CorrelationInputSnapshot one;
           std::string captureError;

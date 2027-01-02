@@ -664,7 +664,15 @@ QVector<QVariantMap> ConstraintWorkflow::loadConstraints( const QString &horizon
       {
         decl.source = constraintSource(cs, m_geometryTypes->lookup(cs, horizon, &loaded), subset);
         decl.group = PaleoLayerVocabulary::kConstraintsGroup;
-        layers->declare( decl );
+        QString declareError;
+        if ( !layers->declare( decl, &declareError ) )
+        {
+          qWarning() << "[ConstraintWorkflow] constraint layer declare failed:"
+                     << decl.layerId << declareError;
+          paleo::workflow_detail::raiseToErrorHub(
+              ErrorHub::Level::Warning, QStringLiteral( "constraint" ),
+              QObject::tr( "图层声明失败 %1：%2" ).arg( decl.layerId, declareError ), QString() );
+        }
       }
       syncConstraintGeometryViews( layers, cs, horizon, m_geometryTypes->lookup( cs, horizon, &loaded ) );
     }
@@ -694,7 +702,15 @@ QVector<QVariantMap> ConstraintWorkflow::loadConstraints( const QString &horizon
         {
           decl.source = constraintSource(cs, m_geometryTypes->lookup(cs, h), subset);
           decl.group = PaleoLayerVocabulary::kConstraintsGroup;
-          layers->declare( decl );
+          QString declareError;
+          if ( !layers->declare( decl, &declareError ) )
+          {
+            qWarning() << "[ConstraintWorkflow] constraint layer declare failed:"
+                       << decl.layerId << declareError;
+            paleo::workflow_detail::raiseToErrorHub(
+                ErrorHub::Level::Warning, QStringLiteral( "constraint" ),
+                QObject::tr( "图层声明失败 %1：%2" ).arg( decl.layerId, declareError ), QString() );
+          }
         }
         syncConstraintGeometryViews(layers, cs, h, m_geometryTypes->lookup(cs, h));
       }

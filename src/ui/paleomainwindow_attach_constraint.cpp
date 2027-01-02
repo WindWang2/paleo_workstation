@@ -572,9 +572,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             [this, constraint, constraintPage,
              runContourTaskJob](const QString &factorLayerId, const QVector<double> &levels) {
               const QString horizon = factorLayerId.startsWith(QStringLiteral("factor."))
-                                         ? factorLayerId.mid(QStringLiteral("factor.").size())
-                                              .section(QLatin1Char('.'), 0, 0)
-                                         : QString();
+                  ? factorLayerId.mid(QStringLiteral("factor.").size()).section(QLatin1Char('.'), 0, 0) : QString();
+              const QString constraintHorizon = paleo::strat::bindAnalysis(m_impl->m_selection, horizon).constraintHorizon;
               const auto fail = [constraintPage](const QString &msg) {
                 constraintPage->showStatus(msg);
                 constraintPage->setFactorContourHint(msg);
@@ -585,7 +584,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 constraintPage->setRunBusy(true);
                 QString err;
                 const bool ok =
-                    constraint->generateInterpretiveContours(horizon, factorLayerId, levels, &err);
+                    constraint->generateInterpretiveContours(horizon, factorLayerId, levels, &err, true,
+                                                             constraintHorizon);
                 constraintPage->setRunBusy(false);
                 if (!ok)
                   fail(err.isEmpty() ? tr("解释性等值线生成失败") : err);
@@ -599,7 +599,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               auto job = std::make_shared<ConstraintWorkflow::InterpretiveContourJob>();
               QString prepErr;
               if (!constraint->prepareInterpretiveContourJob(horizon, factorLayerId, levels, true, job.get(),
-                                                             &prepErr))
+                                                             &prepErr, constraintHorizon))
               {
                 fail(prepErr.isEmpty() ? tr("解释性等值线生成失败") : prepErr);
                 return;

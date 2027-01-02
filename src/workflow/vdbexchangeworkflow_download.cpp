@@ -37,6 +37,7 @@ using namespace paleo::io::vdbrecords;
 // 匿名命名空间里的自由函数拿不到类的 tr()：这里经编排的 tr() 翻译。调用处用 QT_TRANSLATE_NOOP 标出
 // 同一个 context（就是 VdbExchangeWorkflow 的类名），lupdate 才看得见这些串；类改名时两处一起改。
 QString text(const char *source) { return VdbExchangeWorkflow::tr(source); }
+constexpr qint64 kMaxVdbJsonBytes = 256LL * 1024 * 1024; // 入站 JSON 整读解析上限，防 OOM
 
 QString importType(const QString &code) {
   if (code == "VDB_1") return "well_head";
@@ -125,6 +126,7 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error) {
 QString sanitizeInboundWellHeadJson(const QString &rawPath, const QString &fallbackSourceCrs) {
   QFile in(rawPath);
   if (!in.open(QIODevice::ReadOnly)) return rawPath;
+  if (in.size() > kMaxVdbJsonBytes) return rawPath;
   QJsonParseError parseError;
   QJsonDocument doc = QJsonDocument::fromJson(in.readAll(), &parseError);
   if (parseError.error != QJsonParseError::NoError || !doc.isArray()) return rawPath;
@@ -277,6 +279,18 @@ struct FetchOps {
   std::function<void(const QString &, qint64, qint64)> batchBytes;
 };
 
+// 入站暂存文件在整读解析前先过字节闸：超限按 Conversion 失败并删掉暂存文件，避免整读 + DOM 放大。
+bool rejectOversizedInbound(const QString &path, QString *errorType, QString *errorText) {
+  const QFileInfo info(path);
+  const qint64 size = info.size();
+  if (size <= kMaxVdbJsonBytes) return false;
+  QFile::remove(path);
+  *errorType = "Conversion";
+  *errorText = QStringLiteral("VDB 文件过大（%1 字节，上限 %2 字节）：%3")
+                   .arg(size).arg(kMaxVdbJsonBytes).arg(info.fileName());
+  return true;
+}
+
 bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QString &rawPath,
                    const QString &tablePath, const QString &sourceCrs, const QString &targetCrs,
                    const VdbJobContext &context, const FetchOps &ops,
@@ -307,6 +321,7 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
     staged->path = rawPath; staged->importType = "seismic";
     return true;
   }
+  if (rejectOversizedInbound(rawPath, errorType, errorText)) return false;
   if (paleo::io::vdbprops::isVdbWellPropertyCode(resource.typeCode)) {
     const auto parsed = paleo::io::vdbprops::readPropertyTableFile(rawPath, resource.typeCode);
     if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }

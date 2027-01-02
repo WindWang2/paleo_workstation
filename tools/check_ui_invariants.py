@@ -102,13 +102,18 @@ def scan(root: Path):
     for path in files:
         rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
+        # #420 口径：qss-hex 与 motion/gl-dpr 同款先剥注释（保留换行与偏移）——
+        # 注释里提及 setStyleSheet(...) 示例不算违规。
+        stripped = CPP_COMMENT_RE.sub(
+            lambda m: "".join("\n" if c == "\n" else " " for c in m.group()),
+            text)
         # setStyleSheet(...) 实参可能跨行——先按语句聚合到调用起始行。
-        for m in re.finditer(r"setStyleSheet\s*\(", text):
-            start = text.count("\n", 0, m.start()) + 1
+        for m in re.finditer(r"setStyleSheet\s*\(", stripped):
+            start = stripped.count("\n", 0, m.start()) + 1
             # E-8（full-audit-20261021）：实参全文参与扫描（不再截 400 字符
             # 窗口）——长样式表（本仓 ribbon/qss 面偏长）尾部 hex 与括号
             # 配对截断点落在窗口外时静默漏检。
-            window = text[m.end():]
+            window = stripped[m.end():]
             # 截到平衡右括号（近似：下一个未配对的 ')'）。
             depth, cut = 1, 0
             for ch in window:
@@ -127,10 +132,7 @@ def scan(root: Path):
         if path.suffix in CPP_TU_EXTENSIONS and rel not in EXEMPT_FILES:
             violations.extend(scan_resizegl_dpr(text, rel))
         # #420：motion 规则与 gl-dpr 同口径剥注释——注释里提及
-        # QPropertyAnimation 等词不算违规。剥除时保留换行维持行号。
-        stripped = CPP_COMMENT_RE.sub(
-            lambda m: "".join("\n" if c == "\n" else " " for c in m.group()),
-            text)
+        # QPropertyAnimation 等词不算违规（stripped 已保留换行维持行号）。
         for i, line in enumerate(stripped.splitlines(), 1):
             if "setAnimated(true)" in line or any(t in line for t in MOTION_TOKENS):
                 violations.append((f"{rel}:motion", f"{rel}:{i}"))
@@ -148,6 +150,7 @@ def selftest():
         (fake / "ok.cpp").write_text(
             'l->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());\n'
             'c.setPen(QPen(QColor("#DFE5EC"), 1.0));  // 数据符号色不在规则面\n'
+            '// 注释里提及 setStyleSheet("color: #ff0000") 不算违规\n'
             'void V::resizeGL(int w, int h) {\n'
             '    glViewport(0, 0, qRound(w * devicePixelRatioF()),\n'
             '              qRound(h * devicePixelRatioF()));\n'

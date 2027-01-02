@@ -29,7 +29,12 @@ QString trText(const char *text) {
   return QCoreApplication::translate("OfficeDocumentReader", text);
 }
 
-QString computeFileSha256(const QString &path, QString *error) {
+bool isCancelled(const std::function<bool()> &cancelled) {
+  return cancelled && cancelled();
+}
+
+QString computeFileSha256(const QString &path, QString *error,
+                          const std::function<bool()> &cancelled) {
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly)) {
     if (error)
@@ -38,6 +43,8 @@ QString computeFileSha256(const QString &path, QString *error) {
   }
   QCryptographicHash hash(QCryptographicHash::Sha256);
   while (!f.atEnd()) {
+    if (isCancelled(cancelled))
+      return {};
     const QByteArray chunk = f.read(1024 * 1024);
     if (f.error() != QFile::NoError) {
       if (error)
@@ -112,7 +119,8 @@ QStringList parseDelimitedLine(const QString &src, QChar delim, int *pos) {
   return row;
 }
 
-void readCsvDocument(const QString &path, QChar delim, ReadResult &out) {
+void readCsvDocument(const QString &path, QChar delim, ReadResult &out,
+                     const std::function<bool()> &cancelled) {
   out.kind = DocKind::Spreadsheet;
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly)) {
@@ -131,6 +139,10 @@ void readCsvDocument(const QString &path, QChar delim, ReadResult &out) {
   int pos = 0;
   bool gotHeader = false;
   while (pos < text.size()) {
+    if (isCancelled(cancelled)) {
+      out.error = trText("已取消");
+      return;
+    }
     const QStringList row = parseDelimitedLine(text, delim, &pos);
     const bool allEmpty = std::all_of(row.cbegin(), row.cend(),
                                       [](const QString &c) { return c.trimmed().isEmpty(); });
@@ -157,9 +169,18 @@ void readCsvDocument(const QString &path, QChar delim, ReadResult &out) {
   out.ok = true;
 }
 
-void readXlsxDocument(const QString &path, ReadResult &out) {
+void readXlsxDocument(const QString &path, ReadResult &out,
+                      const std::function<bool()> &cancelled) {
   out.kind = DocKind::Spreadsheet;
+  if (isCancelled(cancelled)) {
+    out.error = trText("已取消");
+    return;
+  }
   const paleo::io::WorkbookReadResult wb = paleo::io::readWorkbook(path);
+  if (isCancelled(cancelled)) {
+    out.error = trText("已取消");
+    return;
+  }
   if (!wb.ok) {
     out.error = wb.error.isEmpty() ? trText("无法解析 XLSX 工作簿") : wb.error;
     return;
@@ -169,6 +190,10 @@ void readXlsxDocument(const QString &path, ReadResult &out) {
   if (wb.sheets.size() > kMaxSheets)
     out.issues.append(trText("工作簿超过 %1 张工作表，仅显示前 %1 张").arg(kMaxSheets));
   for (int i = 0; i < count; ++i) {
+    if (isCancelled(cancelled)) {
+      out.error = trText("已取消");
+      return;
+    }
     const auto &src = wb.sheets.at(i);
     SheetData dst;
     dst.name = src.name;
@@ -204,8 +229,13 @@ int parseHeadingLevel(const QString &styleVal) {
   return m.hasMatch() ? m.captured(1).toInt() : 0;
 }
 
-void readDocxDocument(const QString &path, ReadResult &out) {
+void readDocxDocument(const QString &path, ReadResult &out,
+                      const std::function<bool()> &cancelled) {
   out.kind = DocKind::Docx;
+  if (isCancelled(cancelled)) {
+    out.error = trText("已取消");
+    return;
+  }
   QString zipErr;
   const QByteArray archive = paleo::io::zipReadArchive(path, &zipErr);
   if (archive.isEmpty()) {
@@ -266,6 +296,10 @@ void readDocxDocument(const QString &path, ReadResult &out) {
   };
 
   while (!r.atEnd() && !truncated) {
+    if (isCancelled(cancelled)) {
+      out.error = trText("已取消");
+      return;
+    }
     const auto tok = r.readNext();
     if (tok == QXmlStreamReader::Invalid) {
       out.error = trText("DOCX XML 解析失败：%1").arg(r.errorString());
@@ -321,8 +355,13 @@ void readDocxDocument(const QString &path, ReadResult &out) {
   out.ok = true;
 }
 
-void readPptxDocument(const QString &path, ReadResult &out) {
+void readPptxDocument(const QString &path, ReadResult &out,
+                      const std::function<bool()> &cancelled) {
   out.kind = DocKind::Pptx;
+  if (isCancelled(cancelled)) {
+    out.error = trText("已取消");
+    return;
+  }
   QString zipErr;
   const QByteArray archive = paleo::io::zipReadArchive(path, &zipErr);
   if (archive.isEmpty()) {
@@ -346,6 +385,10 @@ void readPptxDocument(const QString &path, ReadResult &out) {
 
   bool truncated = false;
   for (const auto &pair : std::as_const(slideEntries)) {
+    if (isCancelled(cancelled)) {
+      out.error = trText("已取消");
+      return;
+    }
     if (pair.second.uncompressedSize > std::uint64_t(kMaxXmlBytes)) {
       out.issues.append(trText("第 %1 张幻灯片 XML 过大，已跳过").arg(pair.first));
       continue;
@@ -365,6 +408,10 @@ void readPptxDocument(const QString &path, ReadResult &out) {
     bool inPara = false;
     QString para;
     while (!r.atEnd() && !truncated) {
+      if (isCancelled(cancelled)) {
+        out.error = trText("已取消");
+        return;
+      }
       const auto tok = r.readNext();
       if (tok == QXmlStreamReader::Invalid) {
         out.issues.append(trText("第 %1 张幻灯片 XML 损坏").arg(pair.first));
@@ -445,9 +492,14 @@ QString kindDisplayName(DocKind kind, const QString &suffix) {
   }
 }
 
-ReadResult readDocument(const QString &path, const QString &expectedSha) {
+ReadResult readDocument(const QString &path, const QString &expectedSha,
+                        const std::function<bool()> &cancelled) {
   ReadResult out;
   out.path = path;
+  if (isCancelled(cancelled)) {
+    out.error = trText("已取消");
+    return out;
+  }
   const QFileInfo fi(path);
   out.fileName = fi.fileName();
   out.suffix = fi.suffix().toLower();
@@ -462,7 +514,11 @@ ReadResult readDocument(const QString &path, const QString &expectedSha) {
   if (!expected.isEmpty()) {
     out.shaChecked = true;
     QString hashErr;
-    out.sha256 = computeFileSha256(path, &hashErr);
+    out.sha256 = computeFileSha256(path, &hashErr, cancelled);
+    if (isCancelled(cancelled)) {
+      out.error = trText("已取消");
+      return out;
+    }
     if (out.sha256.isEmpty()) {
       out.shaMatched = false;
       out.error = trText("无法校验文件 SHA-256：%1").arg(hashErr);
@@ -479,15 +535,15 @@ ReadResult readDocument(const QString &path, const QString &expectedSha) {
     out.kind = DocKind::Pdf;
     out.ok = true;
   } else if (out.suffix == QLatin1String("xlsx")) {
-    readXlsxDocument(path, out);
+    readXlsxDocument(path, out, cancelled);
   } else if (out.suffix == QLatin1String("csv")) {
-    readCsvDocument(path, QLatin1Char(','), out);
+    readCsvDocument(path, QLatin1Char(','), out, cancelled);
   } else if (out.suffix == QLatin1String("tsv")) {
-    readCsvDocument(path, QLatin1Char('\t'), out);
+    readCsvDocument(path, QLatin1Char('\t'), out, cancelled);
   } else if (out.suffix == QLatin1String("docx")) {
-    readDocxDocument(path, out);
+    readDocxDocument(path, out, cancelled);
   } else if (out.suffix == QLatin1String("pptx")) {
-    readPptxDocument(path, out);
+    readPptxDocument(path, out, cancelled);
   } else if (out.suffix == QLatin1String("doc") || out.suffix == QLatin1String("xls") ||
              out.suffix == QLatin1String("ppt")) {
     out.kind = DocKind::LegacyBinary;

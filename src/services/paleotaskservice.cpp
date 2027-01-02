@@ -265,7 +265,7 @@ void PaleoTask::applyProgress(qint64 done, qint64 total)
     m_etaSamples.emplace_back(now, done);
   }
   while (m_etaSamples.size() > 2 &&
-         now - m_etaSamples.front().first > 60000)
+         now - m_etaSamples.front().first > kEtaWindowMs)
     m_etaSamples.pop_front();
   if (m_etaSamples.size() >= 2)
   {

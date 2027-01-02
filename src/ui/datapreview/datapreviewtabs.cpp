@@ -421,13 +421,16 @@ void DataPreviewTabs::setProject(QgsProject *project)
   // 打开）；激活式重建会切当前页，恢复回原选中避免工程打开顺带抢焦。
   if (project && m_pageOfAsset.contains(QStringLiteral("survey_area")))
     QTimer::singleShot(0, this, [this] {
-      // QPointer：当前页若就是被重建的测区页会随删除自动置空——
-      // 跳过恢复，新页保持当前；其他页则指针仍有效，可安全恢复。
+      // 当前页若就是被重建的测区页，旧页只 deleteLater，QPointer 不会立即
+      // 置空：按 key 跳过恢复，新页保持当前；其他页确认仍在标签栏后再恢复。
       const QPointer<QWidget> keep = currentPageWidget();
       const QString keepKey = currentAssetKey();
       openSurveyArea();
-      if (keep)
-        focusPage(keepKey, keep);
+      if (!keep || keepKey == QLatin1String("survey_area"))
+        return;
+      if (!m_documents && m_tabs->indexOf(keep) < 0)
+        return;
+      focusPage(keepKey, keep);
     });
 }
 

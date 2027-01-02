@@ -104,6 +104,7 @@ public:
 
   bool hasView(const QString &id) const;
   QStringList viewIds() const;
+  QStringList openedViewIds() const;
   QString focusedViewId() const;
   QWidget *viewContent(const QString &id) const;
   DockViewState viewState(const QString &id) const;

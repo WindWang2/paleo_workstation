@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 #include "catalog/datacatalog.h"
 #include "io/lasparser.h"
@@ -450,37 +451,41 @@ void TestPetroPhysBatch::testProgressMonotonic()
   PaleoTaskService tasks(&store);
   PetroPhysTaskService svc(&tasks, &store);
 
-  QVector<int> percents;
-  bool done = false;
-  PetroPhysTaskService::BatchResult batch;
+  struct ProgressState
+  {
+    QVector<int> percents;
+    bool done = false;
+    PetroPhysTaskService::BatchResult batch;
+  };
+  auto state = std::make_shared<ProgressState>();
   PaleoTask *task = svc.startBatch(r, nullptr, QString(),
-                                   [&](bool, const PetroPhysTaskService::BatchResult &res)
+                                   [state](bool, const PetroPhysTaskService::BatchResult &res)
                                    {
-                                     done = true;
-                                     batch = res;
+                                     state->done = true;
+                                     state->batch = res;
                                    });
   QVERIFY(task);
-  QObject::connect(task, &PaleoTask::changed, [&]()
+  QObject::connect(task, &PaleoTask::changed, [state, task]()
   {
-    percents.append(task->percent());
+    state->percents.append(task->percent());
     QVERIFY2(task->bytesDone() >= 0, "bytes known");
   });
   QSignalSpy finishedSpy(task, &PaleoTask::finished);
   QVERIFY(finishedSpy.wait(60000));
-  QVERIFY(done);
-  QVERIFY(percents.size() >= 3); // 至少若干次变更
-  for (int i = 1; i < percents.size(); ++i)
-    QVERIFY2(percents.at(i) >= percents.at(i - 1),
+  QVERIFY(state->done);
+  QVERIFY(state->percents.size() >= 3); // 至少若干次变更
+  for (int i = 1; i < state->percents.size(); ++i)
+    QVERIFY2(state->percents.at(i) >= state->percents.at(i - 1),
              qPrintable(QString("percent regressed: %1 -> %2")
-                            .arg(percents.at(i - 1))
-                            .arg(percents.at(i))));
+                            .arg(state->percents.at(i - 1))
+                            .arg(state->percents.at(i))));
   QCOMPARE(task->state(), PaleoTask::State::Succeeded);
   QCOMPARE(task->percent(), 100);
-  QVERIFY(batch.ok);
-  QCOMPARE(batch.wells.size(), 6);
-  QCOMPARE(batch.succeeded, 6);
-  QCOMPARE(batch.failed, 0);
-  for (const auto &w : batch.wells)
+  QVERIFY(state->batch.ok);
+  QCOMPARE(state->batch.wells.size(), 6);
+  QCOMPARE(state->batch.succeeded, 6);
+  QCOMPARE(state->batch.failed, 0);
+  for (const auto &w : state->batch.wells)
     QVERIFY2(w.ok, qPrintable(w.error));
 }
 

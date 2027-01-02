@@ -43,8 +43,6 @@ private:
 
   paleo::host::IPaleoAppContext *m_app = nullptr;
   QPointer<PythonConsoleController> m_pythonConsole;
-  bool m_hasLocalOnnx = false;
-  bool m_projectReadOnly = false;
   std::unordered_map<QWidget *, WindowAttachment> m_attachments;
 };
 

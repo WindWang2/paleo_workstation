@@ -389,7 +389,8 @@ void matchCycleBucket(const WellInterpretation &left, const WellInterpretation &
     alignment = cw::orderedIntervalMatches(leftIv, rightIv, *leftBank, *rightBank,
                                            ctx.request->minimumScore);
     matchMethodTag = QStringLiteral("feature_dp");
-  } else if (ctx.request->method != StratigraphyCrosswellMethod::FeatureSimilarity) {
+  } else {
+    // 显式特征匹配遇缺 GR（任一侧无 FeatureBank）时按预检口径退化为序位匹配，不静默跳过。
     const std::size_t count = std::min(leftRows.size(), rightRows.size());
     for (std::size_t i = 0; i < count; ++i) {
       double score = 1.0;
@@ -405,8 +406,6 @@ void matchCycleBucket(const WellInterpretation &left, const WellInterpretation &
     for (std::size_t i = count; i < rightRows.size(); ++i)
       alignment.skippedRight.push_back(int(i));
     matchMethodTag = QStringLiteral("top_down");
-  } else {
-    return;
   }
 
   for (int li : alignment.skippedLeft)
@@ -599,7 +598,8 @@ QJsonObject executeCorrelateMultiWells(const std::string &modelPath,
     doc.created = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toStdString();
 
   std::vector<WellInfoRecord> wellInfos;
-  service.listWellInfos(wellInfos, err);
+  if (!service.listWellInfos(wellInfos, err))
+    throw std::runtime_error(err.empty() ? std::string("读取井信息失败") : err);
   prepareCrosswellWells(service, wellInfos, initialIds, request, preferred, cancel, doc);
 
   QList<qlonglong> orderedIds = initialIds;
@@ -772,8 +772,9 @@ StratigraphyCrosswellPreflight StratigraphyWorkflow::preflightCrosswell(
   std::string err;
   const bool dbOk = !d->path.isEmpty() && service.openProjectReadOnly(d->path.toStdString(), err);
   std::vector<WellInfoRecord> wellInfos;
-  if (dbOk)
-    service.listWellInfos(wellInfos, err);
+  QString wellInfoError;
+  if (dbOk && !service.listWellInfos(wellInfos, err))
+    wellInfoError = err.empty() ? QStringLiteral("井信息读取失败") : QString::fromStdString(err);
 
   std::vector<cw::SpatialWell> spatial;
   bool allHaveCoords = true;
@@ -890,6 +891,8 @@ StratigraphyCrosswellPreflight StratigraphyWorkflow::preflightCrosswell(
                     .arg(out.cycleWellCount)
                     .arg(out.horizonWellCount)
                     .arg(out.existingManualLinks);
+  if (!wellInfoError.isEmpty())
+    out.summary += QStringLiteral(" · 井信息读取失败：%1").arg(wellInfoError);
   return out;
 }
 

@@ -396,7 +396,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
 
   // 2. 三维立体 (3D)
   auto *panel3d = new seismic::Seismic3DViewPanel(modeTabs);
-  panel3d->setProperty("fullPrecisionAfterIndex", true); panel3d->setObjectName(QStringLiteral("seismic3DPanel"));
+  panel3d->setTimeOriginMs(survey.startTimeMs); panel3d->setProperty("fullPrecisionAfterIndex", true); panel3d->setObjectName(QStringLiteral("seismic3DPanel"));
   attach3dPopOutButton(this, panel3d, assetId);
   modeTabs->addTab(panel3d, tr("三维立体 (3D)"));
 

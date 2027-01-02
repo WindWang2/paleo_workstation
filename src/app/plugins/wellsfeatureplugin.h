@@ -40,7 +40,6 @@ private:
   };
 
   paleo::host::IPaleoAppContext *m_app = nullptr;
-  bool m_projectReadOnly = false;
   std::unordered_map<QWidget *, WindowAttachment> m_attachments;
 };
 

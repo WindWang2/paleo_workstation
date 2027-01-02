@@ -23,10 +23,20 @@ void SeismicSectionDockWidget::setInterpretationCatalog(DataCatalog *catalog,
                                                         const QString &assetId,
                                                         const QString &versionId,
                                                         const QString &outputDir) {
+    const bool changed = m_catalog != catalog || m_catalogAssetId != assetId ||
+                         m_catalogVersionId != versionId || m_interpretationDir != outputDir;
     m_catalog = catalog;
     m_catalogAssetId = assetId;
     m_catalogVersionId = versionId;
     m_interpretationDir = outputDir;
+    if (!changed)
+        return;
+    // 换绑目录/资产/版本后旧属性结果不再对应当前体：清空可登记态，防错配登记。
+    m_lastAttrResult = {};
+    m_lastAttrParams = {};
+    m_lastAttrSourcePath.clear();
+    if (m_attrPanel)
+        m_attrPanel->clearResult();
 }
 
 // #236：工程边界复位（resetProjectScopedState 调）——旧工程的解释态全部

@@ -171,8 +171,11 @@ void drawAnnotationTable(QPainter &p,
 
   int row = 0;
   const int maxRows = std::max(1, static_cast<int>((box.height() - rowH) / rowH));
+  const int totalRows = static_cast<int>(sec.markers.size() + sec.zones.size());
+  const bool truncated = totalRows > maxRows;
+  const int dataRows = truncated ? std::max(0, maxRows - 1) : maxRows;
   auto drawRow = [&](const QStringList &vals) {
-    if (row >= maxRows) return;
+    if (row >= dataRows) return;
     const double y = box.top() + rowH * (row + 1);
     p.setPen(QPen(tok.border, 0.6));
     p.drawLine(QPointF(box.left(), y), QPointF(box.right(), y));
@@ -199,10 +202,20 @@ void drawAnnotationTable(QPainter &p,
                  : QStringLiteral("—"),
              QStringLiteral("—"), QStringLiteral("—"), z.note});
   }
-  if (row == 0) {
+  if (!truncated && row == 0) {
     p.setPen(tok.textMuted);
     p.drawText(box.adjusted(0, rowH, 0, 0), Qt::AlignCenter,
                QCoreApplication::translate("SeismicSectionS4", "当前剖面暂无点位或区间标注"));
+  }
+  if (truncated) {
+    const double y = box.top() + rowH * (row + 1);
+    p.setPen(QPen(tok.border, 0.6));
+    p.drawLine(QPointF(box.left(), y), QPointF(box.right(), y));
+    p.setPen(tok.textMuted);
+    p.drawText(QRectF(box.left() + 6.0, y, box.width() - 12.0, rowH),
+               Qt::AlignVCenter | Qt::AlignLeft,
+               QCoreApplication::translate("SeismicSectionS4", "……另有 %1 个未列出")
+                   .arg(totalRows - dataRows));
   }
   p.restore();
 }

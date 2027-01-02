@@ -323,8 +323,8 @@ int main(int argc, char *argv[])
   if (!ctx.ready())
   {
     startup.reset();
-    std::fprintf(stderr, "paleo: QgisRuntime::initialize failed for prefix '%s'\n",
-                 qPrintable(qgisPrefix));
+    CrashReport::clearRunningFlag();
+    std::fprintf(stderr, "paleo: QgisRuntime::initialize failed for prefix '%s'\n", qPrintable(qgisPrefix));
     return 1;
   }
 

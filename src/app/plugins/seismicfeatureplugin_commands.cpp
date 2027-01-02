@@ -44,12 +44,13 @@ seismic::SeismicSectionCanvas *sectionCanvasFor(
     QWidget *mw, paleo::seismicobj::SeismicSectionObjectController *ctl,
     const QString &sectionId) {
   if (!mw || sectionId.isEmpty()) return nullptr;
-  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+  for (auto *view : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+           mw, QStringLiteral("seismicSectionView"))) {
     if (view && view->sectionId() == sectionId && view->canvas()) return view->canvas();
   }
   if (ctl && ctl->activeSectionId() == sectionId) {
-    if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(
-            QStringLiteral("seismicSectionDock")))
+    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+            mw, QStringLiteral("seismicSectionDock")))
       return dock->canvas();
   }
   return nullptr;

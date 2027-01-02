@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <tuple>
 #include <vector>
 
@@ -963,9 +964,9 @@ private slots:
     const auto probe=service.probePagedWorkspace(sf3p);
     if(probe.complete){transcodeDone=true;transcodeOk=true;}
     else {
-      int reported=0;auto* task=service.startPagedTranscodeDetailed(path,sf3p,true,[&](bool ok,const auto&,const auto& error){transcodeDone=true;transcodeOk=ok;transcodeError=error;},
+      auto reported=std::make_shared<int>(0);auto* task=service.startPagedTranscodeDetailed(path,sf3p,true,[&](bool ok,const auto&,const auto& error){transcodeDone=true;transcodeOk=ok;transcodeError=error;},
         [](const seismic::SeismicTranscodeReport& report){qInfo()<<report.summaryLine();});
-      QVERIFY(task);connect(task,&PaleoTask::changed,this,[&]{const int percent=task->percent();if(percent>=reported+10){reported=percent;qInfo()<<"real sf3p transcode percent"<<percent;}});
+      QVERIFY(task);connect(task,&PaleoTask::changed,this,[reported,task]{const int percent=task->percent();if(percent>=*reported+10){*reported=percent;qInfo()<<"real sf3p transcode percent"<<percent;}});
     }
     QTRY_VERIFY_WITH_TIMEOUT(transcodeDone,86400000);QVERIFY2(transcodeOk,qPrintable(transcodeError));
     std::vector<seismic::SeismicTimeTile> tiles;bool done=false,readOk=false;QString readError;std::shared_ptr<const seismic::SgySliceImage> full;

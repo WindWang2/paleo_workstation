@@ -15,6 +15,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <cmath>
 
 using namespace paleo::pagesinternal;
 
@@ -78,7 +79,13 @@ void PredictPage::setupSeismicMaskChrome(QVBoxLayout *lay)
   v->addLayout(paleo::ui::makeCompactActionRow({pub}));
   connect(pub, &QPushButton::clicked, this, [this] {
     QVariantMap params;
-    collectSeismicMaskParams(&params);
+    const paleo::VoidResult maskResult = collectSeismicMaskParams(&params);
+    if (!maskResult)
+    {
+      if (auto *status = child<QLabel>(this, "statusLabel"))
+        status->setText(maskResult.message());
+      return;
+    }
     if (params.value(QStringLiteral("seismicScope")).toString() != QLatin1String("interval"))
     {
       if (auto *status = child<QLabel>(this, "statusLabel"))
@@ -141,14 +148,14 @@ bool PredictPage::selectPredictionType(const QString &typeId)
   return true;
 }
 
-void PredictPage::collectSeismicMaskParams(QVariantMap *params)
+paleo::VoidResult PredictPage::collectSeismicMaskParams(QVariantMap *params)
 {
   if (!params)
-    return;
+    return paleo::VoidResult::ok({});
   if (auto *types = child<QComboBox>(this, "predictTypeCombo"))
   {
     if (types->currentData().toString() != QLatin1String("seismic_facies"))
-      return;
+      return paleo::VoidResult::ok({});
   }
   if (auto *scope = child<QComboBox>(this, "seismicScopeCombo"))
     params->insert(QStringLiteral("seismicScope"), scope->currentData());
@@ -158,21 +165,36 @@ void PredictPage::collectSeismicMaskParams(QVariantMap *params)
     params->insert(QStringLiteral("seismicAlsoBindSlices"), also->isChecked());
   if (auto *votes = child<QPlainTextEdit>(this, "seismicVotesEdit"))
   {
-    QVariantList list;
-    const QStringList lines = votes->toPlainText().split(QChar('\n'), Qt::SkipEmptyParts);
-    for (QString line : lines)
+    // 切片投票只服务 Interval 聚合；非 Interval 范围该编辑框禁用，不校验。
+    if (params->value(QStringLiteral("seismicScope")).toString() ==
+        QLatin1String("interval"))
     {
-      line = line.trimmed();
-      if (line.isEmpty() || line.startsWith(QChar('#')))
-        continue;
-      const QStringList parts = line.split(QChar(','), Qt::SkipEmptyParts);
-      if (parts.size() < 1)
-        continue;
-      QVariantMap vote;
-      vote.insert(QStringLiteral("classCode"), parts.at(0).trimmed().toInt());
-      vote.insert(QStringLiteral("weight"), parts.size() >= 2 ? parts.at(1).trimmed().toDouble() : 1.0);
-      list.append(vote);
+      QVariantList list;
+      const QStringList lines = votes->toPlainText().split(QChar('\n'));
+      for (QString line : lines)
+      {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QChar('#')))
+          continue;
+        const QStringList parts = line.split(QChar(','));
+        bool classOk = false, weightOk = true;
+        const int classCode = parts.at(0).trimmed().toInt(&classOk);
+        double weight = 1.0;
+        if (parts.size() == 2)
+          weight = parts.at(1).trimmed().toDouble(&weightOk);
+        else if (parts.size() > 2)
+          classOk = false; // 逗号错位/空字段（如 "3,,5"）不得改义
+        if (!classOk || classCode <= 0 || !weightOk ||
+            !std::isfinite(weight) || weight <= 0)
+          return paleo::VoidResult::error(QStringLiteral("predict.invalid_seismic_vote"),
+                                          tr("参数非法") + QStringLiteral("：") + line);
+        QVariantMap vote;
+        vote.insert(QStringLiteral("classCode"), classCode);
+        vote.insert(QStringLiteral("weight"), weight);
+        list.append(vote);
+      }
+      params->insert(QStringLiteral("seismicSliceVotes"), list);
     }
-    params->insert(QStringLiteral("seismicSliceVotes"), list);
   }
+  return paleo::VoidResult::ok({});
 }

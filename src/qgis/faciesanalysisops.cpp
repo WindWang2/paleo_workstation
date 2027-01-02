@@ -219,6 +219,12 @@ paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
       }
       raster->setCrs(rasterCrs);
     }
+    QgsRasterDataProvider *rasterProvider = raster ? raster->dataProvider() : nullptr;
+    const bool hasSourceNoData = rasterProvider && rasterProvider->sourceHasNoDataValue(1) &&
+                                 rasterProvider->useSourceNoDataValue(1);
+    const double sourceNoData = hasSourceNoData ? rasterProvider->sourceNoDataValue(1) : 0.0;
+    const QgsRasterRangeList userNoData =
+        rasterProvider ? rasterProvider->userNoDataValues(1) : QgsRasterRangeList();
     QVector<paleo::facies::ConsistencySample> samples;
     QgsFeatureIterator it = wellSource->getFeatures();
     QgsFeature f;
@@ -266,10 +272,15 @@ paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
             QStringLiteral("mapping_operation_failed"),
             QCoreApplication::translate("MappingWorkbench", "井点坐标转换结果无效"), ctx);
       }
-      if (raster && raster->dataProvider()) {
+      if (rasterProvider) {
         bool valid = false;
-        const double v = raster->dataProvider()->sample(pt, 1, &valid);
-        if (valid && std::isfinite(v)) {
+        const double v = rasterProvider->sample(pt, 1, &valid);
+        // sample() 的 ok 只承诺越界/band 非法，nodata 像元仍返回哨兵且
+        // ok=true；需按源 nodata 与用户 nodata 区间自行屏蔽（与
+        // composeattribution/previewrasteranalysis 同口径）。
+        const bool noData = (hasSourceNoData && v == sourceNoData) ||
+                            QgsRasterRange::contains(v, userNoData);
+        if (valid && std::isfinite(v) && !noData) {
           s.seismicCode = static_cast<int>(std::lround(v));
         }
       } else if (polygonSource) {

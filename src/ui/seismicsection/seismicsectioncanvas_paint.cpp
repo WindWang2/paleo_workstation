@@ -495,7 +495,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
     }
     // 断层：实线段（存档的按剖面匹配）+ 草稿虚线
     p.setBrush(Qt::NoBrush);
-    for (const SeismicFaultSegment &seg : m_faultOverlays) { if (!m_showFaults) break;
+    for (const SeismicFaultSegment &seg : m_faultOverlays) { if (!m_showFaults || !hasData()) break;
         if (!m_sectionRef.valid || seg.sectionType != m_sectionRef.type ||
             seg.sectionIndex != m_sectionRef.index)
             continue;
@@ -517,7 +517,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
     }
     // FaultSet 断层棒（goal/fault-interpretation）：剖面身份已在 dock 侧
     // 过滤；选中断层加白色 halo（拾取点白描边同款视觉语言）+ 线宽提亮。
-    for (const FaultStickDisplay &stick : m_faultStickOverlays) { if (!m_showFaults) break;
+    for (const FaultStickDisplay &stick : m_faultStickOverlays) { if (!m_showFaults || !hasData()) break;
         QPolygonF poly;
         for (const auto &pt : stick.points)
             if (const double twt = faultStickTwt(*this, stick, pt.second); std::isfinite(twt))
@@ -534,7 +534,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         p.drawPolyline(poly);
     }
     // 断面交线：#F29900 虚线（DESIGN warning，派生结果待复核），叠在拾取棒之上。
-    if (m_showFaults && m_faultSurfaceCut.visible && m_faultSurfaceCut.points.size() >= 2) {
+    if (m_showFaults && hasData() && m_faultSurfaceCut.visible && m_faultSurfaceCut.points.size() >= 2) {
         QPolygonF cut;
         for (const auto &pt : m_faultSurfaceCut.points)
             cut.append(QPointF(traceToPixelX(pt.first * std::max(1, m_traces - 1)), timeToPixelY(pt.second)));

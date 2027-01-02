@@ -39,7 +39,11 @@ QSet<QString> readRecycledAssetIds( const QString &projectDir )
   QFile f( QDir( projectDir ).filePath( QStringLiteral( "artifacts/metadata/recycle_bin.json" ) ) );
   if ( !f.open( QIODevice::ReadOnly ) )
     return out;
-  const QJsonObject root = QJsonDocument::fromJson( f.readAll() ).object();
+  constexpr qint64 kMaxRecycleBinJsonBytes = 16 * 1024 * 1024;
+  const QByteArray raw = f.read( kMaxRecycleBinJsonBytes + 1 );
+  if ( raw.size() > kMaxRecycleBinJsonBytes )
+    return out;
+  const QJsonObject root = QJsonDocument::fromJson( raw ).object();
   for ( const QJsonValue &v : root.value( QStringLiteral( "removed" ) ).toArray() )
     out.insert( v.toObject().value( QStringLiteral( "assetId" ) ).toString() );
   return out;

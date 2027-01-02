@@ -38,6 +38,8 @@
 #include <QEvent>
 #include <QSizePolicy>
 
+#include <cmath>
+
 namespace {
 // #846：解释/属性/反演面板是单行宽控件条，直接进 mainLay 会把整行最小宽
 // (≥745px) 变成 dock 最小宽。与顶部工具行一样包进 PaleoToolRow（横向滚动、
@@ -120,7 +122,8 @@ bool parseSectionGainCurve(const QString &text, std::vector<SectionGainNode> &no
         bool okG = false;
         const double t = parts.size() == 2 ? parts[0].toDouble(&okT) : 0.0;
         const double g = parts.size() == 2 ? parts[1].toDouble(&okG) : 0.0;
-        if (parts.size() == 2 && okT && okG && g >= 0.01 && g <= 100.0)
+        if (parts.size() == 2 && okT && okG && std::isfinite(t) && std::isfinite(g) &&
+            g >= 0.01 && g <= 100.0)
             nodes.push_back({t, g});
         else
             ++skipped;

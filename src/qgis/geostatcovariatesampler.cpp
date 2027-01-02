@@ -88,6 +88,12 @@ bool sampleCovariateRaster( QgsRasterLayer *raster,
   QgsRasterDataProvider *provider = raster->dataProvider();
   const bool hasNoData = provider->sourceHasNoDataValue( 1 ) && provider->useSourceNoDataValue( 1 );
   const double noDataValue = hasNoData ? provider->sourceNoDataValue( 1 ) : 0.0;
+  // #165：Float32 波段经 provider->sample 返回 (double)(float) 像元，元数据
+  // double nodata 需先钳到 float 再比。
+  const double noDataCmp =
+      ( hasNoData && provider->dataType( 1 ) == Qgis::DataType::Float32 )
+          ? static_cast<double>( static_cast<float>( noDataValue ) )
+          : noDataValue;
   const QgsRectangle extent = raster->extent();
   values->clear();
   values->reserve( points.size() );
@@ -141,7 +147,7 @@ bool sampleCovariateRaster( QgsRasterLayer *raster,
       values->push_back( std::numeric_limits<double>::quiet_NaN() );
       continue;
     }
-    if ( hasNoData && value == noDataValue )
+    if ( hasNoData && value == noDataCmp )
     {
       if ( diagnostics )
         ++diagnostics->nodata;

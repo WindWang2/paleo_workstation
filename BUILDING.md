@@ -207,25 +207,12 @@ Windows 二进制路线使用逐归档校验的 OSGeo4W 离线锁。依赖变更
 Qt6（体积与构建时长，
 superbuild 明示禁止 qt-everywhere 整块编译；走发行版或 OSGeo4W 同源）、
 编译器工具链与构建依赖（flex/bison/nasm/python3）、glibc（宿主 ABI，构建设最低版本）、ONNX Runtime（微软 NuGet 原生库，校验归档大小和 SHA-256，
-与 QGIS 路线正交）。Office 原件使用钉死提交的 **ranuts/document**
-静态编辑页（OnlyOffice WASM，无文档服务器），也不把原件转成 PDF。
-`vendor/fetch-ranuts-document.sh` 把构建结果装到 `vendor/ranuts-document/`（gitignored）。
-该目录是 AGPL-3.0 派生作品，分发应用时必须带上对应源码，并保留编辑器里的 ONLYOFFICE 标识。
-运行时先查 `PALEO_OFFICE_EDITOR`（指向含 `index.html` 的目录），再查应用同目录
-`office-editor/`、`../vendor/ranuts-document/`、`../libexec/office-editor/`。
-主程序只在 `127.0.0.1` 上打开这个目录和当前原件。无 WebEngine 时同一地址交给系统浏览器。
-
-```bash
-# 需要 Node 与 pnpm。产物不入库。
-vendor/fetch-ranuts-document.sh
-```
-
-完整的 `paleo-dev bootstrap` / `paleo-dev.ps1 bootstrap` 会准备这个组件。
-已有组件时，可用 `PALEO_OFFICE_EDITOR` 环境变量或 CMake 参数
-`-DPALEO_OFFICE_EDITOR=<目录>` 指向其所在位置。构建树会接入
-`office-editor/`，安装树把组件放到 `libexec/office-editor/`。
-`cmake --install` 与 Windows 两套便携打包工具在缺少编辑器入口或 JS/WASM
-运行文件时会失败。仅取依赖的 `bootstrap fetch-only` 可供 CI 夹具测试使用。
+与 QGIS 路线正交）。Office 原件自 #1685 起由轻量原生 Qt6 读取预览
+（`src/services/officedocumentreader` + `src/ui/datapreview/officepreviewwidget`，
+支持 pdf/xlsx/csv/tsv/docx/pptx 及旧版二进制文档，不转 PDF、无文档服务器），
+不再需要 `vendor/ranuts-document`、`vendor/fetch-ranuts-document.sh` 或
+`PALEO_OFFICE_EDITOR` 等外部编辑组件；构建与安装不产出 `office-editor` 载荷。
+仅取依赖的 `bootstrap fetch-only` 可供 CI 夹具测试使用。
 
 `vendor/fetch-calligra.sh` 仍可源码构建 Calligra 26.08.2，但 Office 预览不再调用它。
 其消费的 `cmake/CalligraRenderer.cmake` 由该脚本注入 Calligra 构建、本树零引用属有意且无 CI 车道——改动须手跑该脚本验证（见 `cmake/README.md`，#874）。
@@ -276,18 +263,13 @@ Debian 13（glibc 2.41）可走源码路线。低于 2.41 的宿主需要独立�
 
 gitignored 依赖不会随 worktree 出现。本机共享已准备的依赖时，Linux 以主仓
 绝对路径建立 symlink（以下主仓路径按实际位置替换；不要在共享 prefix 中清理
-或重建）。`vendor/ranuts-document`（Office 编辑组件，AGPL-3.0）也在此列——缺它则
-应用内 Office 预览报「组件未安装」（configure 会警告；运行时见
-`<build>/office-editor` 接线）：
+或重建）：
 
 ```bash
 git worktree add ../paleo_workstation-refactor -b refactor/dedup-docs-tests master
 cd ../paleo_workstation-refactor
 ln -s /home/kevin/projects/paleo_workstation/vendor/superbuild/prefix vendor/superbuild/prefix
 ln -s /home/kevin/projects/paleo_workstation/vendor/onnxruntime vendor/onnxruntime
-if [ -d /home/kevin/projects/paleo_workstation/vendor/ranuts-document ]; then
-  ln -s /home/kevin/projects/paleo_workstation/vendor/ranuts-document vendor/ranuts-document
-fi
 if [ -d /home/kevin/projects/paleo_workstation/vendor/prefix ]; then
   ln -s /home/kevin/projects/paleo_workstation/vendor/prefix vendor/prefix
 fi
@@ -308,9 +290,7 @@ pwsh -File scripts/build.ps1 -QgisPrefix C:\src\paleo_workstation\vendor\osgeo4w
 ```
 
 `vendor\onnxruntime` 缺席时本地 AUTO 档不注册 ONNX 推理测试（需要时在 worktree
-内同样准备）；`vendor\ranuts-document` 缺席只有 configure 警告，需要 Office
-预览时在 worktree 内运行 `bash vendor/fetch-ranuts-document.sh --ensure`，不要把
-`PALEO_OFFICE_EDITOR` 指向 worktree 之外。
+内同样准备）。
 
 Git 子模块不随 worktree 出现，另行检出（`vendor/vdb-simulator` 是 VDB 网关契约测试
 用的模拟器，缺它时相关用例明确失败）：
@@ -352,7 +332,7 @@ target 的路径。configure 缓存指向其他前缀时，另用新构建目录
 
 ## Windows OSGeo4W 离线供货
 
-在可联网的机器上运行 `./paleo-dev.ps1 bootstrap fetch-only`，准备 Windows x64 缓存并得到一份已校验的安装树。将 `vendor/cache/osgeo4w-offline`、`vendor/cache/onnxruntime` 和 `vendor/cache/tarballs` 一起复制到离线工作树。最后一个目录须包含 manifest 所列的 Zstd 源码包及 opencl-source.lock.json 所列的 OpenCL-Headers 和 OpenCL-ICD-Loader 源码包，以及下文的 PDAL Arrow 源码缓存。构建还需要按独立 worktree 的约定提供已经准备好的 Office 编辑组件 `vendor/ranuts-document`。使用 PowerShell 重放：
+在可联网的机器上运行 `./paleo-dev.ps1 bootstrap fetch-only`，准备 Windows x64 缓存并得到一份已校验的安装树。将 `vendor/cache/osgeo4w-offline`、`vendor/cache/onnxruntime` 和 `vendor/cache/tarballs` 一起复制到离线工作树。最后一个目录须包含 manifest 所列的 Zstd 源码包及 opencl-source.lock.json 所列的 OpenCL-Headers 和 OpenCL-ICD-Loader 源码包，以及下文的 PDAL Arrow 源码缓存。使用 PowerShell 重放：
 
 ```powershell
 $env:PALEO_VENDOR_OFFLINE = '1'
@@ -433,7 +413,6 @@ $env:PALEO_CMAKE_BUILD_TYPE = 'Release'
 `PALEO_PYTHON` 可指向用于本地测试的宿主解释器。测试串行执行，`PALEO_CTEST_ARGS`
 可限定本地回归范围。`diagdeps <测试目标>` 输出 MSVC 导入表和实际搜索路径。
 `ensure-resources` 从 OSGeo4W 离线缓存校验 `qgis-common` 归档，并用其中的原始 `srs.db` 恢复缺失或损坏的数据库。
-离线 bootstrap 需要预供包含清单内全部文件的 Office 编辑器目录，可用 `PALEO_OFFICE_EDITOR` 指定。
 Linux 源码前缀在 QGIS 安装完成后生成源码构建凭据。旧前缀、源码锁或补丁变更均需使用新的前缀和构建目录，详见 [superbuild](vendor/superbuild/README.md)。
 
 ## 平台 × 版本矩阵
@@ -460,7 +439,7 @@ python tools/package_portable.py --verify-only ./build/paleo-portable
 ```
 
 Linux 打包器先执行 CMake 安装，再收集来自构建前缀的 ELF 闭包、Qt/GIS 插件和
-数据、证书、字体及 Office 组件。需要宿主 `patchelf`、`dpkg-deb` 和 Python 3.11+。
+数据、证书及字体。需要宿主 `patchelf`、`dpkg-deb` 和 Python 3.11+。
 首次缓存证书归档后，可用 `PALEO_VENDOR_OFFLINE=1` 复跑。
 
 ```bash
@@ -547,8 +526,8 @@ layer-marker 全量判违规（by design，防漏网）；脚本同时打印
 只依赖当前部署的 Qt Core/Sql；应用安装及两套 Windows 便携打包脚本均包含它。
 嵌入 Data_service 时即使关闭 `PDS_BUILD_TOOLS` 也须构建此运行组件。组件位于
 主程序同目录，或其 `../libexec/`，不从系统 PATH 查找可执行文件；缺失时快照明确失败。
-父进程通过取消或超时终止私有快照任务，成功后才发布目标文件。Office 编辑组件仍须
-按上文单独接线。组件部署、取消、WAL 快照和旧库不变的回归见 `tst_dataservice_snapshot`。
+父进程通过取消或超时终止私有快照任务，成功后才发布目标文件。组件部署、取消、
+WAL 快照和旧库不变的回归见 `tst_dataservice_snapshot`。
 
 | 现象 | 原因 | 修复 |
 |------|------|------|

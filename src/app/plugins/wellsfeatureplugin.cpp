@@ -32,7 +32,6 @@ QStringList WellsFeaturePlugin::dependsOn() const {
 
 paleo::VoidResult WellsFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
-  m_projectReadOnly = app.isProjectReadOnly();
   return paleo::VoidResult::ok({});
 }
 
@@ -46,18 +45,9 @@ paleo::VoidResult WellsFeaturePlugin::attachWindow(paleo::host::IPaleoShellHost 
   }
 
   WindowAttachment att;
-  m_projectReadOnly = shell.isProjectReadOnly();
 
   const QPointer<WellsFeaturePlugin> self(this);
   const QPointer<QWidget> mwPtr(mw);
-
-  att.shellHookHandles.append(shell.registerProjectResetHook([self]() {
-    if (!self) return;
-  }));
-  att.shellHookHandles.append(shell.registerReadOnlyHook([self](bool readOnly) {
-    if (!self) return;
-    self->m_projectReadOnly = readOnly;
-  }));
 
   shell.bindCommand(
       QStringLiteral("wells.editTops"),
@@ -109,7 +99,6 @@ void WellsFeaturePlugin::shutdown() {
     }
   }
   m_attachments.clear();
-  m_projectReadOnly = false;
   m_app = nullptr;
 }
 

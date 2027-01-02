@@ -19,6 +19,7 @@
 // NS1 里的 setError 调用的是 paleo::workflow_detail::setError（另一组跨 TU 内部
 // 辅助，原先同 TU 可见）；独立成头后必须显式引入。
 #include "workflows_internal.h"
+#include "workflowerrors_internal.h"
 #include "workflows.h"
 #include "../metadata/constraintstore.h"
 #include "../qgis/constraintlayerops.h"
@@ -78,6 +79,12 @@ inline QVariantMap readJsonObject( const QString &path, QString *error )
   if ( !file.open( QIODevice::ReadOnly ) )
   {
     paleo::workflow_detail::setError( error, QStringLiteral( "无法读取 %1" ).arg( path ) );
+    return {};
+  }
+  constexpr qint64 kMaxConstraintJsonBytes = 16 * 1024 * 1024;
+  if ( file.size() > kMaxConstraintJsonBytes )
+  {
+    paleo::workflow_detail::setError( error, QStringLiteral( "JSON 文件过大：%1" ).arg( path ) );
     return {};
   }
   QJsonParseError parseError;
@@ -296,7 +303,17 @@ inline void syncConstraintGeometryViews( QgisLayerService *layers, ConstraintSto
       decl.title = QStringLiteral( "%1 · %2" ).arg( QString::fromUtf8( view.title ), horizon );
       const LayerDeclaration existing = layers->declaration( layerId );
       if ( existing.source != decl.source || existing.title != decl.title )
-        layers->declare( decl );
+      {
+        QString declareError;
+        if ( !layers->declare( decl, &declareError ) )
+        {
+          qWarning() << "[ConstraintWorkflow] constraint geometry view declare failed:"
+                     << layerId << declareError;
+          paleo::workflow_detail::raiseToErrorHub(
+              ErrorHub::Level::Warning, QStringLiteral( "constraint" ),
+              QObject::tr( "图层声明失败 %1：%2" ).arg( layerId, declareError ), QString() );
+        }
+      }
     }
     else if ( !layers->declaration( layerId ).layerId.isEmpty() )
     {

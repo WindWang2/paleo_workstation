@@ -4,6 +4,7 @@
 #include "domain/mappinghorizons.h"
 #include "../catalog/datacatalog.h"
 #include "../services/futuretask.h"
+#include "../services/jobrunner_types.h"
 #include "../services/projectdata.h"
 #include "welltrajectorylayer.h"
 #include <QFile>
@@ -82,9 +83,16 @@ void ProjectLayerRefreshWorkflow::request(DataCatalog *catalog, const QString &d
   connect(watcher, &QFutureWatcherBase::finished, this,
           [this, watcher, generation, sequence, directory, target, stop] {
             const bool cancelled = watcher->future().isCanceled() || stop->load();
-            auto result = !cancelled && watcher->future().resultCount()
-                                  ? watcher->result()
-                                  : PreparedRefresh{};
+            PreparedRefresh result;
+            if (!cancelled) {
+              // worker 异常经 takeFutureResult 转成 warning，不在 GUI 事件
+              // 循环内重抛（GH#1010）。
+              const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+              if (!taken)
+                result.data.warnings << taken.message();
+              else
+                result = taken.value();
+            }
             watcher->deleteLater();
             const bool current=!cancelled && target && target==m_catalog && target->isOpen() &&
               directory==m_directory && sequence==target->mutationSeq() &&

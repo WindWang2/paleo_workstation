@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <set>
 
 namespace paleo::vdb {
 namespace {
@@ -91,6 +92,18 @@ QString sanitizeMultipartFilename(const QString &name) {
   return out.isEmpty() ? QStringLiteral("upload") : out;
 }
 
+bool isValidMultipartFileName(const QString &name) {
+  if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String(".."))
+    return false;
+  for (const QChar ch : name) {
+    const ushort code = ch.unicode();
+    if (code < 0x20 || code == 0x7F || ch == QLatin1Char('/') || ch == QLatin1Char('\\') ||
+        ch == QLatin1Char('"'))
+      return false;
+  }
+  return true;
+}
+
 } // namespace
 
 VdbError VdbWireQuery::postMultipart(const QByteArray &path, QHttpMultiPart *parts, QJsonValue *data) {
@@ -123,16 +136,18 @@ VdbError VdbWireQuery::postMultipart(const QByteArray &path, QHttpMultiPart *par
 // V2.8 §4.14.1 POST /exchange/getMultipartlargefile
 VdbError VdbWireQuery::multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,
                                       const QString &existingFileId, VdbMultipartState *out) {
-  if (fileName.trimmed().isEmpty() || totalBytes <= 0 || partBytes <= 0)
+  if (fileName.trimmed().isEmpty() || !isValidMultipartFileName(fileName) || totalBytes <= 0 ||
+      partBytes <= 0)
     return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Invalid multipart upload parameters"));
+  const QString resumeFileId = existingFileId.trimmed();
   return guarded([&] {
     QJsonObject body{
         {QStringLiteral("fileName"), fileName},
         {QStringLiteral("totalSize"), totalBytes},
         {QStringLiteral("partSize"), partBytes},
     };
-    if (!existingFileId.trimmed().isEmpty())
-      body.insert(QStringLiteral("fileId"), existingFileId.trimmed());
+    if (!resumeFileId.isEmpty())
+      body.insert(QStringLiteral("fileId"), resumeFileId);
     QJsonValue data;
     VdbError err = post("/exchange/getMultipartlargefile", body, &data);
     if (err.has()) return err;
@@ -145,26 +160,31 @@ VdbError VdbWireQuery::multipartState(const QString &fileName, qint64 totalBytes
     VdbMultipartState state;
     if (!readFlexString(obj, "id", &state.fileId, &err) || state.fileId.isEmpty())
       return err.has() ? err : makeV28Error(VdbErrorKind::Contract, QStringLiteral("Missing multipart fileId"));
-    if (obj.contains(QLatin1String("isMerge")) && !obj.value(QLatin1String("isMerge")).isNull()) {
-      if (!obj.value(QLatin1String("isMerge")).isBool())
-        return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart isMerge"));
-      state.isMerge = obj.value(QLatin1String("isMerge")).toBool();
-    }
+    if (!resumeFileId.isEmpty() && state.fileId != resumeFileId)
+      return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Mismatched multipart resume task"));
+    const QJsonValue mergeVal = obj.value(QLatin1String("isMerge"));
+    if (!mergeVal.isBool())
+      return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart isMerge"));
+    state.isMerge = mergeVal.toBool();
+    const qint64 partCount = 1 + (totalBytes - 1) / partBytes;
     const QJsonValue partsVal = obj.value(QLatin1String("parts"));
     if (!partsVal.isUndefined() && !partsVal.isNull()) {
       if (!partsVal.isArray())
         return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart parts array"));
+      std::set<int> seenParts;
       for (const auto &entry : partsVal.toArray()) {
         if (!entry.isObject())
           return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart part row"));
         const QJsonObject po = entry.toObject();
         qint64 partNo = 0;
         if (!readNonNegInt(po.value(QLatin1String("partNumber")), "partNumber", &partNo, &err) ||
-            partNo <= 0 || partNo > std::numeric_limits<int>::max())
+            partNo <= 0 || partNo > std::numeric_limits<int>::max() || partNo > partCount ||
+            !seenParts.insert(int(partNo)).second)
           return err.has() ? err : makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid partNumber"));
         const QJsonValue up = po.value(QLatin1String("uploaded"));
-        const bool uploaded = up.isBool() ? up.toBool() : false;
-        state.parts.append({int(partNo), uploaded});
+        if (!up.isBool())
+          return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart uploaded flag"));
+        state.parts.append({int(partNo), up.toBool()});
       }
       std::sort(state.parts.begin(), state.parts.end(),
                 [](const VdbMultipartPart &a, const VdbMultipartPart &b) { return a.partNumber < b.partNumber; });
@@ -178,10 +198,13 @@ namespace {
 // 流式分片读取设备：避免将 20–200 MiB 大分片整块读入内存（支持 >4 GB 地震体低内存分片上传）。
 class FileSliceDevice final : public QIODevice {
 public:
-  FileSliceDevice(const QString &path, qint64 offset, qint64 length, QObject *parent = nullptr)
-      : QIODevice(parent), m_file(path), m_offset(offset), m_length(length) {}
+  FileSliceDevice(const QString &path, qint64 offset, qint64 length, qint64 totalBytes,
+                  QObject *parent = nullptr)
+      : QIODevice(parent), m_file(path), m_offset(offset), m_length(length),
+        m_totalBytes(totalBytes) {}
   bool openSlice() {
     if (!m_file.open(QIODevice::ReadOnly)) return false;
+    if (m_totalBytes >= 0 && m_file.size() != m_totalBytes) return false;
     if (m_offset < 0 || m_length < 0 || m_offset > m_file.size() || m_length > m_file.size() - m_offset)
       return false;
     if (!m_file.seek(m_offset)) return false;
@@ -210,18 +233,19 @@ private:
   QFile m_file;
   qint64 m_offset = 0;
   qint64 m_length = 0;
+  qint64 m_totalBytes = -1;
   qint64 m_pos = 0;
 };
 } // namespace
 
 // V2.8 §4.14.2 POST /exchange/multipartUploadlargefile
 VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const QString &localPath,
-                                  qint64 offset, qint64 length) {
+                                  qint64 offset, qint64 length, qint64 totalBytes) {
   if (fileId.trimmed().isEmpty() || partNumber <= 0 || localPath.isEmpty() || offset < 0 || length <= 0)
     return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Invalid multipart chunk parameters"));
   return guarded([&] {
     auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-    auto *slice = new FileSliceDevice(localPath, offset, length, multi);
+    auto *slice = new FileSliceDevice(localPath, offset, length, totalBytes, multi);
     if (!slice->openSlice()) {
       delete multi;
       return makeV28Error(VdbErrorKind::LocalFile, QStringLiteral("Unable to open local file slice for chunk upload"));
@@ -243,8 +267,7 @@ VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const Q
     const QString safeName = sanitizeMultipartFilename(QFileInfo(localPath).fileName());
     dataPart.setHeader(QNetworkRequest::ContentDispositionHeader,
                        QStringLiteral("form-data; name=\"partData\"; filename=\"%1.part%2\"")
-                           .arg(safeName)
-                           .arg(partNumber));
+                           .arg(safeName, QString::number(partNumber)));
     dataPart.setBodyDevice(slice);
     multi->append(dataPart);
 

@@ -1,6 +1,7 @@
 // 层：视图
 #include "fencewidget.h"
 
+#include "catalog/datacatalog.h"
 #include "linkage/selectioncontext.h"
 #include "metadata/wellsectionstore.h"
 #include "services/paleotask.h"
@@ -19,6 +20,7 @@
 #include <QSet>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -135,7 +137,8 @@ class FencePreview : public QWidget
             bool has = false;
             for (const QString &id : m_sections.at(i)) {
                 const auto *c = choiceById(id);
-                if (!c)
+                if (!c || !c->hasCoordinates || !std::isfinite(c->x) ||
+                    !std::isfinite(c->y))
                     continue;
                 const QPointF pt(mapX(c->x), mapY(c->y));
                 if (has)
@@ -313,6 +316,17 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
 
     loadFromStore();
     rebuild(/*persist=*/false);
+    if (m_params.catalog) {
+        // 多实例 FenceView 创建时只快照一次井选项；catalog 变更（新井/改名/
+        // 坐标/时深）后按主窗同口径去抖重算，选井列表与预览随之刷新。
+        auto *debounce = new QTimer(this);
+        debounce->setSingleShot(true);
+        debounce->setInterval(300);
+        connect(m_params.catalog, &DataCatalog::changed, debounce,
+                qOverload<>(&QTimer::start));
+        connect(debounce, &QTimer::timeout, this,
+                &WellSectionFenceWidget::refreshChoicesFromCatalog);
+    }
 }
 
 QStringList WellSectionFenceWidget::sectionWellIds(int index) const
@@ -377,6 +391,7 @@ void WellSectionFenceWidget::setSections(const QVector<QStringList> &sections)
             m_linkOverrides << QVector<wellsection::LinkOverride>();
         }
     rebuild();
+    emit sectionsChanged();
 }
 
 void WellSectionFenceWidget::rebuild(bool persist)
@@ -488,20 +503,12 @@ void WellSectionFenceWidget::rebuild(bool persist)
         //（方向 98：域/间距随节井集同存，读回即所见）并向上传播（壳层接
         // 主面板；各面板的程序化 setter 不发信号，无回声环路）。
         connect(ctl.panel, &WellSectionPanel::depthDomainChanged, this,
-                [this, index](wellsection::DepthDomain domain) {
-                    for (int j = 0; j < m_sections.size(); ++j)
-                        if (j != index)
-                            m_sections[j].panel->setDepthDomain(domain);
-                    saveToStore();
-                    emit depthDomainChanged(domain);
+                [this](wellsection::DepthDomain domain) {
+                    applyDepthDomain(domain);
                 });
         connect(ctl.panel, &WellSectionPanel::spacingModeChanged, this,
-                [this, index](wellsection::SpacingMode mode) {
-                    for (int j = 0; j < m_sections.size(); ++j)
-                        if (j != index)
-                            m_sections[j].panel->setSpacingMode(mode);
-                    saveToStore();
-                    emit spacingModeChanged(mode);
+                [this](wellsection::SpacingMode mode) {
+                    applySpacingMode(mode);
                 });
 
         // 先入表再喂井集：setWellIds 同步发 dataRequested，回调按 index
@@ -662,29 +669,85 @@ void WellSectionFenceWidget::saveToStore()
 void WellSectionFenceWidget::setChoices(
     const QVector<WellSectionPanel::WellChoice> &choices)
 {
-    QStringList was, now;
-    for (const auto &c : m_params.choices)
-        was << c.id;
-    for (const auto &c : choices)
-        now << c.id;
-    if (was == now)
-        return; // 井集无变化
+    const auto sameChoice = [](const WellSectionPanel::WellChoice &a,
+                               const WellSectionPanel::WellChoice &b) {
+        const auto sameValue = [](double x, double y) {
+            return (std::isnan(x) && std::isnan(y)) || x == y;
+        };
+        return a.id == b.id && a.name == b.name &&
+               a.hasCoordinates == b.hasCoordinates &&
+               a.alignmentStatus == b.alignmentStatus && a.crs == b.crs &&
+               sameValue(a.x, b.x) && sameValue(a.y, b.y);
+    };
+    bool same = m_params.choices.size() == choices.size();
+    for (int i = 0; same && i < choices.size(); ++i)
+        same = sameChoice(m_params.choices.at(i), choices.at(i));
+    if (same)
+        return; // 井集/名称/坐标/对齐状态均无变化
     m_params.choices = choices;
     for (auto &sec : m_sections)
         sec.panel->setWellChoices(choices);
     static_cast<FencePreview *>(m_preview)->setModel(choices, m_wellIds);
+    // 坐标/对齐状态变化同样改变剖面折线与伴随足迹，通知监听方重发。
+    emit sectionsChanged();
+}
+
+void WellSectionFenceWidget::refreshChoicesFromCatalog()
+{
+    if (!m_params.catalog || !m_params.workflowFactory)
+        return;
+    WellSectionWorkflow *wf = nullptr;
+    bool owned = false;
+    for (const auto &sec : m_sections)
+        if (sec.wf) {
+            wf = sec.wf;
+            break;
+        }
+    if (!wf) {
+        wf = m_params.workflowFactory(m_params.catalog, this);
+        owned = true;
+    }
+    if (!wf)
+        return;
+    const auto fresh = wf->wellChoices();
+    if (owned)
+        delete wf;
+    QVector<WellSectionPanel::WellChoice> choices;
+    choices.reserve(fresh.size());
+    for (const auto &c : fresh)
+        choices.push_back({c.id, c.name, c.hasCoordinates, c.x, c.y,
+                           c.alignmentStatus, c.crs});
+    setChoices(choices);
 }
 
 void WellSectionFenceWidget::setDepthDomain(wellsection::DepthDomain domain)
 {
+    m_loadedDomain = domain;
     for (auto &sec : m_sections)
         sec.panel->setDepthDomain(domain);
+    if (!m_sections.isEmpty())
+        saveToStore();
 }
 
 void WellSectionFenceWidget::setSpacingMode(wellsection::SpacingMode mode)
 {
+    m_loadedSpacing = mode;
     for (auto &sec : m_sections)
         sec.panel->setSpacingMode(mode);
+    if (!m_sections.isEmpty())
+        saveToStore();
+}
+
+void WellSectionFenceWidget::applyDepthDomain(wellsection::DepthDomain domain)
+{
+    setDepthDomain(domain);
+    emit depthDomainChanged(domain);
+}
+
+void WellSectionFenceWidget::applySpacingMode(wellsection::SpacingMode mode)
+{
+    setSpacingMode(mode);
+    emit spacingModeChanged(mode);
 }
 
 void WellSectionFenceWidget::setStore(metadata::WellSectionStore *store,

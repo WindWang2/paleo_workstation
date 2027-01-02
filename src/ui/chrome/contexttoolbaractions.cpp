@@ -239,6 +239,16 @@ void PaleoMainWindow::bindSeismicViewCommands()
     syncSeismicVolumeToDocks(true);
     if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismicSectionDock"));
   });
+  bindCommand(QStringLiteral("view.open.faciesMapping"), [this](const QVariantMap &) {
+    if (!m_impl->m_faciesMappingPanel || !m_impl->m_workspaceDocuments) return;
+    showPage(QStringLiteral("compose"));
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("faciesMappingDock"));
+  });
+  bindCommand(QStringLiteral("view.open.propertyModel"), [this](const QVariantMap &) {
+    if (!m_impl->m_propModelPanel || !m_impl->m_workspaceDocuments) return;
+    showPage(QStringLiteral("compose"));
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("propertyModelDock"));
+  });
 }
 
 void PaleoMainWindow::bindEditingCommands(PaleoEditingToolbar *editTb)

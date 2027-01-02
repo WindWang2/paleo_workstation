@@ -156,13 +156,17 @@ void SectionWorkbench::syncProject() {
     m_catalogPath = path;
     m_calibrationLoadError.clear();
     QFile stored(QDir(projectDir()).filePath("artifacts/metadata/well_time_depth_alignment.json"));
+    constexpr qint64 kMaxAlignmentJsonBytes = 16 * 1024 * 1024;
     if (!path.isEmpty() && stored.open(QIODevice::ReadOnly)) {
       // PW-035：坏 JSON 不静默当作「无标定」——如实记录，时深结果标为默认口径。
-      QJsonParseError pe;
-      const QJsonDocument doc = QJsonDocument::fromJson(stored.readAll(), &pe);
-      if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
+      const bool oversized = stored.size() > kMaxAlignmentJsonBytes;
+      QJsonParseError pe{};
+      const QJsonDocument doc = oversized ? QJsonDocument()
+                                          : QJsonDocument::fromJson(stored.readAll(), &pe);
+      if (oversized || pe.error != QJsonParseError::NoError || !doc.isObject()) {
         m_calibrationLoadError = tr("时深标定文件损坏（%1）：%2，已回退默认 2500 m/s")
-                                     .arg(pe.errorString(), stored.fileName());
+                                     .arg(oversized ? QStringLiteral("文件过大") : pe.errorString(),
+                                          stored.fileName());
         qWarning().noquote() << m_calibrationLoadError;
       } else {
         m_calibrations = doc.toVariant().toMap();

@@ -252,8 +252,10 @@ void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, 
 void VdbDownloadPage::setDatasets(const QVector<VdbDataset> &datasets) {
   const bool hasLast = !m_loadingCatalog;
   // 空数据集 = 该包确实没有数据集：不得回退到首批包数据集（会与当前包错配）。
+  if (!datasets.isEmpty()) m_permissionDenied = false;
   populateDatasetsTree(datasets, true);
   if (hasLast) requery(true);
+  updateEmptyState();
 }
 
 void VdbDownloadPage::refreshBotCombo() {
@@ -289,10 +291,17 @@ void VdbDownloadPage::setObjects(const QVector<VdbChoice> &objects) {
   m_objectCombo->setChoices(choices, true);
 }
 
+QString VdbDownloadPage::objectFilter() const {
+  if (!m_objectCombo || m_objectCombo->allSelected()) return {};
+  const QStringList values = m_objectCombo->selectedValues();
+  return values.isEmpty() ? QString() : values.first();
+}
+
 void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
   m_loadingCatalog = true;
   m_allCatalogDatasets = snapshot.datasets;
-  m_permissionDenied = snapshot.datasets.isEmpty();
+  // 下载侧数据集只按单个数据包拉取：两边都空才说明平台没授权任何数据集。
+  m_permissionDenied = snapshot.datasets.isEmpty() && snapshot.uploadDatasets.isEmpty();
 
   fillChoices(m_source, tr("全部"), snapshot.sources, ChoiceValue::Code);
   {
@@ -387,7 +396,8 @@ void VdbDownloadPage::emitResourceQueries() {
     } else if (!dataset.bots.isEmpty()) {
       targetBots.append(dataset.bots.first());
     } else {
-      targetBots.append(QString());
+      // 没有 bot 元数据的数据集不能生成空 bot 查询：编排与传输层会拒绝空 bot，并让整页扇出报错。
+      continue;
     }
     for (const QString &b : targetBots) {
       if (!grouped[b].contains(dataset.typeId)) grouped[b].append(dataset.typeId);

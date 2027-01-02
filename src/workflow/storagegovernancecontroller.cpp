@@ -185,8 +185,15 @@ void StorageGovernanceController::commit(const paleo::storage::Preview &p) {
     paths << path; expected.append({path, f.sizeBytes, f.modified});
   }
   auto *watcher = new QFutureWatcher<paleo::assetops::PurgeOutcome>(this);
-  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
-    const auto outcome = watcher->result(); watcher->deleteLater();
+  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, paths] {
+    const bool hasResult = watcher->future().resultCount() > 0;
+    // 异常完成时 Qt 清空结果集且 isCanceled()==false：必须同时要求有结果。
+    paleo::assetops::PurgeOutcome outcome;
+    if (hasResult)
+      outcome = watcher->result();
+    else
+      outcome.leftoverFiles = paths;
+    watcher->deleteLater();
     setBusy(false); m_report.complete = false;
     emit cleanupFinished(outcome);
   });
@@ -199,6 +206,7 @@ void StorageGovernanceController::commit(const paleo::storage::Preview &p) {
   paleo::tasks::track(
       m_tasks, watcher, future, tr("回收受管文件"), false,
       [future] {
+        if (future.resultCount() == 0) return QStringLiteral("回收受管文件异常终止");
         return future.result().leftoverFiles.isEmpty()
                    ? QString()
                    : QStringLiteral("部分文件回收失败");
@@ -321,11 +329,20 @@ void StorageGovernanceController::purgeAssets(const QStringList &assetIds) {
     return;
   }
   auto *watcher = new QFutureWatcher<paleo::assetops::PurgeOutcome>(this);
-  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
-    const auto result = watcher->result();
+  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, result] {
+    const bool hasResult = watcher->future().resultCount() > 0;
+    // 异常完成时 Qt 清空结果集且 isCanceled()==false：必须同时要求有结果。
+    paleo::assetops::PurgeOutcome outcome;
+    if (hasResult) {
+      outcome = watcher->result();
+    } else {
+      outcome = *result;
+      outcome.leftoverFiles += outcome.pendingFiles;
+      outcome.pendingFiles.clear();
+    }
     watcher->deleteLater();
     setBusy(false);
-    emit cleanupFinished(result);
+    emit cleanupFinished(outcome);
   });
   const auto future = QtConcurrent::run(
       paleo::tasks::pool(m_tasks), [result, retained, lease, source] {
@@ -339,6 +356,7 @@ void StorageGovernanceController::purgeAssets(const QStringList &assetIds) {
   paleo::tasks::track(
       m_tasks, watcher, future, tr("回收站物理删除"), false,
       [future] {
+        if (future.resultCount() == 0) return QStringLiteral("回收站物理删除异常终止");
         const auto result = future.result();
         return result.failedAssets.isEmpty() && result.leftoverFiles.isEmpty()
                    ? QString()

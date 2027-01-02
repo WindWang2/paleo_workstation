@@ -535,9 +535,9 @@ VdbError VdbGateway::multipartState(const QString &fileName, qint64 totalBytes, 
 }
 
 VdbError VdbGateway::uploadPart(const QString &fileId, int partNumber, const QString &localPath,
-                                qint64 offset, qint64 length) {
+                                qint64 offset, qint64 length, qint64 totalBytes) {
   return impl->guardedWire([&](VdbWireQuery &wire) {
-    return wire.uploadPart(fileId, partNumber, localPath, offset, length);
+    return wire.uploadPart(fileId, partNumber, localPath, offset, length, totalBytes);
   });
 }
 

@@ -103,6 +103,9 @@ bool RasterPyramidService::loadMeta(const QString &rasterPath, PyramidMeta *out)
   QFile f(dirFor(rasterPath) + QStringLiteral("/meta.json"));
   if (!f.open(QIODevice::ReadOnly))
     return false;
+  constexpr qint64 kMaxMetaJsonBytes = 16 * 1024 * 1024;
+  if (f.size() > kMaxMetaJsonBytes)
+    return false;
   const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
   if (!doc.isObject())
     return false;

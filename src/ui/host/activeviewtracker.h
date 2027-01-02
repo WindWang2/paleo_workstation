@@ -107,4 +107,12 @@ private:
   QString m_deactivatingViewId;
 };
 
+// 命令宿主上下文里的 activeViewId：有活跃视图取视图 id，没有则回退当前页。
+// PaleoMainWindow::commandDispatcher 的 contextProvider 与回归测试共用这一份口径。
+inline QString commandContextActiveViewId(const ActiveViewTracker *tracker, const QString &fallbackPage)
+{
+  const QString activeViewId = tracker ? tracker->activeViewId() : QString();
+  return activeViewId.isEmpty() ? fallbackPage : activeViewId;
+}
+
 } // namespace paleo::workspace

@@ -93,12 +93,16 @@ void WellFaciesWorkflow::loadKeyFromKeychain() {
   // 旧版 JSON 里的明文密钥：迁入钥匙串，成功后改写 JSON 去掉密钥。
   if (!m_config.apiKey.isEmpty() &&
       !qEnvironmentVariableIsSet("PALEO_WELL_FACIES_API_KEY")) {
+    const int generation = m_configGeneration;
     const WellFaciesConfig legacy = m_config;
     WellFaciesKeyStore::write(this, legacy.apiKey,
-                              [legacy](bool ok, const QString &) {
+                              [this, legacy, generation](bool ok, const QString &) {
                                 QString ignored;
-                                if (ok && legacy.baseUrl.isValid())
-                                  legacy.save(&ignored, false);
+                                if (ok && generation == m_configGeneration &&
+                                    legacy.baseUrl.isValid() &&
+                                    !legacy.save(&ignored, false))
+                                  qWarning("well-facies: legacy plaintext key cleanup save failed: %s",
+                                           qPrintable(ignored));
                               });
     return;
   }
@@ -151,11 +155,15 @@ void WellFaciesWorkflow::configure(const WellFaciesConfig &config,
         return; // 迟到的旧写失败不得回滚/覆盖用户刚保存的新配置
       // 钥匙串写失败：回落文件（POSIX 0600）并如实告知。
       QString fileError;
-      config.save(&fileError, true);
-      emit statusChanged(
-          tr("API 密钥未能写入系统钥匙串（%1），已改存本机"
-             "配置文件（明文；%2）")
-              .arg(err, plaintextKeyNote()));
+      if (config.save(&fileError, true))
+        emit statusChanged(
+            tr("API 密钥未能写入系统钥匙串（%1），已改存本机"
+               "配置文件（明文；%2）")
+                .arg(err, plaintextKeyNote()));
+      else
+        emit statusChanged(tr("密钥写入钥匙串失败：%1").arg(err) +
+                           QStringLiteral("；") +
+                           tr("配置写入失败：%1").arg(fileError));
     };
     if (m_keychainHooks.write)
       m_keychainHooks.write(this, config.apiKey, onWriteDone);

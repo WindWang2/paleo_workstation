@@ -106,7 +106,7 @@ try {
       try { Invoke-EnsureQgisResources } catch { $err = $_.Exception.Message }
       Check ($err -match 'QGIS resource recovery failed') 'an existing srs.db must still be verified against its archive'
       $ensureOut = Join-Path $tmp 'ensure-resources-out.txt'
-      & $pyCmd.Source (Join-Path $Root 'tools\ensure_qgis_resources.py') --prefix $qgis --layout win --cache (Join-Path $Vendor 'cache/osgeo4w-offline') *> $ensureOut
+      & $pyCmd.Source (Join-Path $Root 'tools/ensure_qgis_resources.py') --prefix $qgis --layout win --cache (Join-Path $Vendor 'cache/osgeo4w-offline') *> $ensureOut
       $ensureRc = $LASTEXITCODE
       $ensureText = Get-Content -Raw -LiteralPath $ensureOut -ErrorAction SilentlyContinue
       Check ($ensureRc -ne 0 -and $ensureText -match 'FAIL') 'existing srs.db without matching archive must fail clearly'

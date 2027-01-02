@@ -1213,26 +1213,151 @@ void TestVdbExchangeWorkflowUpload::concurrentUploadRunsWorkersInParallel() {
 }
 
 void TestVdbExchangeWorkflowUpload::oversizedFileUsesChunkedMultipartUploadAndResumes() {
-  // 直接验证 VdbExchangeWorkflow::uploadLargeFileWithGateway 的断点续传、分片跳过与合并逻辑。
-  // （真正的线上 HTTP 协议往返由 tst_vdbwirequery_v28 与模拟器覆盖。）
+  // 直接驱动 VdbExchangeWorkflow::uploadLargeFileWithGateway：断点续传跳过已传分片、
+  // uploadedBytes 统计、取消检查与合并编排（HTTP 协议往返由 tst_vdbwirequery_v28 覆盖）。
+  struct Probe : public UploadFake {
+    using UploadFake::UploadFake;
+    qint64 limit() const { return ordinaryUploadLimit(); }
+    qint64 chunk() const { return multipartChunkBytes(); }
+    static VdbError uploadLarge(VdbGateway &gateway, const QString &localPath, const QString &fileName,
+                                qint64 partBytes, const QString &existingFileId, const VdbJobContext &ctx,
+                                QString *outFileId) {
+      return uploadLargeFileWithGateway(gateway, localPath, fileName, partBytes, existingFileId, ctx, outFileId);
+    }
+  };
+  BasicHarness<Probe> h;
+  QCOMPARE(h.workflow.limit(), 4'000'000'000LL);
+  QCOMPARE(h.workflow.chunk(), 20LL * 1024 * 1024);
+  QCOMPARE(VdbConnectionSettings{}.maxDownloadBytes, 64LL * 1024 * 1024 * 1024);
+
   QTemporaryDir tmp;
   QVERIFY(tmp.isValid());
   const QString bigPath = tmp.filePath(QStringLiteral("seismic_3d.sgy"));
   QFile f(bigPath);
   QVERIFY(f.open(QIODevice::WriteOnly));
-  QByteArray payload(1024 * 1024 + 513, 'S');
+  const QByteArray payload(30, 'S'); // 12 字节分片 → 3 片（12 + 12 + 6）
   QVERIFY(f.write(payload) == payload.size());
   f.close();
-  // 通过验证 VdbExchangeWorkflow 默认阈值 >= 4 GB 且 uploadLargeFile 已接线。
-  struct BigFake : public UploadFake {
-    using UploadFake::UploadFake;
-    qint64 limit() const { return ordinaryUploadLimit(); }
-    qint64 chunk() const { return multipartChunkBytes(); }
+
+  int portRef = 0;
+  QByteArray stateMode = "resume"; // resume | merged | merge_fail
+  int mergeCalls = 0;
+  int cancelChecks = 0;
+  QVector<int> uploadedParts;
+  QStringList progressText;
+  QVector<QPair<qint64, qint64>> progressBytes;
+  MultipartStubServer server([&](const QByteArray &path, const QByteArray &body) -> QByteArray {
+    if (path == "/getTicket") {
+      return v28Envelope(QJsonObject{{QStringLiteral("software"), QStringLiteral("PaleoLithofacies")},
+                                     {QStringLiteral("softwareVersion"), QStringLiteral("1.0.0")},
+                                     {QStringLiteral("domain"), QStringLiteral("http://127.0.0.1:%1").arg(portRef)},
+                                     {QStringLiteral("ticket"), QStringLiteral("tk-mp")}});
+    }
+    if (path == "/exchange/getMultipartlargefile") {
+      if (stateMode == "merged")
+        return v28Envelope(QJsonObject{{QStringLiteral("id"), QStringLiteral("mp-done")},
+                                       {QStringLiteral("isMerge"), true}});
+      return v28Envelope(QJsonObject{
+          {QStringLiteral("id"), QStringLiteral("mp-1")},
+          {QStringLiteral("isMerge"), false},
+          {QStringLiteral("parts"), QJsonArray{
+              QJsonObject{{QStringLiteral("partNumber"), 1}, {QStringLiteral("uploaded"), true}},
+              QJsonObject{{QStringLiteral("partNumber"), 2}, {QStringLiteral("uploaded"), false}},
+              QJsonObject{{QStringLiteral("partNumber"), 3}, {QStringLiteral("uploaded"), false}}}}});
+    }
+    if (path == "/exchange/multipartUploadlargefile") {
+      const int pos = body.indexOf("name=\"partNumber\"\r\n\r\n");
+      const int end = body.indexOf("\r\n", pos + 21);
+      const int partNo = pos < 0 || end < 0 ? 0 : body.mid(pos + 21, end - (pos + 21)).trimmed().toInt();
+      uploadedParts.append(partNo);
+      return v28Envelope(true);
+    }
+    if (path == "/exchange/mergeChunkedfiles") {
+      ++mergeCalls;
+      if (stateMode == "merge_fail")
+        return QByteArray(R"({"code":1,"msg":"merge failed","data":null})");
+      return v28Envelope(true);
+    }
+    return v28Envelope(QJsonValue());
+  });
+  QVERIFY(server.start());
+  portRef = server.port();
+
+  VdbConnectionSettings settings;
+  settings.software = QStringLiteral("PaleoLithofacies");
+  settings.softwareVersion = QStringLiteral("1.0.0");
+  settings.baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(portRef);
+  settings.helperPort = portRef;
+  settings.developmentHttp = true;
+  settings.inactivityTimeoutMs = 5000;
+  VdbGateway gateway;
+  gateway.applySettings(settings);
+
+  VdbJobContext ctx;
+  ctx.cancelled = [] { return false; };
+  ctx.progress = [&](const QString &text, qint64 done, qint64 total) {
+    progressText.append(text);
+    progressBytes.append(qMakePair(done, total));
   };
-  BasicHarness<BigFake> h;
-  QCOMPARE(h.workflow.limit(), 4'000'000'000LL);
-  QCOMPARE(h.workflow.chunk(), 20LL * 1024 * 1024);
-  QCOMPARE(VdbConnectionSettings{}.maxDownloadBytes, 64LL * 1024 * 1024 * 1024);
+
+  // 续传：第 1 片已传，只传第 2/3 片；已传字节计入进度，末尾合并一次。
+  QString outFileId;
+  const VdbError resumed = Probe::uploadLarge(gateway, bigPath, QStringLiteral("seismic_3d.sgy"), 12,
+                                              QString(), ctx, &outFileId);
+  QVERIFY2(!resumed.has(), qPrintable(resumed.message));
+  QCOMPARE(outFileId, QStringLiteral("mp-1"));
+  QCOMPARE(uploadedParts.size(), 2);
+  QCOMPARE(uploadedParts.at(0), 2);
+  QCOMPARE(uploadedParts.at(1), 3);
+  QCOMPARE(mergeCalls, 1);
+  QCOMPARE(progressBytes.size(), 3);
+  QCOMPARE(progressBytes.at(0).first, qint64(12)); // 跳过第 1 片仍计已传 12 字节
+  QCOMPARE(progressBytes.at(0).second, qint64(30));
+  QCOMPARE(progressBytes.at(1).first, qint64(24));
+  QCOMPARE(progressBytes.at(2).first, qint64(30));
+  QCOMPARE(progressBytes.at(2).second, qint64(30));
+  QVERIFY(progressText.at(0).contains(QStringLiteral("2/3")));
+  QVERIFY(progressText.at(2).contains(QStringLiteral("合并")));
+
+  // 已合并会话直接成功返回，不重传也不重复合并。
+  stateMode = "merged";
+  uploadedParts.clear();
+  mergeCalls = 0;
+  progressBytes.clear();
+  progressText.clear();
+  outFileId.clear();
+  const VdbError merged = Probe::uploadLarge(gateway, bigPath, QStringLiteral("seismic_3d.sgy"), 12,
+                                             QStringLiteral("mp-done"), ctx, &outFileId);
+  QVERIFY2(!merged.has(), qPrintable(merged.message));
+  QCOMPARE(outFileId, QStringLiteral("mp-done"));
+  QVERIFY(uploadedParts.isEmpty());
+  QCOMPARE(mergeCalls, 0);
+  QVERIFY(progressBytes.isEmpty());
+
+  // 分片传完、合并前取消：返回 Cancelled 且不调用 mergeChunks。
+  stateMode = "resume";
+  uploadedParts.clear();
+  mergeCalls = 0;
+  cancelChecks = 0;
+  ctx.cancelled = [&cancelChecks] { return ++cancelChecks > 3; }; // 3 片循环各查一次，合并前第 4 次命中
+  const VdbError cancelled = Probe::uploadLarge(gateway, bigPath, QStringLiteral("seismic_3d.sgy"), 12,
+                                                QString(), ctx, &outFileId);
+  QCOMPARE(cancelled.kind, VdbErrorKind::Cancelled);
+  QCOMPARE(uploadedParts.size(), 2);
+  QCOMPARE(mergeCalls, 0);
+
+  // 合并失败向上传播。
+  stateMode = "merge_fail";
+  uploadedParts.clear();
+  mergeCalls = 0;
+  ctx.cancelled = [] { return false; };
+  const VdbError failedMerge = Probe::uploadLarge(gateway, bigPath, QStringLiteral("seismic_3d.sgy"), 12,
+                                                  QString(), ctx, &outFileId);
+  QVERIFY(failedMerge.has());
+  QCOMPARE(failedMerge.kind, VdbErrorKind::RemoteFailure);
+  QVERIFY(failedMerge.message.contains(QStringLiteral("merge failed")));
+  QCOMPARE(uploadedParts.size(), 2);
+  QCOMPARE(mergeCalls, 1);
 }
 
 void TestVdbExchangeWorkflowUpload::extendedCatalogAssetsListPrepareAndBlockNoUpload() {

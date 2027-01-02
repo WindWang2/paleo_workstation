@@ -4,6 +4,7 @@
 #include "qgiscanvascontroller.h"
 #include "qgislayerservice.h"
 #include "qgisprojectservice.h"
+#include "projectmapreference_canvas.h"
 
 #include "../catalog/datacatalog.h"
 
@@ -123,7 +124,14 @@ void activateEditableLayer(QgsProject *project, QgsMapCanvas *canvas, QgsVectorL
     canvas->setCurrentLayer(vl);
     const QgsRectangle ext = vl->extent();
     if (!ext.isNull() && !ext.isEmpty() && ext.isFinite())
-      canvas->setExtent(ext.buffered(std::max(ext.width(), ext.height()) * 0.05));
+    {
+      // 图层 CRS 的 extent 不得直接当画布坐标用：与 zoomToLayer 同口径先
+      // 换算到画布 CRS，转换不可得时保持原视野。
+      const QgsRectangle mapped = paleo::mapreference::mapExtent(
+          canvas, ext.buffered(std::max(ext.width(), ext.height()) * 0.05), vl->crs());
+      if (!mapped.isEmpty())
+        canvas->setExtent(mapped);
+    }
     canvas->refresh();
   }
 }

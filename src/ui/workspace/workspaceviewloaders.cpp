@@ -63,9 +63,9 @@ XmlPreviewSession *prepareWellXmlSession(WellComposite::WellCompositePanel *pane
   }
   QObject::disconnect(session, &XmlPreviewSession::ready, panel, nullptr);
   session->setTaskService(taskSvc);
-  if (docSession && !wellEntityId.isEmpty()) {
-    session->setDocumentSession(docSession, wellEntityId);
-  }
+  // 无实体井/无会话也必须刷新绑定：XmlPreviewSession 复用自面板，残留
+  // 上一口井的 m_document/m_wellId 会把旧井分层关系带进新井井道图查询。
+  session->setDocumentSession(docSession, wellEntityId);
   const QPointer<WellComposite::WellCompositePanel> safePanel(panel);
   QObject::connect(session, &XmlPreviewSession::ready, panel,
                    [safePanel, sourcePath, wellName](const XmlPreviewData &data) {

@@ -171,6 +171,15 @@ class TabBarDockDragFilter final : public QObject {
 public:
   TabBarDockDragFilter(WorkspaceDockDocuments *docs, QTabBar *tabs)
       : QObject(tabs), m_docs(docs), m_tabs(tabs) {}
+  ~TabBarDockDragFilter() override
+  {
+    // 浮层是无父顶级 ToolTip 窗口：过滤器删除（切换原生模式/关窗）时一并释放，
+    // 否则每次拖拽泄漏一个 QLabel，拖拽中关窗还会残留顶层浮层。
+    if (m_overlay) {
+      m_overlay->hide();
+      delete m_overlay.data();
+    }
+  }
 
 protected:
   bool eventFilter(QObject *watched, QEvent *ev) override
@@ -329,8 +338,23 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
           [this](const QString &, bool) { emit openViewsChanged(); });
   connect(m_dockHost, &paleo::docking::DockHost::tabContextMenuRequested, this,
           [this](const QString &id, const QPoint &globalPos) {
-            if (m_nativeDockMode)
+            if (m_nativeDockMode) {
               handleNativeTabContextMenu(id, globalPos);
+              return;
+            }
+            // 本连接使 DockHost 的 receivers()==0 兜底失效，非原生模式必须自行弹菜单，
+            // 否则 legacy 停靠标签右键完全没有菜单（浮出/分屏的文档无法关闭或还原）。
+            if (!m_dockHost)
+              return;
+            QMenu *menu = m_dockHost->buildTabContextMenu(id, m_dockHost);
+            if (!menu)
+              return;
+            if (m_tabMenuExtender && m_documents.contains(id)) {
+              menu->addSeparator();
+              m_tabMenuExtender(id, menu);
+            }
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            menu->popup(globalPos);
           });
   if (m_nativeDockMode) {
     removeTabDragHandler();
@@ -351,8 +375,18 @@ void WorkspaceDockDocuments::installTabDragHandler()
 
 void WorkspaceDockDocuments::ensureWorkspaceBaseVisible(const QString &movedId)
 {
-  Q_UNUSED(movedId);
   if (!m_tabs || !m_host.showPage)
+    return;
+  // 只有被移动的文档就是当前标签时才需要回退到主画布；移动非当前标签不抢走当前视图。
+  const int movedIdx = indexOf(movedId);
+  if (movedIdx < 0 || m_tabs->currentIndex() != movedIdx)
+    return;
+  // 与 routeCurrent 的页面规则一致：预览文档属于数据管理页，数据页上的文档不切 compose。
+  const auto movedData = m_tabs->tabData(movedIdx).toMap();
+  if (movedData.value(QStringLiteral("document")).toString().startsWith(
+          QLatin1String("preview:")))
+    return;
+  if (m_host.currentPage && m_host.currentPage() == QLatin1String("data"))
     return;
   int composeIdx = -1;
   for (int i = 0; i < m_tabs->count(); ++i) {

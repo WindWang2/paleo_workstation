@@ -85,7 +85,7 @@ void WellSitingWorkflow::setCatalog( DataCatalog *catalog, const QString &projec
   d->catalog = catalog;
   if ( !projectDir.isEmpty() ) d->projectDir = projectDir;
   else if ( !catalog ) d->projectDir.clear();
-  d->scenariosLoaded = false; // 换工程重载
+  d->scenariosLoaded = false; d->scenariosLoadError.clear(); // 换工程重载
   if ( !catalog ) { d->sitingStore = nullptr; d->scenarios = {}; }
   m_lastDiagnosis.clear(); m_lastHoles.clear(); m_lastCandidates.clear(); m_lastEvaluation.clear();
 }
@@ -586,11 +586,15 @@ QList<QVariantMap> WellSitingWorkflow::plannedWells() const
   QList<QVariantMap> out;
   if ( !d->catalog )
     return out;
-  ensureScenariosLoaded();
+  // 方案集读取失败时 retired 面未知：fail-closed 返回空，不把已删除的计划井当有效井展示。
+  if ( !ensureScenariosLoaded() )
+    return out;
   for ( const CatalogEntity &e : d->catalog->entities( QStringLiteral( "planned" ) ) )
   {
     if ( !e.hasSurface || !std::isfinite( e.surfaceX ) || !std::isfinite( e.surfaceY ) )
       continue;
+    if ( e.extra.value( QStringLiteral( "abandoned" ) ).toBool() )
+      continue; // 移动失败后弃用的新建实体（catalog 无删除面）
     if ( d->scenarios.isRetired( e.id ) )
       continue;
     QVariantMap m;
@@ -668,6 +672,15 @@ bool WellSitingWorkflow::movePlannedWell( const QString &entityId, double x, dou
   if ( !saveScenarioSet( next, error ) ) {
     // catalog 无删除面：至少把新建实体在内存中标记弃用，避免新旧实体同时可见。
     if ( !d->scenarios.retiredWellIds.contains( newId ) ) d->scenarios.retiredWellIds.append( newId );
+    // 弃用标记落 catalog extra：否则重开工程后新建实体不在 retired 面，与旧计划井同名并存。
+    if ( CatalogEntity fresh = d->catalog->entityById( newId ); !fresh.id.isEmpty() ) {
+      fresh.extra.insert( QStringLiteral( "abandoned" ), true );
+      QString markError;
+      if ( !d->catalog->updateEntity( fresh, &markError ) ) {
+        qWarning() << "WellSitingWorkflow: mark abandoned planned well failed:" << markError;
+        if ( error ) *error += QStringLiteral( "；新建计划井弃用标记写入失败：%1" ).arg( markError );
+      }
+    }
     refreshPlannedLayer(); emit plannedWellsChanged();
     return false;
   }
@@ -724,7 +737,13 @@ bool WellSitingWorkflow::removePlannedWell( const QString &entityId, QString *er
 
 bool WellSitingWorkflow::isPlannedRetired( const QString &entityId ) const
 {
-  ensureScenariosLoaded();
+  if ( !ensureScenariosLoaded() )
+    return true; // 方案集不可读：展示面按弃用隐藏（fail-closed）
+  if ( d->catalog ) {
+    const CatalogEntity e = d->catalog->entityById( entityId );
+    if ( e.extra.value( QStringLiteral( "abandoned" ) ).toBool() )
+      return true;
+  }
   return d->scenarios.isRetired( entityId );
 }
 
@@ -734,8 +753,13 @@ bool WellSitingWorkflow::ensureScenariosLoaded() const
   if ( !d->sitingStore ) return false;
   paleo::siting::ScenarioSet set; QString loadError;
   if ( !d->sitingStore->load( set, &loadError ) ) {
+    const QString message = loadError.trimmed().isEmpty() ? tr( "方案集读取失败" ) : loadError;
+    if ( d->scenariosLoadError != message )
+      paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Warning,
+                                               QStringLiteral( "wellsiting" ),
+                                               tr( "方案集读取失败" ), message );
     d->scenarios = {};
-    d->scenariosLoadError = loadError.trimmed().isEmpty() ? tr( "方案集读取失败" ) : loadError;
+    d->scenariosLoadError = message;
     return false;
   }
   d->scenarios = set; d->scenariosLoaded = true; d->scenariosLoadError.clear();
@@ -761,6 +785,8 @@ void WellSitingWorkflow::refreshPlannedLayer()
 {
   if ( d->projectDir.isEmpty() || !d->layers || !d->catalog || d->catalog->isLockedReadOnly() )
     return;
+  if ( !ensureScenariosLoaded() )
+    return; // retired 面未知：不覆盖图层（避免用空集清掉既有显示）
   const QString layerId = QStringLiteral( "planned_wells" );
   const QString path = QDir( d->projectDir ).filePath(
       QStringLiteral( "artifacts/layers/planned_wells.gpkg" ) );

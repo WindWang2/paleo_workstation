@@ -23,7 +23,8 @@
 #include "ui/seismicsection/seismicsectionoutlinecontroller.h"
 #include "ui/seismicsection/seismicsectionpresentationexport.h"
 #include "ui/seismicsection/seismicsectionview.h"
-#include "ui/workspace/compositeviewtab.h"
+#include "ui/docking/dockhost.h"
+#include "ui/workspace/workspacelayoutpresets.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
 #include "workflow/seismicsectionobjectcontroller.h"
@@ -370,20 +371,24 @@ private slots:
 
     QVERIFY(viewA.viewInstanceId() != viewB.viewInstanceId());
 
-    // Embed live SeismicSectionView inside CompositeViewTab via factory.
+    // Embed live SeismicSectionView inside native DockHost via factory.
     auto factory = seismic::createSeismicSectionViewFactory(&ctl);
-    CompositeViewTab tab;
+    paleo::docking::DockHost dockHost;
+    dockHost.resize(960, 640);
     const auto root = paleo::workspace::ViewLayoutNode::makeLeaf(
         QStringLiteral("pane-1"),
         QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection));
-    tab.loadLayout(root, [&](const paleo::workspace::ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
-      paleo::workspace::ViewOpenRequest req;
-      req.preferredViewTypeId = leaf.viewTypeId;
-      req.primaryItem = {QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject), idA, {}, {}};
-      auto created = factory->createView(req, parent);
-      return created ? created.value()->widget() : nullptr;
-    });
-    auto *embedded = qobject_cast<seismic::SeismicSectionView *>(tab.paneContent(QStringLiteral("pane-1")));
+    const QStringList ids = paleo::workspace::WorkspaceLayoutPresets::materializeLayoutTreeToDockHost(
+        &dockHost, root, [&](const paleo::workspace::ViewLayoutNode &leaf) {
+          paleo::workspace::ViewOpenRequest req;
+          req.preferredViewTypeId = leaf.viewTypeId;
+          req.primaryItem = {QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject), idA, {}, {}};
+          auto created = factory->createView(req, nullptr);
+          QWidget *w = created ? created.value()->widget() : nullptr;
+          return paleo::workspace::NativeDockLeaf{leaf.viewInstanceId, leaf.viewInstanceId, w, true};
+        });
+    QCOMPARE(ids, QStringList{QStringLiteral("pane-1")});
+    auto *embedded = qobject_cast<seismic::SeismicSectionView *>(dockHost.viewContent(QStringLiteral("pane-1")));
     QVERIFY(embedded != nullptr);
     QCOMPARE(embedded->sectionId(), idA);
   }

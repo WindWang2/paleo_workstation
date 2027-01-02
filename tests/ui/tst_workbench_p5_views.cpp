@@ -42,7 +42,6 @@
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/fenceview.h"
 #include "ui/wellsection/wellsectionview.h"
-#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/map2dview.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspacedockdocuments.h"
@@ -357,6 +356,21 @@ private slots:
       } else if (vt == QLatin1String(ViewTypeIds::kFence)) {
         captureIfRequested(win, QStringLiteral("p5_light_batch4_fence.png"));
       }
+    }
+    // 批 2 回归断言：三大原单例停靠视图（seismic3dDock / wellSectionDock / seismicSectionDock）
+    // 统一以 IPaleoView 形态进入原生 DockHost，关闭后归位原父对象且不成为孤儿顶层窗口。
+    auto *wsDocs = win.workspaceDocuments();
+    QVERIFY(wsDocs && wsDocs->isNativeDockMode());
+    for (const QString &docId : {QStringLiteral("seismic3dDock"),
+                                 QStringLiteral("wellSectionDock"),
+                                 QStringLiteral("seismicSectionDock")}) {
+      QVERIFY(wsDocs->openDocument(docId));
+      QWidget *content = wsDocs->documentContent(docId);
+      QVERIFY2(content && dynamic_cast<IPaleoView *>(content) != nullptr,
+               qPrintable(docId + QStringLiteral(" must implement IPaleoView")));
+      QVERIFY(wsDocs->closeDocument(docId, false));
+      QVERIFY2(content->parentWidget() != nullptr,
+               qPrintable(docId + QStringLiteral(" must return to homeParent on close")));
     }
   }
 };

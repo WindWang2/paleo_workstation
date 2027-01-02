@@ -26,7 +26,7 @@ struct WellSectionViewHooks {
   std::function<bool(WellSectionPanel *, const QString &sectionId)> loadSection;
 };
 
-// 多实例连井剖面视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
+// 多实例连井剖面视图（实现 IPaleoView，可嵌入原生 DockHost 分屏与主标签页）。
 // 直接复用既有 WellSectionPanel，接入 hover 读数广播、井选择联动与视图状态持久化。
 class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionView final
     : public QWidget,

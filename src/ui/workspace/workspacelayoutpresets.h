@@ -11,7 +11,6 @@
 
 #include <functional>
 
-class CompositeViewTab;
 class QWidget;
 class WorkspaceDockDocuments;
 
@@ -38,7 +37,7 @@ struct NativeDockLeaf {
   bool closable = true;
 };
 
-// 内聚管理 4 套典型地质场景布局预设、重置默认布局以及 CompositeViewTab 向原生 DockHost 分屏的迁移桥接。
+// 内聚管理 4 套典型地质场景布局预设以及重置默认布局。
 class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceLayoutPresets {
 public:
   struct ShellControls {
@@ -66,11 +65,6 @@ public:
       const std::function<NativeDockLeaf(const ViewLayoutNode &leaf)> &leafFactory,
       const QString &anchorViewId = {},
       paleo::docking::DockSide anchorSide = paleo::docking::DockSide::Center);
-
-  // 一键将已打开的 CompositeViewTab 拆分为原生 DockHost 一等公民分屏视图组，并可选关闭原复合标签壳。
-  static QStringList migrateCompositeTabToNativeDock(CompositeViewTab *tab,
-                                                     WorkspaceDockDocuments *docs,
-                                                     const QString &compositeDocId = {});
 
   // 按 ViewLayoutNode 二叉分屏树对已打开的一组原生 DockHost 文档施加分屏与比例，并聚焦首叶。
   static bool applyLayoutTreeForDocs(WorkspaceDockDocuments *docs,

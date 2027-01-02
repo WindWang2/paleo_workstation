@@ -53,6 +53,7 @@ class PaleoLayoutDesignerShell;
 class PaleoUndoGroupRouter; // #748
 namespace seismic {
 class SeismicSectionDockWidget;
+class Seismic3DView;
 class Seismic3DViewPanel;
 class SeismicTaskService;
 }
@@ -163,7 +164,7 @@ struct PaleoMainWindow::Impl {
   QPointer<paleo::document::DocumentSession> m_documentSession;
   SeismicSectionTool *m_sectionCaptureTool = nullptr;
   QMetaObject::Connection m_sectionCaptureConn;
-  PaleoDockWidget *m_wellSectionDock = nullptr;
+  class WellSectionView *m_wellSectionView = nullptr;
   WellSectionPanel *m_wellSectionPanel = nullptr;
   WellSectionWorkflow *m_wellSectionWf = nullptr;
   bool m_lithoSyncConnected = false; // #213：岩性选择→预测服务推送已接线
@@ -226,6 +227,7 @@ struct PaleoMainWindow::Impl {
   bool m_profileReplayQueued = false; // 层位切换后的页面档案重放去抖旗标
   seismic::SeismicSectionDockWidget *m_seismicSectionDock = nullptr;
   PaleoUndoGroupRouter *m_undoRouter = nullptr; // #748，QObject 子对象
+  seismic::Seismic3DView *m_seismic3dView = nullptr;
   seismic::Seismic3DViewPanel *m_seismic3dPanel = nullptr;
   QToolButton *m_statusErrorBtn = nullptr;
   QDockWidget *m_faultPanelDock = nullptr;

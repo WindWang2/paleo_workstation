@@ -46,18 +46,14 @@ seismic::SeismicSectionView *resolveActiveSectionView(
   }
   const auto views = paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
       mw, QStringLiteral("seismicSectionView"));
-  // 2. Prefer the focused pane inside a visible CompositeViewTab.
-  for (auto *v : views) {
-    if (v && v->isVisible() && v->property("paleo.paneFocused").toBool()) return v;
-  }
-  // 3. Prefer a visible view showing the controller's active section.
+  // 2. Prefer a visible view showing the controller's active section.
   const QString activeId = controller ? controller->activeSectionId() : QString();
   if (!activeId.isEmpty()) {
     for (auto *v : views) {
       if (v && v->isVisible() && v->sectionId() == activeId) return v;
     }
   }
-  // 4. Fallback to first visible view.
+  // 3. Fallback to first visible view.
   for (auto *v : views) {
     if (v && v->isVisible()) return v;
   }

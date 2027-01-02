@@ -2135,8 +2135,6 @@
         "src/ui/webviewpanel.h",
         "src/ui/workspace/builtinviewfactories.cpp",
         "src/ui/workspace/builtinviewfactories.h",
-        "src/ui/workspace/compositeviewtab.cpp",
-        "src/ui/workspace/compositeviewtab.h",
         "src/ui/workspace/datatableview.cpp",
         "src/ui/workspace/datatableview.h",
         "src/ui/workspace/dragsplitoverlay.cpp",

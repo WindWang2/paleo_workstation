@@ -331,7 +331,7 @@ void PaleoMainWindow::buildShell()
          {
            paleo::mainwindow_internal::applyPageDockPolicy(
                m_impl->m_currentPage, {m_impl->m_leftDock, m_impl->m_dataListDock,
-                               m_impl->m_wellSectionDock, m_impl->m_previewMaximized,
+                               nullptr, m_impl->m_previewMaximized,
                                m_impl->m_rightDock, m_impl->m_inspectorDock}, this);
          }
        }});

@@ -2,6 +2,7 @@
 #include "ui/seismicsection/seismicsectionobjectdockwiring.h"
 
 #include "domain/seismic/seismicsectionintersection.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "ui/notifications/paleonotify.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
@@ -223,7 +224,13 @@ void wireCanvasSignals(QWidget *dialogParent,
                    [dialogParent, canvas, secDock](const QString &, double traceFrac, double, const QString &) {
                      canvas->setMapSyncCursor(true, traceFrac);
                      canvas->centerOnTraceFrac(traceFrac);
-                     if (secDock && dialogParent) WorkspaceDockDocuments::open(dialogParent, secDock);
+                     if (secDock && dialogParent) {
+                       if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+                               dialogParent, QStringLiteral("workspaceDockDocuments"));
+                           docs && docs->openDocument(QStringLiteral("seismicSectionDock")))
+                         return;
+                       WorkspaceDockDocuments::open(dialogParent, secDock);
+                     }
                    });
 }
 
@@ -267,7 +274,10 @@ void wireSeismicSectionObjectDock(
                    [dialogParent, secDock, focusSectionOnMap](const SeismicSectionObject &sec) {
                      if (focusSectionOnMap) focusSectionOnMap(sec);
                      if (!secDock) return;
-                     WorkspaceDockDocuments::open(dialogParent, secDock);
+                     if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+                             dialogParent, QStringLiteral("workspaceDockDocuments"));
+                         !docs || !docs->openDocument(QStringLiteral("seismicSectionDock")))
+                       WorkspaceDockDocuments::open(dialogParent, secDock);
                      auto vol = secDock->volume();
                      if (!vol) return;
                      if (sec.profile.kind == SectionKind::Inline && sec.profile.lineIndex >= 0) {

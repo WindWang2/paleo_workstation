@@ -154,7 +154,7 @@ void insertDisplayOptions(QWidget *parent, QWidget *bar) {
 } // namespace
 
 void SeismicSectionDockWidget::setupUi() {
-    auto *container = new QWidget(this);
+    QWidget *container = createWorkbenchContentWidget();
     auto *mainLay = new QVBoxLayout(container);
     mainLay->setContentsMargins(0, 0, 0, 0);
     mainLay->setSpacing(0);

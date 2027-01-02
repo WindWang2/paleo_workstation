@@ -300,7 +300,7 @@ void AgentSeismicDisplayAdapter::registerDock(seismic::SeismicSectionDockWidget 
         return;
     auto *view = new View;
     view->dock = dock;
-    view->content = dock->widget();
+    view->content = dock->contentWidget() ? dock->contentWidget() : dock->widget();
     view->viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
     const auto document = WorkspaceDockDocuments::stateFor(view->content);
     view->documentOpen = document.open;

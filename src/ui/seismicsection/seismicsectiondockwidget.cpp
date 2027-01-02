@@ -4,6 +4,7 @@
 // 是 seismic-runtime-closure 建立的红线，逐条原样保留（tst_seismic_sectionui）。
 #include <QApplication>
 #include "ui/seismicsection/seismicsectiondockwidget.h"
+#include "ui/host/ipaleoview.h"
 #include "ui/seismicsection/inversionpanel.h"
 #include "ui/seismicsection/seismicattrpanel.h"
 
@@ -31,6 +32,58 @@
 #include <limits>
 
 namespace seismic {
+namespace {
+
+class SeismicSectionWorkbenchContentView final
+    : public QWidget,
+      public paleo::workspace::IPaleoView {
+public:
+    explicit SeismicSectionWorkbenchContentView(SeismicSectionDockWidget *owner)
+        : QWidget(owner), m_owner(owner) {
+        setObjectName(QStringLiteral("seismicSectionWorkbenchContent"));
+        setProperty("paleo.viewInstanceId", QStringLiteral("seismicSectionDock"));
+    }
+
+    QString viewInstanceId() const override { return QStringLiteral("seismicSectionDock"); }
+    QString viewTypeId() const override {
+        return QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection);
+    }
+    QWidget *widget() const override {
+        return const_cast<SeismicSectionWorkbenchContentView *>(this);
+    }
+    paleo::workspace::DataItemRef primaryItem() const override { return m_primaryItem; }
+    QList<paleo::workspace::DataItemRef> boundItems() const override {
+        return m_primaryItem.isValid() ? QList<paleo::workspace::DataItemRef>{m_primaryItem}
+                                       : QList<paleo::workspace::DataItemRef>{};
+    }
+    paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override {
+        m_primaryItem = item;
+        return paleo::VoidResult::ok({});
+    }
+    QString title() const override {
+        if (!m_owner)
+            return {};
+        const QString current = m_owner->currentSectionTitle();
+        return current.isEmpty() ? m_owner->windowTitle() : current;
+    }
+    bool isDirty() const override { return m_owner && m_owner->hasUnsavedInterpretation(); }
+    bool mayClose() override { return true; }
+    paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
+    void setLinkageChannel(paleo::workspace::LinkageChannel channel) override { m_channel = channel; }
+
+private:
+    QPointer<SeismicSectionDockWidget> m_owner;
+    paleo::workspace::DataItemRef m_primaryItem;
+    paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
+};
+
+} // namespace
+
+QWidget *SeismicSectionDockWidget::createWorkbenchContentWidget() {
+    auto *view = new SeismicSectionWorkbenchContentView(this);
+    m_contentWidget = view;
+    return view;
+}
 
 SeismicSectionDockWidget::SeismicSectionDockWidget(QWidget *parent)
     : SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), parent)

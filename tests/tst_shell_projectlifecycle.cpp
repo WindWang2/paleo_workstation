@@ -1369,17 +1369,9 @@ private slots:
     QVERIFY(m_ctx->projectSvc()->createProject(pathA));
     QApplication::processEvents();
     m_win->showPage(QStringLiteral("compose"));
-    auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-    auto *well = m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
-    QVERIFY(tabs && well);
-    WorkspaceDockDocuments::open(m_win, well);
-    const auto hasWellTab = [tabs] {
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("wellSectionDock"))
-          return true;
-      return false;
-    };
+    auto *docs = m_win->workspaceDocuments();
+    QVERIFY(docs && docs->openDocument(QStringLiteral("wellSectionDock")));
+    const auto hasWellTab = [docs] { return docs->isDocumentOpen(QStringLiteral("wellSectionDock")); };
     QVERIFY(hasWellTab());
     // W4-4：预览文档同样随工程关闭，不带入下一个工程。
     QString error;
@@ -1390,12 +1382,7 @@ private slots:
     QVERIFY(preview);
     preview->openAsset(asset);
     const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
-    const auto hasPreviewTab = [tabs, &previewId] {
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
-          return true;
-      return false;
-    };
+    const auto hasPreviewTab = [docs, &previewId] { return docs->isDocumentOpen(previewId); };
     QVERIFY(hasPreviewTab());
 
     QVERIFY(m_ctx->projectSvc()->createProject(pathB));
@@ -1414,10 +1401,8 @@ private slots:
     QVERIFY(m_ctx->projectSvc()->createProject(path));
     QApplication::processEvents();
     m_win->showPage(QStringLiteral("compose"));
-    auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-    auto *well = m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
-    QVERIFY(tabs && well);
-    WorkspaceDockDocuments::open(m_win, well);
+    auto *docs = m_win->workspaceDocuments();
+    QVERIFY(docs && docs->openDocument(QStringLiteral("wellSectionDock")));
     // W4-4：预览文档也在会话里；只读工程恢复它不得写工程文件。
     QString error;
     const QString asset = m_ctx->importSvc()->importProjectFile(
@@ -1441,19 +1426,8 @@ private slots:
     QVERIFY(service->openProject(path));
     QVERIFY(m_ctx->isProjectReadOnly());
     QApplication::processEvents();
-    const auto hasWellTab = [tabs] {
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("wellSectionDock"))
-          return true;
-      return false;
-    };
-    const auto hasPreviewTab = [tabs, &previewId] {
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
-          return true;
-      return false;
-    };
+    const auto hasWellTab = [docs] { return docs->isDocumentOpen(QStringLiteral("wellSectionDock")); };
+    const auto hasPreviewTab = [docs, &previewId] { return docs->isDocumentOpen(previewId); };
     QTRY_VERIFY_WITH_TIMEOUT(hasWellTab(), 5000);
     QTRY_VERIFY_WITH_TIMEOUT(hasPreviewTab(), 5000);
     QVERIFY(file.open(QIODevice::ReadOnly));

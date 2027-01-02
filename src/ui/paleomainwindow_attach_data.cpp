@@ -498,9 +498,8 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
     setProperty("paleo.seismicTargetAsset", QVariant());
-    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
-            this, QStringLiteral("seismicSectionDock")))
-      WorkspaceDockDocuments::open(this, dock);
+    if (m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismicSectionDock"));
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
@@ -520,8 +519,8 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
         if (!l.unresolved && !l.entityId.isEmpty()) linkedWells.append(l.entityId);
       if (!linkedWells.isEmpty()) m_impl->m_selection->setSelection(linkedWells, QStringLiteral("tree"));
     }
-    if (m_impl->m_wellSectionDock)
-      WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
+    if (m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kWellComposite)) {

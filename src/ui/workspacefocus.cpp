@@ -4,7 +4,6 @@
 #include <QDockWidget>
 #include "paleodockwidget.h"
 #include "workspacedockdocuments.h"
-#include "workspace/compositeviewtab.h"
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"

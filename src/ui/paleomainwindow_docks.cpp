@@ -49,14 +49,17 @@
 #include "pages/constraintpage.h"
 #include "pages/pageshared.h"
 #include "../linkage/selectioncontext.h"
+#include "../linkage/viewlinkagehub.h"
 #include <QFrame>
 #include <QTabBar>
 #include <QToolButton>
 #include <QSignalBlocker>
 #include "webviewpanel.h"
 #include "wellsection/wellsectionpanel.h"
+#include "wellsection/wellsectionview.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/edittools/undogrouprouter.h" // #748
+#include "ui/seismic3d/seismic3dview.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "services/seismictaskservice.h" // AttributeVolumePreview（attrVolumeReady 接线）
 
@@ -628,7 +631,7 @@ void PaleoMainWindow::buildPageDocks()
   m_impl->m_seismicSectionDock = new seismic::SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), this);
   m_impl->m_seismicSectionDock->setObjectName(QStringLiteral("seismicSectionDock"));
   auto *router = undoRouter();
-  QWidget *sectionContent = m_impl->m_seismicSectionDock->widget();
+  QWidget *sectionContent = m_impl->m_seismicSectionDock->contentWidget();
   const auto bindSectionUndo = [dock = m_impl->m_seismicSectionDock, sectionContent, router] {
     router->registerScope(sectionContent, dock->interpretationNativeUndoStack(), dock->interpretationUndoTarget());
   };
@@ -637,12 +640,9 @@ void PaleoMainWindow::buildPageDocks()
           router, bindSectionUndo);
   connect(m_impl->m_seismicSectionDock, &seismic::SeismicSectionDockWidget::interpretationUndoStateChanged,
           router, &PaleoUndoGroupRouter::targetChanged);
-  connect(m_impl->m_seismicSectionDock, &QDockWidget::visibilityChanged, router, [sectionContent, router](bool visible) {
-    if (!visible)
-      router->clearScopeFocus(sectionContent);
-  });
-  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_seismicSectionDock);
-  m_impl->m_seismicSectionDock->hide();
+  m_impl->m_seismicSectionDock->hide(); // 隐藏控制器；内容部件以 IPaleoView 进原生 DockHost
+  if (m_impl->m_widgetRegistry)
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("seismicSectionDock"), m_impl->m_seismicSectionDock);
   // goal/horizon-autotrack — 追踪层位资产登记产出 → 层清单/画布上图
   // （同 dataimport layerDeclared → declare 装配先例）
   connect(m_impl->m_seismicSectionDock, &seismic::SeismicSectionDockWidget::horizonLayerDeclared,
@@ -674,21 +674,18 @@ void PaleoMainWindow::buildPageDocks()
             showAttributeVolumeIn3D(preview, ok, message);
           });
 
-  // ---- 连井剖面 dock（地层对比图件；默认隐藏，显隐随页规则同底栏）----
-  m_impl->m_wellSectionDock = new PaleoDockWidget(tr("连井剖面"), this);
-  m_impl->m_wellSectionDock->setObjectName(QStringLiteral("wellSectionDock"));
-  m_impl->m_wellSectionPanel = new WellSectionPanel(m_impl->m_selection, m_impl->m_wellSectionDock);
+  // ---- 连井剖面主视图与三维地震视口（IPaleoView；退役旧 QDockWidget）----
+  WellSectionViewHooks wsHooks; wsHooks.selection = m_impl->m_selection; wsHooks.linkageHub = linkageHub();
+  m_impl->m_wellSectionView = new WellSectionView(QStringLiteral("wellSectionDock"), std::move(wsHooks), this);
+  m_impl->m_wellSectionView->hide();
+  m_impl->m_wellSectionPanel = m_impl->m_wellSectionView->panel();
   m_impl->m_wellSectionPanel->setObjectName(QStringLiteral("wellSectionPanel"));
-  m_impl->m_wellSectionDock->setWidget(m_impl->m_wellSectionPanel);
-  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_wellSectionDock);
-  m_impl->m_wellSectionDock->setUserWantsVisible(false);
-  m_impl->m_wellSectionDock->setProgrammaticVisible(false);
-
-  // ---- seismic 3D viewport (workbench tab, no legacy QDockWidget) ----
-  m_impl->m_seismic3dPanel = new seismic::Seismic3DViewPanel(this);
+  seismic::Seismic3DViewHooks s3dHooks; s3dHooks.linkageHub = linkageHub();
+  m_impl->m_seismic3dView = new seismic::Seismic3DView(QStringLiteral("seismic3dDock"), std::move(s3dHooks), this);
+  m_impl->m_seismic3dView->setProperty("workspaceAllowFloatingPromotion", false); m_impl->m_seismic3dView->hide();
+  m_impl->m_seismic3dPanel = m_impl->m_seismic3dView->panel();
   m_impl->m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
-  m_impl->m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
-  m_impl->m_seismic3dPanel->hide();
+  m_impl->m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false);
 
   // ---- web shell dock (goal/webui-host): embed already-built web services.
   // Hidden by default; the WebViewPanel inside is lazily constructed on first
@@ -790,6 +787,10 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
         syncSeismicVolumeToDocks(false);
       }
     });
+  });
+  connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
+    if (docId == QLatin1String("seismicSectionDock") && m_impl->m_seismicSectionDock)
+      undoRouter()->clearScopeFocus(m_impl->m_seismicSectionDock->contentWidget());
   });
   connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentUserActivated, this,
           [this](const QString &id) {

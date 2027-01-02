@@ -54,6 +54,8 @@ public:
     ~SeismicSectionDockWidget() override;
 
     SeismicSectionCanvas *canvas() const { return m_canvas; }
+    // 工作区原生视图内容控件（实现 IPaleoView；脱离 QDockWidget 提升后仍可定位与归位）。
+    QWidget *contentWidget() const { return m_contentWidget; }
     // L2：Agent 显示接缝对象（构造即装配；视图层 adapter 经此读写主剖面）。
     SeismicSectionAgentDisplay *agentDisplay() const { return m_agentDisplay; }
 
@@ -260,6 +262,8 @@ private:
     void loadBookmarksFromSettings();
     QString volumeSettingsKey() const;
 
+    QPointer<QWidget> m_contentWidget;
+    QWidget *createWorkbenchContentWidget();
     SeismicSectionCanvas *m_canvas = nullptr;
     // ---- L2 Agent 显示接缝（实现在 seismicsectiondock_agentdisplay.cpp）----
     friend class SeismicSectionAgentDisplay;

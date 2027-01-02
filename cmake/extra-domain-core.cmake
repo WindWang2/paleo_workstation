@@ -142,7 +142,6 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/workspacelayoutpresets.cpp
   src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/dragsplitoverlay.cpp
-  src/ui/workspace/compositeviewtab.cpp
   src/ui/workspace/workspacefloatingwindow.cpp
   src/ui/workspace/builtinviewfactories.cpp
   src/ui/workspace/datatableview.cpp
@@ -177,7 +176,6 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/workspacelayoutpresets.h
   src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/dragsplitoverlay.h
-  src/ui/workspace/compositeviewtab.h
   src/ui/workspace/workspacefloatingwindow.h
   src/ui/workspace/builtinviewfactories.h
   src/ui/workspace/datatableview.h

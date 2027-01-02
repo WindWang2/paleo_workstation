@@ -1,7 +1,6 @@
 // 层：视图
 #include "workspacelayoutpresets.h"
 
-#include "compositeviewtab.h"
 #include "ui/host/activeviewtracker.h"
 #include "ui/host/ipaleoview.h"
 #include "ui/workspacedockdocuments.h"
@@ -46,10 +45,12 @@ bool isInterpretationView(const QString &viewId, QWidget *content)
     }
   }
   const QString low = viewId.toLower();
+  if (low.startsWith(QLatin1String("table:")) || low.startsWith(QLatin1String("data_table:")))
+    return false;
   return low.contains(QLatin1String("seismic")) || low.contains(QLatin1String("section")) ||
          low.contains(QLatin1String("well")) || low.contains(QLatin1String("stratigraphy")) ||
          low.contains(QLatin1String("correlation")) || low.contains(QLatin1String("3d")) ||
-         low.contains(QLatin1String("profile")) || low.startsWith(QLatin1String("composite:"));
+         low.contains(QLatin1String("profile"));
 }
 
 bool isDataTableView(const QString &viewId, QWidget *content)
@@ -102,7 +103,8 @@ void syncFocusToHost(WorkspaceDockDocuments *docs, const QString &viewId)
 {
   if (!docs || !docs->dockHost() || viewId.isEmpty() || !docs->dockHost()->hasView(viewId))
     return;
-  docs->dockHost()->activateView(viewId);
+  if (!docs->activateOpenView(viewId, {}))
+    docs->dockHost()->activateView(viewId);
   if (auto *tracker = docs->activeViewTracker(); tracker && tracker->contains(viewId))
     tracker->setActiveView(viewId);
 }
@@ -393,53 +395,6 @@ QStringList WorkspaceLayoutPresets::materializeLayoutTreeToDockHost(
   materializeNode(host, root, leafFactory, anchorViewId, anchorSide, createdByLeafId, orderedIds);
   if (!orderedIds.isEmpty()) host->activateView(orderedIds.first());
   return orderedIds;
-}
-
-QStringList WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
-    CompositeViewTab *tab,
-    WorkspaceDockDocuments *docs,
-    const QString &compositeDocId)
-{
-  if (!tab || !docs || !docs->isNativeDockMode() || !docs->dockHost()) return {};
-  const ViewLayoutNode layout = tab->currentLayout();
-  const auto panes = tab->takePanesForNativeDock();
-  if (panes.isEmpty()) return {};
-
-  // 取出全部子视图后再关闭空复合标签壳（子视图已脱离父控件，不会被销毁）。
-  if (!compositeDocId.isEmpty() && docs->isDocumentOpen(compositeDocId))
-    docs->closeDocument(compositeDocId, false);
-
-  auto *host = docs->dockHost();
-  QHash<QString, QString> leafToDoc;
-  QStringList migratedIds;
-
-  auto uniqueDocId = [docs, host](const QString &base) {
-    QString candidate = base.isEmpty() ? QStringLiteral("view") : base;
-    if (!docs->isDocumentOpen(candidate) && !host->hasView(candidate)) return candidate;
-    for (int n = 2; n < 1000; ++n) {
-      const QString next = QStringLiteral("%1-%2").arg(candidate).arg(n);
-      if (!docs->isDocumentOpen(next) && !host->hasView(next)) return next;
-    }
-    return candidate;
-  };
-
-  for (const auto &pane : panes) {
-    if (!pane.content) continue;
-    const QString docId = uniqueDocId(pane.instanceId);
-    const QString title = pane.title.isEmpty() ? docId : pane.title;
-    if (docs->adoptDocument(docId, pane.content, title, true)) {
-      if (!pane.viewTypeId.isEmpty()) docs->setDocumentViewType(docId, pane.viewTypeId);
-      leafToDoc.insert(pane.instanceId, docId);
-      migratedIds.append(docId);
-    }
-  }
-  if (migratedIds.isEmpty()) return {};
-
-  applyLayoutTreeSplits(host, layout, leafToDoc);
-  const QString firstId = firstLeafIdOf(layout);
-  const QString focusId = leafToDoc.value(firstId, migratedIds.first());
-  syncFocusToHost(docs, focusId);
-  return migratedIds;
 }
 
 bool WorkspaceLayoutPresets::applyLayoutTreeForDocs(WorkspaceDockDocuments *docs,

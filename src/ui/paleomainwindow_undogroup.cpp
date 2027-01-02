@@ -42,7 +42,6 @@
 #include "workspace/workspaceinspectorpanel.h"
 #include "workspace/workspacestatusbar.h"
 #include "ui/workspace/workspacelayoutpresets.h"
-#include "workspace/compositeviewtab.h"
 #include "ui/chrome/workbenchcontexttoolbar.h"
 #include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"
@@ -289,9 +288,7 @@ void wireP5LiveOutlines(ViewOutlineHost *host,
   host->setProperty("paleo.p5OutlinesWired", true);
   QPointer<WorkspaceDockDocuments> safeDocs(docs);
   const auto activePaneWidget = [safeDocs]() -> QWidget * {
-    QWidget *cur = safeDocs ? safeDocs->currentDocumentContent() : nullptr;
-    if (auto *comp = qobject_cast<CompositeViewTab *>(cur)) cur = comp->paneContent(comp->focusedPaneId());
-    return cur;
+    return safeDocs ? safeDocs->currentDocumentContent() : nullptr;
   };
   const auto resolveActive3d = [activePaneWidget, fallback3d]() -> seismic::Seismic3DViewPanel * {
     auto *v = qobject_cast<seismic::Seismic3DView *>(activePaneWidget());
@@ -732,10 +729,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
 
   paleo::workspace::IPaleoView *activeView = nullptr;
   if (m_impl->m_workspaceDocuments) {
-    QWidget *cur = m_impl->m_workspaceDocuments->currentDocumentContent();
-    if (auto *comp = qobject_cast<CompositeViewTab *>(cur))
-      cur = comp->paneContent(comp->focusedPaneId());
-    activeView = dynamic_cast<IPaleoView *>(cur);
+    activeView = dynamic_cast<IPaleoView *>(m_impl->m_workspaceDocuments->currentDocumentContent());
   }
   if (m_impl->m_workbenchShell) {
     m_impl->m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
@@ -747,16 +741,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   }
 
   wireP5LiveOutlines(m_impl->m_viewOutlineHost, m_impl->m_workspaceDocuments, m_impl->m_seismic3dPanel, m_impl->m_wellSectionPanel, this);
-  bool syncedComposite = false;
-  if (m_impl->m_workspaceDocuments) {
-    if (auto *comp = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->currentDocumentContent())) {
-      syncedComposite = true;
-      const QString paneId = comp->focusedPaneId();
-      if (!paneId.isEmpty() && m_impl->m_viewOutlineHost)
-        m_impl->m_viewOutlineHost->setActiveView(viewTypeId, effectiveLabel, true);
-    }
-  }
-  if (!syncedComposite && m_impl->m_viewOutlineHost)
+  if (m_impl->m_viewOutlineHost)
     m_impl->m_viewOutlineHost->setActiveView(viewTypeId, effectiveLabel, false);
   if (m_impl->m_inspectorPanel)
     m_impl->m_inspectorPanel->setActiveViewContext(viewTypeId, effectiveLabel, activeInstanceId,
@@ -767,15 +752,6 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     if (!property("paleo.channelWired").toBool()) {
       setProperty("paleo.channelWired", true);
       const auto applyChannel = [this](LinkageChannel ch) {
-        if (m_impl->m_workspaceDocuments) {
-          if (auto *comp = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->currentDocumentContent())) {
-            const QString focusedPane = comp->focusedPaneId();
-            if (!focusedPane.isEmpty()) {
-              comp->setPaneChannel(focusedPane, ch);
-              return;
-            }
-          }
-        }
         QString curDoc = m_impl->m_workspaceDocuments ? m_impl->m_workspaceDocuments->currentDocumentId() : QString();
         QString curSurf = m_impl->m_workspaceDocuments ? m_impl->m_workspaceDocuments->currentSurface() : QString();
         QString curId = curDoc.isEmpty() ? (curSurf.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + curSurf) : curDoc;

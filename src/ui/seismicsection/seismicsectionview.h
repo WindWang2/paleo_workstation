@@ -28,7 +28,7 @@ namespace seismic {
 
 class SeismicSectionCanvas;
 
-// 多实例地震剖面视图（实现 IPaleoView，可同时打开多条并嵌入 CompositeViewTab）。
+// 多实例地震剖面视图（实现 IPaleoView，可同时打开多条并嵌入原生 DockHost）。
 // 精简单行工具栏 + 就地落点/拖拽/区间框选/相交线 + 每视图独立 QUndoStack（零重复底部坐标条）。
 class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicSectionView final
     : public QWidget,

@@ -1052,18 +1052,12 @@ private slots:
       first.show();
       QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("survive.qgz"))));
       first.showPage(QStringLiteral("compose"));
-      auto *tabs = first.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-      auto *well = first.findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
-      auto *seismic = first.findChild<QDockWidget *>(QStringLiteral("seismicSectionDock"));
-      QVERIFY(tabs && well && seismic);
-      WorkspaceDockDocuments::open(&first, well);
-      WorkspaceDockDocuments::open(&first, seismic);
-      int seismicIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("seismicSectionDock"))
-          seismicIndex = index;
-      QVERIFY(seismicIndex >= 0);
+      auto *firstDocs = first.workspaceDocuments();
+      QVERIFY(firstDocs && firstDocs->isNativeDockMode());
+      QVERIFY(firstDocs->openDocument(QStringLiteral("wellSectionDock")));
+      QVERIFY(firstDocs->openDocument(QStringLiteral("seismicSectionDock")));
+      QVERIFY(firstDocs->isDocumentOpen(QStringLiteral("wellSectionDock")));
+      QVERIFY(firstDocs->isDocumentOpen(QStringLiteral("seismicSectionDock")));
       // W4-4：预览文档也随窗口关闭保存，重开窗口后由会话经宿主 opener 恢复。
       QString error;
       const QString asset = m_ctx->importSvc()->importProjectFile(
@@ -1073,12 +1067,8 @@ private slots:
       QVERIFY(firstPreview);
       firstPreview->openAsset(asset);
       previewId = DataPreviewTabs::documentIdForAsset(asset);
-      int previewIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
-          previewIndex = index;
-      QVERIFY(previewIndex >= 0);
-      tabs->setCurrentIndex(seismicIndex);
+      QVERIFY(firstDocs->isDocumentOpen(previewId));
+      QVERIFY(firstDocs->openDocument(QStringLiteral("seismicSectionDock")));
       first.saveWindowState();
       first.close(); // 工程仍打开：覆盖 closeEvent → saveWindowState 的会话保存
       QCoreApplication::processEvents();
@@ -1099,21 +1089,13 @@ private slots:
                            m_ctx->layoutSvc(), m_ctx->taskSvc());
     second.show();
     QVERIFY(m_ctx->projectSvc()->openProject(project.filePath(QStringLiteral("survive.qgz"))));
-    auto *restoredTabs = second.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-    QVERIFY(restoredTabs);
-    QTRY_VERIFY_WITH_TIMEOUT(restoredTabs->count() >= 3, 5000);
-    int restoredSeismic = -1;
-    for (int index = 0; index < restoredTabs->count(); ++index)
-      if (restoredTabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-          QStringLiteral("seismicSectionDock"))
-        restoredSeismic = index;
-    QVERIFY(restoredSeismic >= 0);
-    QCOMPARE(restoredTabs->currentIndex(), restoredSeismic);
-    int restoredPreview = -1;
-    for (int index = 0; index < restoredTabs->count(); ++index)
-      if (restoredTabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
-        restoredPreview = index;
-    QVERIFY(restoredPreview >= 0); // W4-4：预览文档随会话恢复
+    auto *restoredDocs = second.workspaceDocuments();
+    QVERIFY(restoredDocs && restoredDocs->isNativeDockMode());
+    QTRY_VERIFY_WITH_TIMEOUT(restoredDocs->isDocumentOpen(QStringLiteral("seismicSectionDock")) &&
+                                 restoredDocs->isDocumentOpen(QStringLiteral("wellSectionDock")) &&
+                                 restoredDocs->isDocumentOpen(previewId),
+                             5000);
+    QCOMPARE(restoredDocs->currentDocumentId(), QStringLiteral("seismicSectionDock"));
     auto *secondPreview = second.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
     QVERIFY(secondPreview);
     QVERIFY(secondPreview->currentAssetKey().isEmpty() || secondPreview->currentAssetKey() == previewId.mid(8));

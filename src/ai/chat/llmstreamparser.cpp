@@ -323,20 +323,29 @@ void LlmStreamParser::markTerminal() {
   m_terminal = true;
   // EOF 兜底：残余缓冲按最后一行处理（无行结束符也构成一行——PW-061 的
   // 「最后一个事件没有空行结尾」场景；末尾孤立 CR 是行结束符不是内容），
-  // 再分发挂起的事件。
+  // 再分发挂起的事件。残余缓冲为空时也可能有挂起事件：流以完整 `data:`
+  // 行（`\n` 结尾）收尾但缺终止空行，该行已被 feed() 处理进 m_data——
+  // 只要 m_sawDataLine 为真就必须分发，否则最后事件/工具草稿/
+  // finish_reason/usage 静默丢失（F9-5）。
+  QStringList deltas;
+  QString error;
   if (!m_pending.isEmpty()) {
     QByteArray line = m_pending;
     if (line.endsWith('\r'))
       line.chop(1);
     m_pending.clear();
     m_scanOffset = 0;
-    QStringList deltas;
-    QString error;
     processLine(line, &deltas, nullptr, &error);
-    dispatchEvent(&deltas, nullptr, &error);
-    // markTerminal 之后不再向调用方产出文本：这些增量属于「终局补行」，
-    // 只用于清空解析器状态；错误同样不再上抛（终局由调用方统一裁决）。
   }
+  // processLine("")（末尾孤立 CR）已在内部 dispatch 并复位字段；其余情形
+  // 在此统一分发挂起事件并清空字段状态。
+  if (m_sawDataLine) {
+    dispatchEvent(&deltas, nullptr, &error);
+    m_data.clear();
+    m_sawDataLine = false;
+  }
+  // markTerminal 之后不再向调用方产出文本：这些增量属于「终局补行」，
+  // 只用于清空解析器状态；错误同样不再上抛（终局由调用方统一裁决）。
 }
 
 QVector<ChatToolCall> LlmStreamParser::flush() {

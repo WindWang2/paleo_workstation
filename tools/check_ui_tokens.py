@@ -14,6 +14,8 @@ import re
 import sys
 import tempfile
 
+from check_module_sources import CPP_EXTENSIONS
+
 # 编码守卫（check_layering/check_i18n 同款）：ui-token-exceptions.json 与
 # 源文件均含中文，非 UTF-8 默认 locale（Windows GBK）下裸 read_text 会
 # UnicodeDecodeError 假红。
@@ -52,7 +54,7 @@ def scan(root):
         raise ValueError(f"missing scan root: {ui}")
     found = []
     for path in sorted(ui.rglob("*")):
-        if path.suffix not in (".cpp", ".h"):
+        if path.suffix not in CPP_EXTENSIONS:
             continue
         relative = path.relative_to(root).as_posix()
         if relative in TOKEN_SOURCES:
@@ -158,9 +160,11 @@ def selftest():
             'p.drawRoundedRect(QRectF(x, y, w, h), 2.0, 2.0);\n'
             'auto sheet = "padding: 4px; border-radius: %8px;";\n'
             'auto url = "http://example/#abcdef";\n')
+        # F9-4：非 .cpp/.h 扩展名（.hpp/.cc/.cxx）同样进入扫描面。
+        (ui / "extra.hpp").write_text('auto hpp = "#abcdef";\n')
         found = scan(root)
         assert Counter(m["rule"] for m in found) == {
-            "hex": 2, "rgb": 1, "packed-color": 1, "qt-color": 1, "font": 1, "layout": 6, "qss": 1, "painter-radius": 1, "font-factory": 1}
+            "hex": 3, "rgb": 1, "packed-color": 1, "qt-color": 1, "font": 1, "layout": 6, "qss": 1, "painter-radius": 1, "font-factory": 1}
         item = found[0]
         exception = dict(file=item["file"], rule=item["rule"], source=item["source"],
                          count=1, reason="Fixture data symbol")

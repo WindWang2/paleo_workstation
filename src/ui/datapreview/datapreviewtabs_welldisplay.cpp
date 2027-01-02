@@ -107,6 +107,10 @@ WellComposite::WellCompositePanel *DataPreviewTabs::newWellDisplayPanel(
       host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   panel->setObjectName(QStringLiteral("wellCompositePanel"));
   configureWellCompositePanel(panel);
+  // F7-1：只读工程下预览面板同拍持有只读态（拒绝附属 sidecar 写入/刷新控件）。
+  const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
+  if (catalog && catalog->refusesWrites())
+    panel->setReadOnly(true, tr("当前工程为只读状态"));
   if (m_wellDisplayOpenDepth > 0 && assetId == m_wellDisplayOpenTarget)
     panel->setAgentSidecarPolicy(WellComposite::WellCompositePanel::AgentSidecarPolicy::ReadOnlyReport);
   registerWellDisplayPanel(panel, assetId, versionId, wells.value(0).first,

@@ -212,6 +212,35 @@ class TestLayerTreeAuxiliary : public QObject
       QVERIFY(sawSources && sawSinks);
     }
 
+    void addXyzBasemapAsOverlayBuildsValidLayer()
+    {
+      QgsProject *proj = QgsProject::instance();
+      QVERIFY(proj);
+      const QString url = QStringLiteral("https://tiles.example.invalid/{z}/{x}/{y}.png");
+      const auto res = QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(
+          proj, nullptr, QStringLiteral("自定义 XYZ 底图"), url, 18);
+      QVERIFY2(res.hasValue(), qPrintable(res.message()));
+      QgsMapLayer *xyz = nullptr;
+      for (QgsMapLayer *layer : proj->mapLayers())
+      {
+        if (layer && layer->customProperty(QStringLiteral("paleoLayerId")).toString().startsWith(
+                         QStringLiteral("aux.xyz.")))
+          xyz = layer;
+      }
+      QVERIFY(xyz != nullptr);
+      QVERIFY2(xyz->isValid(), qPrintable(xyz->error().summary()));
+      QVERIFY(qobject_cast<QgsRasterLayer *>(xyz) != nullptr);
+      QCOMPARE(xyz->name(), QStringLiteral("自定义 XYZ 底图"));
+      QVERIFY(xyz->customProperty(QStringLiteral("paleo.auxiliaryOverlay")).toBool());
+      // XYZ/wms 数据源必须带 crs 与 format 参数，否则 4.2.x provider 拒载；
+      // 无 wms 插件的构建回退 GDAL_WMS provider，不在此断言 URI 形状。
+      if (xyz->providerType() == QLatin1String("wms"))
+      {
+        QVERIFY(xyz->source().contains(QStringLiteral("crs=EPSG")));
+        QVERIFY(xyz->source().contains(QStringLiteral("format")));
+      }
+    }
+
     void panelItemBarAndIndicators()
     {
       QgsProject *proj = QgsProject::instance();

@@ -206,6 +206,9 @@ void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
   const CatalogQuery cat = previewDoc->catalogQuery();
   const QString projectDir = cat->projectDir();
   panel->setProjectName(projectDir);
+  // F7-1：只读工程（catalog 拒写）下工作区面板同拍持有只读态。
+  if (cat->refusesWrites())
+    panel->setReadOnly(true, QCoreApplication::translate("WellCompositeView", "当前工程为只读状态"));
 
   if (item.kind == QLatin1String(DataItemKinds::kModelWell)) {
     bool ok = false;

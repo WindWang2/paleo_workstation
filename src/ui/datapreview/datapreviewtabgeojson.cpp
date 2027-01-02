@@ -26,6 +26,7 @@ using namespace paleo::datapreview_detail;
 #include "previewtocpanel.h"
 #include "../../qgis/factorcontour.h"
 #include "../../qgis/mappingartifactwriter.h"
+#include "../../qgis/previewrendercache.h"
 #include "../../qgis/previewrasteranalysis.h"
 #include <qgsmapcanvas.h>
 #include <qgslayertreemapcanvasbridge.h>
@@ -319,7 +320,7 @@ QWidget *DataPreviewTabs::buildGeoJsonContent(
   auto *page = new PreviewMapPage(viewStack);
   page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
   page->setObjectName(QStringLiteral("faciesPreviewPage"));
-  page->setAssetKey(assetId);
+  page->setAssetKey(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId)); // F6-6：状态记忆带工程维度
   page->mapCanvas()->canvas()->setObjectName(QStringLiteral("faciesMapCanvas"));
   page->decorations()->setObjectName(QStringLiteral("faciesDecorManager"));
   page->setProfileEnabled(false); // D1.3：矢量内容不开剖面工具

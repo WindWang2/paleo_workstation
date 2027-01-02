@@ -30,13 +30,17 @@ struct ChatToolCall {
   QString id;            // 协议要求的调用 id（tool call id）
   QString name;          // 领域工具名（domaintools.h 的注册表 key）
   QString argumentsJson; // 实参 JSON 原文（不解析——本方向不执行）
+  // F9-7：fromJson 收到非 string/object 的 arguments（null/数字/数组/bool）
+  // 时置真——畸形协议帧不得被改写成 "{}" 伪装成合法无参调用。
+  bool argumentsMalformed = false;
   bool argumentsWithinBudget() const;
-  bool hasValidArguments() const; // 空串 = 无参工具，视为合法
+  bool hasValidArguments() const; // 空串 = 无参工具，视为合法；malformed 恒假
   QJsonObject toJson() const;
   static ChatToolCall fromJson(const QJsonObject &object);
   bool operator==(const ChatToolCall &other) const {
     return id == other.id && name == other.name &&
-           argumentsJson == other.argumentsJson;
+           argumentsJson == other.argumentsJson &&
+           argumentsMalformed == other.argumentsMalformed;
   }
 };
 

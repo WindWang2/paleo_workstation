@@ -70,6 +70,7 @@ signals:
 private:
   void setMap2DWidgetsVisible(bool visible);
   void syncReadoutSeparator();
+  void bindActiveViewReadout(const QString &viewInstanceId);
   QString defaultMetricsPlaceholder(const QString &viewTypeId, int active3DCount, int max3DCount) const;
 
   QPointer<QStatusBar> m_statusBar;
@@ -82,4 +83,6 @@ private:
   bool m_channelPillAppended = false;
   QString m_activeViewTypeId;
   QString m_activeViewInstanceId;
+  QPointer<QObject> m_readoutSource;
+  QMetaObject::Connection m_readoutConn;
 };

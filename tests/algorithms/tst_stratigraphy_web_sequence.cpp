@@ -8,6 +8,7 @@
 #include <QJsonObject>
 
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_internal.h"
 #include "algorithms/stratigraphy/sequence_orchestration.h"
 #include "algorithms/stratigraphy/sequence_refinement.h"
 #include "algorithms/stratigraphy/wavelet.h"
@@ -54,6 +55,7 @@ private slots:
   void waveletGolden();
   void anchoredGolden();
   void observedLimitKeepsTerminal();
+  void beamDropsStalePathsOnEarlyStop();
   void invalidInputsRejected();
 };
 
@@ -262,6 +264,30 @@ void TestStratigraphyWebSequence::observedLimitKeepsTerminal() {
       [](const auto &boundary) { return boundary.depth <= 800.0 + 1e-9; }));
   QVERIFY(!actual.sequences.empty());
   QVERIFY(std::abs(actual.sequences.back().bottom - 800.0) <= 1e-9);
+}
+
+void TestStratigraphyWebSequence::beamDropsStalePathsOnEarlyStop() {
+  using namespace paleo::stratigraphy_web;
+  using namespace paleo::stratigraphy_web::detail;
+  const std::vector<std::vector<BoundaryCandidate>> groups{
+      {{0.0, 1.0, 1.0, 1.0}}, {{10.0, 1.0, 1.0, 1.0}}, {{20.0, 1.0, 1.0, 1.0}}};
+  std::vector<std::vector<std::vector<Transition>>> matrices(groups.size() - 1);
+  for (std::size_t level = 0; level + 1 < groups.size(); ++level)
+    matrices[level].assign(groups[level].size(),
+        std::vector<Transition>(groups[level + 1].size()));
+  std::vector<std::vector<std::vector<Transition>>> terminalMatrices(matrices.size());
+  terminalMatrices[0].assign(groups[0].size(), std::vector<Transition>(1));
+  terminalMatrices[0][0][0] = Transition{true, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0};
+  const SequenceConfig config;
+  const auto paths = beamDynamicProgram(groups, matrices, config,
+      terminalMatrices, 0.0, 50.0);
+  for (const auto &path : paths)
+    QVERIFY2(path.matchedSequenceCount >= 0 || path.indices.size() == matrices.size() + 1,
+             "提前结束不得返回缺层的旧路径");
+  QCOMPARE(paths.size(), std::size_t(1));
+  QCOMPARE(paths.front().matchedSequenceCount, 1);
+  QCOMPARE(paths.front().indices.size(), std::size_t(2));
+  QVERIFY(std::abs(paths.front().censoredBottom - 50.0) <= 1e-12);
 }
 
 void TestStratigraphyWebSequence::invalidInputsRejected() {

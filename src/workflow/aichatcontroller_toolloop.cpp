@@ -92,6 +92,7 @@ bool AiChatController::admitToolCalls(const QVector<ChatToolCall> &calls) {
 }
 
 QString AiChatController::negotiatedToolError(const ChatToolCall &call) const {
+  if (call.argumentsMalformed) return QStringLiteral("malformed_arguments");
   const auto named = [&call](const AiToolSpec &spec) { return spec.name == call.name; };
   const auto declared = std::find_if(m_turnTools.cbegin(), m_turnTools.cend(), named);
   if (declared == m_turnTools.cend()) return QStringLiteral("tool_not_declared");
@@ -130,7 +131,9 @@ void AiChatController::onRoundFinished(const QString &reason) {
     return;
   }
   if (m_roundRejected) {
-    rejectToolRound(QStringLiteral("tool_call_budget_exceeded"));
+    rejectToolRound(m_roundRejectCode.isEmpty()
+                      ? QStringLiteral("tool_call_budget_exceeded")
+                      : m_roundRejectCode);
     return;
   }
   const bool wantsTools = !m_session.messages.isEmpty() &&

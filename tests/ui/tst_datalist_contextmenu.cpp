@@ -3,15 +3,23 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 #include "domain/workspace/dataitemref.h"
+#include "catalog/datacatalog.h"
+#include "io/dataimportservice.h"
+#include "services/previewdoc.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/host/viewregistry.h"
 #include "ui/pages/datalist.h"
 #include "ui/workspace/builtinviewfactories.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QMenu>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include <QTreeWidgetItemIterator>
 
 #include <memory>
 
@@ -301,6 +309,128 @@ private slots:
     QCOMPARE(ovItem.id, QStringLiteral("101"));
     QCOMPARE(spyOverlay.first().at(2).toString(), QStringLiteral("sec:s1"));
     QCOMPARE(spyOverlay.first().at(3).toString(), QString::fromLatin1(ViewTypeIds::kSeismicSection));
+  }
+
+  // F6-5：单井实体右键菜单必须用实体 extra 的数值模型井 id（而不是把
+  // entityId 当 modelWellId）；无模型井 id 的目录井打开首个已决关联资产，
+  // 且不挂依赖数值 id 的叠加子菜单。
+  void testSingleWellEntityContextMenuUsesModelWellId() {
+    ViewRegistry reg;
+    populateBuiltinRegistry(reg);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataImportService svc(nullptr, nullptr);
+    svc.setProjectDir(dir.path());
+    DataCatalog *cat = svc.catalog();
+    QVERIFY(cat);
+    CatalogEntity modelWell;
+    modelWell.id = QStringLiteral("well-model");
+    modelWell.entityType = QStringLiteral("well");
+    modelWell.name = QStringLiteral("模型井 A");
+    modelWell.extra = {{QStringLiteral("areaModelWellId"), qlonglong(42)}};
+    QVERIFY(cat->addEntity(modelWell));
+    CatalogEntity dirWell;
+    dirWell.id = QStringLiteral("well-dir");
+    dirWell.entityType = QStringLiteral("well");
+    dirWell.name = QStringLiteral("目录井 B");
+    QVERIFY(cat->addEntity(dirWell));
+    CatalogAsset log;
+    log.id = QStringLiteral("ast-log");
+    log.type = QStringLiteral("well_log");
+    log.displayName = QStringLiteral("B.las");
+    QVERIFY(cat->addAsset(log));
+    EntityAssetLink link;
+    link.entityType = QStringLiteral("well");
+    link.entityId = dirWell.id;
+    link.assetId = log.id;
+    link.role = QStringLiteral("well_log");
+    QVERIFY(cat->addLink(link));
+
+    PreviewDocService doc(&svc);
+    DataListPanel panel(nullptr, nullptr);
+    panel.setViewRegistry(&reg);
+    panel.setOpenViewsProvider(makeSampleOpenViews);
+    panel.setDocService(&doc);
+    panel.resize(640, 480);
+    panel.show();
+    panel.refreshAssetTable();
+    QCoreApplication::processEvents();
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree);
+    const auto wellItem = [&](const QString &entityId) -> QTreeWidgetItem * {
+      for (QTreeWidgetItemIterator it(tree); *it; ++it)
+        if ((*it)->data(0, Qt::UserRole + 2).toString() == QLatin1String("well") &&
+            (*it)->data(0, Qt::UserRole + 1).toString() == entityId)
+          return *it;
+      return nullptr;
+    };
+
+    // 有模型井 id：chart 信号带数值 id，叠加子菜单的 DataItemRef 也带数值 id。
+    QTreeWidgetItem *mi = wellItem(QStringLiteral("well-model"));
+    QVERIFY(mi);
+    tree->clearSelection();
+    tree->setCurrentItem(mi);
+    QVERIFY(panel.currentEntitySelection().contains(QStringLiteral("well-model")));
+    QVERIFY(panel.currentAssetSelection().isEmpty());
+    QSignalSpy spyMode(&panel, &DataListPanel::modelWellOpenModeRequested);
+    QSignalSpy spyOverlay(&panel, &DataListPanel::overlayItemOnViewRequested);
+    bool sawOverlay = false;
+    bool triggered = false;
+    QTimer::singleShot(0, [&] {
+      if (auto *m = qobject_cast<QMenu *>(QApplication::activePopupWidget())) {
+        sawOverlay = findSubMenuByObjectName(m, QStringLiteral("overlayToOpenViewsMenu")) != nullptr;
+        if (QAction *ov = findActionByObjectName(m, QStringLiteral("overlayTarget.sec:s1")))
+          ov->trigger();
+        if (QAction *a = findActionRecursive(m, QStringLiteral("单井柱状图"))) {
+          triggered = true;
+          a->trigger();
+        }
+        m->close();
+      }
+    });
+    emit tree->customContextMenuRequested(QPoint(4, 4));
+    QVERIFY(triggered);
+    QVERIFY(sawOverlay);
+    QCOMPARE(spyMode.count(), 1);
+    QCOMPARE(spyMode.first().at(0).toLongLong(), qlonglong(42));
+    QCOMPARE(spyMode.first().at(2).toString(), QStringLiteral("well-model"));
+    QCOMPARE(spyMode.first().at(3).toString(), QStringLiteral("chart"));
+    QCOMPARE(spyOverlay.count(), 1);
+    const auto ref = spyOverlay.first().at(0).value<DataItemRef>();
+    QCOMPARE(ref.kind, QString::fromLatin1(DataItemKinds::kModelWell));
+    QCOMPARE(ref.id, QStringLiteral("42"));
+
+    // 目录井（无模型井 id）：chart 回退打开首个已决关联资产；叠加子菜单跳过。
+    QTreeWidgetItem *di = wellItem(QStringLiteral("well-dir"));
+    QVERIFY(di);
+    tree->clearSelection();
+    tree->setCurrentItem(di);
+    QVERIFY(panel.currentEntitySelection().contains(QStringLiteral("well-dir")));
+    QSignalSpy spyWellAct(&panel, &DataListPanel::assetWellActivated);
+    QSignalSpy spyFocus(&panel, &DataListPanel::assetFocusRequested);
+    QSignalSpy spyModeDir(&panel, &DataListPanel::modelWellOpenModeRequested);
+    bool sawOverlayDir = true;
+    bool triggeredDir = false;
+    QTimer::singleShot(0, [&] {
+      if (auto *m = qobject_cast<QMenu *>(QApplication::activePopupWidget())) {
+        sawOverlayDir =
+            findSubMenuByObjectName(m, QStringLiteral("overlayToOpenViewsMenu")) != nullptr;
+        if (QAction *a = findActionRecursive(m, QStringLiteral("单井柱状图"))) {
+          triggeredDir = true;
+          a->trigger();
+        }
+        m->close();
+      }
+    });
+    emit tree->customContextMenuRequested(QPoint(4, 4));
+    QVERIFY(triggeredDir);
+    QVERIFY(!sawOverlayDir);
+    QCOMPARE(spyModeDir.count(), 0);
+    QCOMPARE(spyWellAct.count(), 1);
+    QCOMPARE(spyWellAct.first().at(0).toString(), QStringLiteral("ast-log"));
+    QCOMPARE(spyWellAct.first().at(1).toString(), QStringLiteral("well-dir"));
+    QCOMPARE(spyFocus.count(), 1);
+    QCOMPARE(spyFocus.first().at(0).toString(), QStringLiteral("ast-log"));
   }
 };
 

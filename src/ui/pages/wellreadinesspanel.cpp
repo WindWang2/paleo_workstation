@@ -40,7 +40,9 @@ WellReadinessPanel::WellReadinessPanel(MappingWorkbench *workbench, QListWidget 
   connect(m_check, &QPushButton::clicked, this, [this] {
     const auto [horizon, ids] = m_selection();
     QString error;
+    m_checkedHorizon = horizon;
     m_checkedIds = ids;
+    m_invalidatedWhileChecking = false;
     if (!m_workbench->checkWellReadiness(horizon, ids, &error))
       return showResult({}, error);
     m_checking = true;
@@ -48,8 +50,16 @@ WellReadinessPanel::WellReadinessPanel(MappingWorkbench *workbench, QListWidget 
     m_summary->setText(tr("正在检查 %1 口井…").arg(ids.size()));
   });
   connect(m_workbench, &MappingWorkbench::wellReadinessReady, this,
-          [this](const QString &, const QVariantList &wells, const QString &error) {
+          [this](const QString &horizon, const QVariantList &wells, const QString &error) {
     m_checking = false;
+    // 在飞期间输入/勾选变化，或信号层位不是本次发起的层位 → 旧结论作废
+    // （切层位但勾选集合不变时也不得把上一层结论当当前层结论展示，F6-7）。
+    if (m_invalidatedWhileChecking || horizon != m_checkedHorizon) {
+      m_invalidatedWhileChecking = false;
+      clearResult();
+      refresh();
+      return;
+    }
     showResult(wells, error);
   });
   // 输入或勾选变化：旧结论作废（不自动发起检查——检查会查询服务模型清单）。
@@ -57,7 +67,11 @@ WellReadinessPanel::WellReadinessPanel(MappingWorkbench *workbench, QListWidget 
   // 这里，若同步清空，用户就看不到中止原因。原因保留到下一轮比对勾选——勾选
   // 未变则留着，变了才作废（见 refresh）。
   const auto invalidate = [this] {
-    if (m_checking) return;
+    if (m_checking) {
+      // 在飞结果作废（返回时按陈旧丢弃）；不清「正在检查…」文案。
+      m_invalidatedWhileChecking = true;
+      return;
+    }
     if (m_errorShown) m_recheckError = true;
     else clearResult();
     // 下一轮再读勾选：页面析构时清空输入列表会触发这里，届时选择回调里的
@@ -87,8 +101,9 @@ void WellReadinessPanel::refresh() {
 }
 
 void WellReadinessPanel::showResult(const QVariantList &wells, const QString &error) {
-  // 检查在飞期间勾选已变化：旧勾选集合的结论不能当作当前结论展示。
-  if (m_selection().second != m_checkedIds) {
+  // 检查在飞期间勾选或层位已变化：旧结论不能当作当前结论展示。
+  const auto current = m_selection();
+  if (current.second != m_checkedIds || current.first != m_checkedHorizon) {
     clearResult();
     refresh();
     return;

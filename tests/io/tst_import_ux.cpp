@@ -2,7 +2,9 @@
 #include <QtTest>
 #include <QDirIterator>
 #include <QSignalSpy>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QMap>
 #include <QTemporaryDir>
 #include <cmath>
 #include <memory>
@@ -793,6 +795,63 @@ private slots:
     QVERIFY(rawFiles(h.project).isEmpty());
     h.reopen();
     QVERIFY2(h.service->catalogWritable(), qPrintable(h.service->catalogOpenError()));
+  }
+
+  // F1-7：resolveImportedWellDepths 在 executeIngestPlan 写完 commit-intent.json
+  // 之后才追加派生版本（storeNormalizedWellTable 写 derived/.../well_data.dat）——
+  // 崩溃恢复清单必须刷新，否则该受管文件成为未登记孤儿。
+  void derivedDepthResolvedTableIsCoveredByCommitIntent()
+  {
+    Harness h;
+    QString error;
+    const QString log = h.source(QStringLiteral("A1.csv"), ImportUxFixtures::csv());
+    QVERIFY2(!h.service->importProjectFile(log, &error).isEmpty(), qPrintable(error));
+    const QString tops = h.source(QStringLiteral("tops.csv"),
+                                  "WELL,TOP,TVD\nA1,IN,250\nA1,DEEP,900\n");
+    const QString deviation = h.source(QStringLiteral("A1_dev.dat"),
+                                       "# Well : A1\n0 60 0\n1000 60 0\n");
+    const QMap<QString, QString> types{{tops, QStringLiteral("well_stratification")},
+                                       {deviation, QStringLiteral("well_deviation")}};
+    auto session = h.service->beginImport();
+    QVERIFY(session);
+    DataImportService::produceFiles(*session, {tops, deviation}, types, {});
+    QVERIFY2(session->error.isEmpty(), qPrintable(session->error));
+
+    QString derivedPath;
+    for (const auto &version : session->cat->versions())
+      if (version.stage == QLatin1String("DERIVED") && session->cat->isStagedVersion(version.id))
+        derivedPath = version.path;
+    QVERIFY(!derivedPath.isEmpty());
+    QVERIFY(QFileInfo::exists(session->stagingRoot + QLatin1Char('/') + derivedPath));
+
+    const QString intent = session->stagingRoot + QStringLiteral("/commit-intent.json");
+    const QJsonDocument document = QJsonDocument::fromJson(bytesAt(intent));
+    QVERIFY(document.isArray());
+    QStringList recorded;
+    for (const auto &value : document.array())
+      recorded << value.toObject().value(QStringLiteral("path")).toString();
+    QVERIFY2(recorded.contains(derivedPath), qPrintable(recorded.join('\n')));
+
+    // 模拟 moveStagedFiles 之后、applyJournal 之前崩溃：恢复必须清掉派生文件。
+    session->recoveryPending = true;
+    QString derivedProjectPath;
+    for (const auto &version : session->cat->versions())
+    {
+      if (!session->cat->isStagedVersion(version.id) || !version.managed) continue;
+      const QString from = session->cat->versionFilePath(version);
+      const QString to = DataCatalog::resolvedVersionPath(session->projectDir, version);
+      if (to.isEmpty() || !QDir().mkpath(QFileInfo(to).absolutePath()) || !QFile::rename(from, to))
+        QFAIL(qPrintable(QStringLiteral("cannot move staged file: %1").arg(to)));
+      if (version.path == derivedPath)
+        derivedProjectPath = to;
+    }
+    QVERIFY(!derivedProjectPath.isEmpty());
+    QVERIFY(QFileInfo::exists(derivedProjectPath));
+    session.reset();
+    h.reopen();
+    QVERIFY2(h.service->catalogWritable(), qPrintable(h.service->catalogOpenError()));
+    QVERIFY2(!QFileInfo::exists(derivedProjectPath), qPrintable(derivedProjectPath));
+    QVERIFY(!QFileInfo::exists(intent));
   }
 
   void unitsAndSamplingRemainPerSource()

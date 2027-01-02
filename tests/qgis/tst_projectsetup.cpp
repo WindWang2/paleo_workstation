@@ -27,6 +27,9 @@
 #include <QBuffer>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QPointer>
+#include <QTimer>
+#include <QChildEvent>
 #include <QtConcurrent>
 #include "../src/io/sourceprobe.h"
 #include "../src/io/welllogread.h"
@@ -64,6 +67,7 @@
 #include "../src/qgis/crsselector.h"
 #include "../src/qgis/coordinateeditor.h"
 #include "../src/workflow/projectlayerrefresh.h"
+#include "../src/domain/arearules.h"
 #include "../helpers/visualcapture.h"
 #include "../src/ui/dialogs/projectsetupdialog.h"
 #include "../src/ui/dialogs/projectmapsettingsdialog.h"
@@ -911,6 +915,40 @@ private slots:
     QCOMPARE(schemes.front().id,before.id); QCOMPARE(schemes.front().headRevision.value,before.headRevision.value);
     QVERIFY2(model.listStratigraphicSchemeRevisions(before.id,revisions,detail), detail.c_str());
     QCOMPARE(revisions.size(),size_t(1));
+  }
+  void areaImportRevalidatesSessionAfterProcessEvents() {
+    QTemporaryDir dir; QString error;
+    const auto logs = dir.filePath("logs");
+    QVERIFY(write(logs + "/A1.las", "~Version\nVERS. 2.0 :\nWRAP. NO :\n~Well\nWELL. A1 :\nNULL. -9999.25 :\n"
+                                    "~Curve\nDEPT.M :\nGR.API :\n~A\n100 60\n101 70\n"));
+    QgisProjectService project; PaleoProjectStore store; DataImportService service(&store);
+    connect(&project, &QgisProjectService::projectOpened, &service, [&service](const QString &path) {
+      service.setProjectDir(QFileInfo(path).absolutePath());
+    });
+    FolderImportWorkflow imports(&service, nullptr); ProjectSetupWorkflow workflow(&project, &imports);
+    QSignalSpy finished(&workflow, &ProjectSetupWorkflow::finished);
+    QSignalSpy horizons(&workflow, &ProjectSetupWorkflow::projectHorizonsChanged);
+    const auto target = dir.filePath("output/project.qgz");
+    QVERIFY2(workflow.create(target, {}, {}, &error), qPrintable(error));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 20000);
+    QVERIFY2(finished.takeFirst()[1].toBool(), qPrintable(error));
+    const auto projectRoot = QFileInfo(target).absolutePath();
+    const auto stamp = paleo::area_model::databaseStamp(paleo::area_model::directory(projectRoot));
+    AreaRules::reset();
+
+    // 在导入任务收尾前关闭工程：完成回调必须在发布前复检会话/取消，不得把暂存模型发布进已关闭工程。
+    ProjectSetupSources sources; sources.wells = logs;
+    const auto preview = scanProjectSources(sources);
+    QVERIFY(preview.errors.isEmpty());
+    QVERIFY2(workflow.applySources(sources, preview, &error), qPrintable(error));
+    // applySources 已排队 singleShot(0) 启动导入；紧随其后再排一个关闭工程的事件。
+    QTimer::singleShot(0, &workflow, [&project] { project.closeProject(); });
+    QTRY_VERIFY_WITH_TIMEOUT(workflow.findChildren<QFutureWatcherBase *>().isEmpty(), 20000);
+    QCOMPARE(horizons.count(), 0);
+    QVERIFY(AreaRules::activeProjectDir().isEmpty());
+    QCOMPARE(paleo::area_model::databaseStamp(paleo::area_model::directory(projectRoot)), stamp);
+    QVERIFY(finished.isEmpty() || !finished.first()[1].toBool());
+    AreaRules::reset();
   }
   void supplementalFileDoesNotImportItsParentDirectory_data() {
     QTest::addColumn<QString>("savedRootMode");

@@ -15,6 +15,7 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QLabel>
+#include <QPushButton>
 #include <QTabWidget>
 #include <QToolBar>
 
@@ -87,6 +88,7 @@ class TestPreviewMapPage : public QObject
     void pageLayerManagementApi();
     void measureAreaReadoutLandsInStatusBar();
     void identifyRectRoutesToPanel();
+    void identifyResultsDropWithRemovedLayer();
     void overviewRendersManagedGridVector();
     // #482：鹰眼点选限定左键——中键按压不得带动主画布中心。
     void overviewOnlyLeftButtonCenters();
@@ -563,6 +565,38 @@ void TestPreviewMapPage::identifyRectRoutesToPanel()
   QTRY_VERIFY_WITH_TIMEOUT(m_page->identifyPanel()->resultCount() >= 1, 2000);
   auto *side = m_page->findChild<QTabWidget *>(QStringLiteral("previewSideTabs"));
   QCOMPARE(side->currentIndex(), 1);
+}
+
+void TestPreviewMapPage::identifyResultsDropWithRemovedLayer()
+{
+  // F6-1：识别结果不得持有悬垂 QgsMapLayer*——移除图层时剔除结果，图层销毁后
+  // 「定位闪烁」必须判空拒绝而不是把悬垂指针交给宿主 qobject_cast。
+  QgsVectorLayer *vl = addPointLayer(2);
+  PreviewIdentifyPanel *panel = m_page->identifyPanel();
+  QVERIFY(panel);
+  PreviewIdentifyResult hit;
+  hit.layer = vl;
+  hit.layerName = vl->name();
+  hit.featureId = 0;
+  panel->setResults({hit});
+  QCOMPARE(panel->resultCount(), 1);
+
+  m_page->removeMapLayer(vl);
+  QCOMPARE(panel->resultCount(), 0); // 图层移除即剔除该层结果
+
+  // 直接销毁图层（底图替换路径是 deleteLater）：结果若仍在，flashCurrent 的
+  // QPointer 已置空，不得再发 flashRequested。
+  panel->setResults({hit});
+  QCOMPARE(panel->resultCount(), 1);
+  int flashCount = 0;
+  QObject::connect(panel, &PreviewIdentifyPanel::flashRequested, panel,
+                   [&flashCount](QgsMapLayer *, QgsFeatureId) { ++flashCount; });
+  vl->deleteLater();
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  auto *flashBtn = panel->findChild<QPushButton *>(QStringLiteral("identifyFlashBtn"));
+  QVERIFY(flashBtn);
+  flashBtn->click();
+  QCOMPARE(flashCount, 0);
 }
 
 void TestPreviewMapPage::overviewRendersManagedGridVector()

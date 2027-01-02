@@ -31,8 +31,8 @@ FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumG
     }
   if (z.size() < 8)
     throw std::invalid_argument("insufficient finite GR");
-  const double startDepth = std::ceil(z.front());
-  const double endDepth = std::min(z.back(), std::floor(z.back()) + 1e-9);
+  const double startDepth = z.front();
+  const double endDepth = z.back();
   for (double queryDepth = startDepth; queryDepth <= endDepth; ) {
     this->depth.push_back(queryDepth);
     const double nextDepth = queryDepth + stepM;
@@ -40,26 +40,30 @@ FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumG
       break;
     queryDepth = nextDepth;
   }
+  if (this->depth.empty() || this->depth.back() < endDepth)
+    this->depth.push_back(endDepth);
   std::vector<double> raw(this->depth.size(), std::numeric_limits<double>::quiet_NaN());
   for (std::size_t i = 0; i < this->depth.size(); ++i) {
     const double query = this->depth[i];
     const auto upper = std::lower_bound(z.begin(), z.end(), query);
     const std::size_t right = static_cast<std::size_t>(upper - z.begin());
-    const std::size_t left = right == 0 ? 0 : right - 1;
     const std::size_t clippedRight = std::min(right, z.size() - 1);
-    const double span = z[clippedRight] - z[left];
+    if (std::abs(z[clippedRight] - query) <= 1e-12) {
+      raw[i] = v[clippedRight];
+      continue;
+    }
+    if (right == 0 || right >= z.size())
+      continue;
+    const std::size_t left = right - 1;
+    const double span = z[right] - z[left];
     if (span > maximumGapM)
       continue;
-    if (clippedRight < z.size() && std::abs(z[clippedRight] - query) <= 1e-12) {
+    if (!(span > 0.0)) {
       raw[i] = v[clippedRight];
-    } else if (left < z.size() && clippedRight < z.size()) {
-      if (!(span > 0.0)) {
-        raw[i] = v[clippedRight];
-        continue;
-      }
-      const double fraction = (query - z[left]) / span;
-      raw[i] = v[left] * (1.0 - fraction) + v[clippedRight] * fraction;
+      continue;
     }
+    const double fraction = (query - z[left]) / span;
+    raw[i] = v[left] * (1.0 - fraction) + v[right] * fraction;
   }
   std::size_t validCount = 0;
   for (double value : raw)

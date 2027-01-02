@@ -264,14 +264,14 @@ void AiChatToolRunner::startNext() {
   const int generation = m_generation;
   const QPointer<AiChatToolRunner> guard(this);
   emit toolStarted(m_activeCall);
-  if (!guard || generation != m_generation)
-    return;
+  if (!guard || generation != m_generation) return;
   if (!activeContextIsCurrent()) {
     finishActive(false, QJsonObject{{QStringLiteral("code"), QStringLiteral("stale_session")}});
     return;
   }
-  if (!m_activeCall.argumentsWithinBudget()) {
-    finishActive(false, QJsonObject{{QStringLiteral("code"), QStringLiteral("request_budget_exceeded")}});
+  if (m_activeCall.argumentsMalformed || !m_activeCall.argumentsWithinBudget()) {
+    finishActive(false, QJsonObject{{QStringLiteral("code"),
+        m_activeCall.argumentsMalformed ? QStringLiteral("malformed_arguments") : QStringLiteral("request_budget_exceeded")}});
     return;
   }
 

@@ -772,20 +772,22 @@ paleo::VoidResult SourceSinkNativeSession::updateSinkProvenance(const QString &s
   if (!fidOpt)
     return paleo::VoidResult::error(QStringLiteral("sourcesink.feature_not_found"),
                                     QStringLiteral("未找到汇：%1").arg(sinkId));
-  // 后台来源版本检测直接更新 provider 属性，不启动编辑会话、不污染撤销栈、不改几何。
+  // 与 updateSourceProvenance 对齐：编辑态走编辑缓冲，仅非编辑态直写 provider。
   const QgsAttributeMap patch = sinkOriginAttrMap(vl->fields(), origin);
   if (patch.isEmpty())
     return paleo::VoidResult::ok({});
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
-  if (vl->dataProvider() && *fidOpt >= 0)
+  if (vl->isEditable())
   {
-    vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
+    if (!vl->changeAttributeValues(*fidOpt, patch))
+      return paleo::VoidResult::error(QStringLiteral("sourcesink.update_provenance_failed"), QStringLiteral("更新汇溯源属性失败"));
     m_impl->refreshLayerAndCanvas(vl, false);
     return paleo::VoidResult::ok({});
   }
-  if (vl->isEditable())
+  if (!vl->readOnly() && vl->dataProvider())
   {
-    vl->changeAttributeValues(*fidOpt, patch);
+    if (!vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}}))
+      return paleo::VoidResult::error(QStringLiteral("sourcesink.update_provenance_failed"), QStringLiteral("写入汇溯源属性到数据源失败"));
     m_impl->refreshLayerAndCanvas(vl, false);
   }
   return paleo::VoidResult::ok({});
@@ -962,7 +964,13 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
   }
   if (!keepEditable)
     for (QgsVectorLayer *layer : {sources, sinks})
-      if (layer && layer->isEditable()) layer->commitChanges(true);
+      if (layer && layer->isEditable()) {
+        // 缓冲已随事务落盘：经编辑服务收尾释放 busy 并发出 editCommitted。
+        const bool ended = m_impl->editingSvc ? m_impl->editingSvc->releaseCommittedEdit(layer)
+                                              : layer->commitChanges(true);
+        if (!ended)
+          return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_end_edit_failed"), QStringLiteral("源汇编辑已写入数据源，但结束图层「%1」编辑态失败").arg(layer->name()));
+      }
   for (QgsVectorLayer *vl : {sources, sinks}) if (vl) { vl->updateExtents(); vl->triggerRepaint(); }
   m_impl->refreshLayerAndCanvas(nullptr, false);
   return paleo::VoidResult::ok({});

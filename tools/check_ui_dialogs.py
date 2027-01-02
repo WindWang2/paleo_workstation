@@ -20,9 +20,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 CPP_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 CALL_RE = re.compile(r"\bQInputDialog\s*::")
-SUFFIXES = (".h", ".cpp", ".hpp")
+SUFFIXES = CPP_EXTENSIONS
 
 
 def count_calls(text: str) -> int:

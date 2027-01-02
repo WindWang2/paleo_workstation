@@ -737,6 +737,61 @@ private slots:
     QCOMPARE(impactReason, expected);
     QVERIFY(QFile::rename(inputPath + QStringLiteral(".gone"), inputPath));
   }
+  // F3-7：回退/直采 sample 路径的 nodata 哨兵必须屏蔽，不能当有效值分类。
+  void replayFallbackSampleMasksNodata() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("nodata_fallback.tif"));
+    QString error;
+    QVERIFY2(MappingArtifactWriter::raster(path, QVector<int>{-9999, 1, 1, 1}, 2, 2,
+                                           QRectF(0, 0, 100, 100), &error),
+             qPrintable(error));
+    auto layer = std::make_unique<QgsRasterLayer>(path, QStringLiteral("frozen"),
+                                                  QStringLiteral("gdal"));
+    QVERIFY2(layer->isValid(), qPrintable(layer->error().summary()));
+    paleo::attribution::ResolvedInput in;
+    in.layerId = QStringLiteral("product.r1");
+    in.versionId = QStringLiteral("v1");
+    in.raster = true;
+    in.continuous = true;
+    in.layer = layer.get();
+    in.hold = std::shared_ptr<QgsMapLayer>(layer.release());
+    const QVariantList facies{QVariantMap{{QStringLiteral("code"), 10}},
+                              QVariantMap{{QStringLiteral("code"), 20}}};
+    const QList<double> thresholds{0.5};
+
+    // 1) 网格可用但采样窗口超 kMaxBlockCells → sampled_fallback 逐点 sample。
+    paleo::attribution::FrozenGrid frozen;
+    frozen.extent = QgsRectangle(0, 0, 100, 100);
+    frozen.cols = 2000;
+    frozen.rows = 2000;
+    paleo::attribution::ReplayRequest req;
+    req.maxSampledCells = 1; // 降采样后仍含左上角 nodata 像元
+    const auto fallback =
+        paleo::attribution::replay({in}, facies, thresholds, req, &error, frozen);
+    QCOMPARE(fallback.value("status").toString(), QStringLiteral("ok"));
+    const qint64 sampled = fallback.value("sampled_cells").toLongLong();
+    const qint64 decided = fallback.value("decided_cells").toLongLong();
+    QVERIFY(sampled > 0);
+    // 左上角 nodata 像元必须被屏蔽：decided 比 sampled 少 1，且不出现 -9999 落入的 code 10。
+    QCOMPARE(decided, sampled - 1);
+    const QVariantList dist = fallback.value("code_distribution").toList();
+    QCOMPARE(dist.size(), 1);
+    QCOMPARE(dist.first().toMap().value("code").toInt(), 20);
+    QCOMPARE(dist.first().toMap().value("cells").toLongLong(), decided);
+
+    // 2) 网格不可用（首栅格声明缺失）→ decideAt 直接 sample 路径。
+    paleo::attribution::ResolvedInput missing;
+    missing.layerId = QStringLiteral("product.missing");
+    missing.versionId = QStringLiteral("v0");
+    missing.raster = true;
+    missing.missing = true;
+    missing.missingReason = QStringLiteral("fixture missing");
+    const auto direct = paleo::attribution::replayAt(
+        {missing, in}, facies, thresholds, QPointF(25, 75), &error);
+    QCOMPARE(direct.value("status").toString(), QStringLiteral("unresolved"));
+    QVERIFY(direct.value("message").toString().contains(QStringLiteral("nodata")));
+  }
 };
 int main(int argc, char **argv) {
   QgsApplication app(argc, argv, true);

@@ -463,8 +463,8 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
           transitionWidth->value() > 0)
         attrs.insert(QStringLiteral("transition_width"), transitionWidth->value());
       emit faciesAttributesSaveRequested(layerId, attrs);
-      if (status)
-        status->setText(tr("已提交相属性：%1（图层当前选中要素）").arg(layerId));
+      // 成功/失败文案统一由壳层同步回写（showStatus）：这里若再写乐观
+      // 文案，同线程直连槽返回后会把错误提示整体覆盖（F6-2）。
     });
     al->addWidget(save);
 

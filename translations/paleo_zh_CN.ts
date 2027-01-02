@@ -56248,6 +56248,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
         <translation>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</translation>
     </message>
+    <message>
+        <source>当前工程为只读状态，无法写入井组合附属数据。</source>
+        <translation>当前工程为只读状态，无法写入井组合附属数据。</translation>
+    </message>
+    <message>
+        <source>无法读取 %1；本次为只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
+        <translation>无法读取 %1；本次为只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</translation>
+    </message>
 <message>
         <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="87"/>
         <source>TOP 编辑尚未保存</source>

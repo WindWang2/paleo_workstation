@@ -54,6 +54,7 @@ public:
   paleo::workspace::ActiveViewTracker *activeViewTracker() const;
   QString activeViewId() const { return m_activeViewId; }
   void setEditState(bool editing, bool readOnly);
+  void setProjectReadOnly(bool readOnly) { m_projectReadOnly = readOnly; applyEditState(); }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel);
   void setLinkagePeerLabels(const QStringList &peerLabels);
   QStringList linkagePeerLabels() const { return m_linkagePeerLabels; }
@@ -109,6 +110,7 @@ private:
                                     QHBoxLayout *lay,
                                     QWidget *parent);
   void syncFromTrackedView(const QString &viewId, paleo::workspace::IPaleoView *activeView);
+  void applyEditState();
   void syncEditCapsule();
   void syncChannelChrome();
   int pluginToolbarIndex(const QString &providerId) const;
@@ -182,6 +184,11 @@ private:
   bool m_showSpatial = true;
   bool m_editing = false;
   bool m_readOnly = false;
+  bool m_baseEditing = false;
+  bool m_projectReadOnly = false;
+  bool m_viewSessionActive = false;
+  bool m_viewEditing = false;
+  bool m_viewReadOnly = false;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   QStringList m_linkagePeerLabels;
 };

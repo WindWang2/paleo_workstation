@@ -217,7 +217,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     int choosePaintCode();
     void mergePartition();
     bool allowMutation();
-    void installTool( QgsMapTool *tool );
+    void installTool( QgsMapTool *tool, QgsVectorLayer *targetLayer = nullptr );
     void refreshCombo( bool allowFallback = true );
     void updateActionStates();
     void updateStateLabel();
@@ -331,6 +331,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     PaleoUndoStep describeCanvasUndo( bool undo ) const;
     bool stepCanvasUndo( bool undo );
     QPointer<QgsMapTool> mActiveEditTool;
+    QString mActiveToolTargetLayerId;
     QList<QPointer<QgsMapTool>> mRetiredTools;
     std::unique_ptr<PaleoUndoStack> mUndoStack;
     QPointer<QgsProject> mProject;

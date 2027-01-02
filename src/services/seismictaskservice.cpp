@@ -233,15 +233,35 @@ void SeismicTaskService::resetForProject()
     registry_->entries.clear();
   }
   dataCache_.Clear();
+  sectionCache_.clear();
+  sectionCacheClock_ = 0;
   if (cacheBudgetAdapter_)
     cacheBudgetAdapter_->noteAccess();
 }
 
 void SeismicTaskService::invalidateDataset(const QString &path)
 {
+  // 3D 切片以 .sf3c.meta 路径作 Dataset 注册键，转码完成按 workspace base
+  // 失效——两种键同时清（反向亦然），避免旧 Dataset 条目/句柄滞留。
+  const QString metaSuffix = QStringLiteral(".sf3c.meta");
+  QStringList paths{path};
+  if (path.endsWith(metaSuffix, Qt::CaseInsensitive))
+    paths << path.left(path.size() - metaSuffix.size());
+  else
+    paths << path + metaSuffix;
   QMutexLocker lock(&registry_->mutex);
-  registry_->entries.remove(entryKey(path, sdk::Backend::Auto));
-  registry_->entries.remove(entryKey(path, sdk::Backend::Paged));
+  for (const QString &p : paths)
+  {
+    // 条目键含 size/mtime/ctime：转码重写文件后按当前 stat 重算键对不上旧条目，
+    // 必须按路径前缀清除该路径下所有后端的条目。
+    const QString prefix = p + QLatin1Char('|');
+    for (auto it = registry_->entries.begin(); it != registry_->entries.end();) {
+      if (it.key().startsWith(prefix))
+        it = registry_->entries.erase(it);
+      else
+        ++it;
+    }
+  }
   // #391：切片 LRU 同步清——转码/重写后 dataCache_ 的旧切片不得继续供
   // 图（键虽含 mtime，注册表失效语义要求同时归还预算）。
   lock.unlock();
@@ -367,8 +387,10 @@ PaleoTask *SeismicTaskService::startBounded(const QString &title,
                                             const std::function<QString(PaleoTask *)> &work,
                                             const QString &layerId, bool quiet)
 {
+  if (!taskService_)
+    return nullptr; // 公开扩展面（头注文档化）：setTaskService 允许空，
+                    // 其余 start* 入口都判空，此处不得裸解引用。
   const auto gate = gate_; // shared_ptr：析构安全
-  gate->active.fetch_add(1);
   const std::function<QString(PaleoTask *)> gated =
       [gate, work](PaleoTask *task) -> QString {
         gate->slotSemaphore.acquire();
@@ -379,10 +401,10 @@ PaleoTask *SeismicTaskService::startBounded(const QString &title,
 
         return (task && task->cancelRequested()) ? QString() : (work ? work(task) : QString());
       };
-  if (!taskService_)
-    return nullptr; // 公开扩展面（头注文档化）：setTaskService 允许空，
-                    // 其余 start* 入口都判空，此处不得裸解引用。
   PaleoTask *task = taskService_->start(title, gated, layerId, quiet);
+  if (!task)
+    return nullptr; // 创建失败（taskAdded/tasksChanged 观察者销毁任务等）：不占在途计数
+  gate->active.fetch_add(1);
   QObject::connect(task, &PaleoTask::finished, task, [gate]() {
     gate->active.fetch_sub(1);
   });

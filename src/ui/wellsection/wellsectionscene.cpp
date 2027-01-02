@@ -310,16 +310,16 @@ int HeaderWidget::headerHeight() const
     int n;
     if (tr.kind == wellsection::TrackKind::Curve && tr.curves.size() >= 2)
     {
-      // N 曲线子格各自行数折算（子格高度为格高 1/N，行数上取整折 N 倍）。
-      n = 0;
+      // N 曲线子格各自画完整 name+scale（paintContents 等分 N 格）：
+      // 格高须容纳 N × 每曲线最大行数，不能按 sum/N 少算（子格高度不足
+      // 时 drawLines 居中起点为负，题注被 cell clip 裁切）。
+      int maxCurveLines = 0;
       for (const auto &cs : tr.curves)
-        n += qCeil(double(wrapCaption(cs.label.isEmpty() ? cs.mnemonic
-                                                         : cs.label,
-                                     w, fm)
-                               .size() +
-                           wrapCaption(scaleOf(cs), w, fm)
-                               .size()) /
-                   double(tr.curves.size()));
+        maxCurveLines = qMax(
+            maxCurveLines,
+            int(wrapCaption(cs.label.isEmpty() ? cs.mnemonic : cs.label, w, fm).size() +
+                wrapCaption(scaleOf(cs), w, fm).size()));
+      n = int(tr.curves.size()) * maxCurveLines;
     }
     else
     {

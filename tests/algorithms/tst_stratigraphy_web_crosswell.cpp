@@ -10,6 +10,7 @@
 #include "algorithms/stratigraphy/crosswell.h"
 #include "algorithms/stratigraphy/routing.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -52,6 +53,7 @@ private slots:
   void confirmedTieHasPriority();
   void manualBendIsBounded();
   void featureBankRejectsInvalidStepAndNonMonotonicDepth();
+  void featureBankKeepsExactSamplesAndFullSpan();
 };
 
 void TestStratigraphyWebCrosswell::orderedMatchesGolden() {
@@ -171,6 +173,50 @@ void TestStratigraphyWebCrosswell::featureBankRejectsInvalidStepAndNonMonotonicD
   QVERIFY(fineBank.depth.back() <= curve.depth.back() + 1e-9);
   for (double val : fineBank.normalizedGr)
     QVERIFY(std::isfinite(val));
+}
+
+void TestStratigraphyWebCrosswell::featureBankKeepsExactSamplesAndFullSpan() {
+  // 缺口后的首个观测样恰为网格整数深度：精确命中不得因前段 gap 超限被抹掉。
+  paleo::stratigraphy_web::CurveSeries gapped;
+  for (int depth : {0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}) {
+    gapped.depth.push_back(static_cast<double>(depth));
+    gapped.channels["GR"].push_back(100.0 + depth);
+  }
+  const paleo::stratigraphy_web::FeatureBank bank(gapped);
+  const auto indexAt = [&bank](double depth) -> std::size_t {
+    const auto it = std::lower_bound(bank.depth.begin(), bank.depth.end(), depth);
+    return it != bank.depth.end() && std::abs(*it - depth) <= 1e-12
+        ? static_cast<std::size_t>(it - bank.depth.begin()) : bank.depth.size();
+  };
+  const std::size_t exactAfterGap = indexAt(10.0);
+  QVERIFY(exactAfterGap < bank.depth.size());
+  QVERIFY(std::isfinite(bank.normalizedGr[exactAfterGap]));
+  const std::size_t insideGap = indexAt(5.0);
+  QVERIFY(insideGap < bank.depth.size());
+  QVERIFY(std::isnan(bank.normalizedGr[insideGap])); // 缺口内部仍按 maximumGap 屏蔽
+
+  // 非整起点 + 小数尾部：网格须覆盖 z.front() 到 z.back() 全段。
+  paleo::stratigraphy_web::CurveSeries fractional;
+  for (int i = 0; i <= 10; ++i) {
+    fractional.depth.push_back(0.5 + static_cast<double>(i));
+    fractional.channels["GR"].push_back(100.0 + i);
+  }
+  const paleo::stratigraphy_web::FeatureBank fullSpan(fractional);
+  QVERIFY(std::abs(fullSpan.depth.front() - 0.5) <= 1e-9);
+  QVERIFY(std::abs(fullSpan.depth.back() - 10.5) <= 1e-9);
+  for (double value : fullSpan.normalizedGr)
+    QVERIFY(std::isfinite(value));
+
+  paleo::stratigraphy_web::CurveSeries tail;
+  for (int i = 0; i <= 10; ++i) {
+    tail.depth.push_back(static_cast<double>(i));
+    tail.channels["GR"].push_back(100.0 + i);
+  }
+  tail.depth.push_back(10.5);
+  tail.channels["GR"].push_back(110.5);
+  const paleo::stratigraphy_web::FeatureBank tailBank(tail);
+  QVERIFY(std::abs(tailBank.depth.back() - 10.5) <= 1e-9);
+  QVERIFY(std::isfinite(tailBank.normalizedGr.back()));
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebCrosswell)

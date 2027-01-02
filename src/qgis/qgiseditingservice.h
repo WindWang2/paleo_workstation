@@ -37,6 +37,10 @@ class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEdi
     bool beginEdit(QgsVectorLayer *layer, QString *error = nullptr);   // startEditing + markBusy("edit")
     bool commitEdit(QgsVectorLayer *layer, QString *error = nullptr);  // commitChanges via store queue
     bool rollbackEdit(QgsVectorLayer *layer) override;                 // rollBack + markFree
+    // 编辑缓冲已由调用方提交（如显式事务 commitChanges(false)+事务提交）：只收尾
+    // 编辑会话、释放 busy 并发出 editCommitted，不再触发 provider 写；仍有脏缓冲/
+    // 约束会话时返回 false，交由正常 commitEdit/rollbackEdit 路径。
+    bool releaseCommittedEdit(QgsVectorLayer *layer);
     // Multi-layer session tracking (plan §2.3): layers started by beginEdit()
     // so PaleoEditingToolbar can adopt them while still refusing foreign sessions.
     bool isServiceSession(const QgsVectorLayer *layer) const;

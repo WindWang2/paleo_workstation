@@ -115,12 +115,22 @@ QJsonObject vdbTransferToJson(const VdbTransferRecord &record)
   }
   json.insert(QStringLiteral("resourceId"), record.resourceId);
   json.insert(QStringLiteral("fileId"), record.fileId);
+  if (!record.multipartFileId.isEmpty())
+    json.insert(QStringLiteral("multipartFileId"), record.multipartFileId);
   json.insert(QStringLiteral("sha256"), record.sha256);
   json.insert(QStringLiteral("bytes"), record.bytes);
   json.insert(QStringLiteral("stagingPath"), record.stagingPath);
   json.insert(QStringLiteral("assetId"), record.assetId);
   json.insert(QStringLiteral("versionId"), record.versionId);
   json.insert(QStringLiteral("wellId"), record.wellId);
+  if (!record.description.isEmpty()) json.insert(QStringLiteral("description"), record.description);
+  if (!record.uploadObjectType.isEmpty())
+    json.insert(QStringLiteral("uploadObjectType"), record.uploadObjectType);
+  if (!record.strataLevel.isEmpty()) json.insert(QStringLiteral("strataLevel"), record.strataLevel);
+  if (record.hasBottomMd) {
+    json.insert(QStringLiteral("hasBottomMd"), true);
+    json.insert(QStringLiteral("bottomMd"), record.bottomMd);
+  }
   json.insert(QStringLiteral("stage"), stageName(record.stage));
   json.insert(QStringLiteral("errorType"), record.errorType);
   json.insert(QStringLiteral("errorText"), record.errorText);
@@ -182,12 +192,18 @@ VdbTransferRecord vdbTransferFromJson(const QJsonObject &json, bool *ok)
   }
   record.resourceId = json.value(QStringLiteral("resourceId")).toString();
   record.fileId = json.value(QStringLiteral("fileId")).toString();
+  record.multipartFileId = json.value(QStringLiteral("multipartFileId")).toString();
   record.sha256 = json.value(QStringLiteral("sha256")).toString();
   record.bytes = json.value(QStringLiteral("bytes")).toVariant().toLongLong();
   record.stagingPath = json.value(QStringLiteral("stagingPath")).toString();
   record.assetId = json.value(QStringLiteral("assetId")).toString();
   record.versionId = json.value(QStringLiteral("versionId")).toString();
   record.wellId = json.value(QStringLiteral("wellId")).toString();
+  record.description = json.value(QStringLiteral("description")).toString();
+  record.uploadObjectType = json.value(QStringLiteral("uploadObjectType")).toString();
+  record.strataLevel = json.value(QStringLiteral("strataLevel")).toString();
+  record.hasBottomMd = json.value(QStringLiteral("hasBottomMd")).toBool(false);
+  record.bottomMd = json.value(QStringLiteral("bottomMd")).toDouble(0.0);
   record.errorType = json.value(QStringLiteral("errorType")).toString();
   record.errorText = json.value(QStringLiteral("errorText")).toString();
   record.unitAssumed = json.value(QStringLiteral("unitAssumed")).toBool(true);

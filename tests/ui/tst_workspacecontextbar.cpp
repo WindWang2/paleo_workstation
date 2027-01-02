@@ -3,6 +3,7 @@
 
 #include "../../src/ui/chrome/workbenchcontexttoolbar.h"
 #include "../../src/ui/chrome/workbenchinspector.h"
+#include "../../src/ui/host/activeviewtracker.h"
 #include "../../src/ui/host/ipaleoview.h"
 #include "../../src/ui/host/viewregistry.h"
 #include "../../src/ui/paleotheme.h"
@@ -18,6 +19,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <memory>
+#include <utility>
 
 using namespace paleo::workspace;
 
@@ -52,6 +55,50 @@ private:
   QString m_instanceId;
   QString m_typeId;
   QWidget *m_widget = nullptr;
+};
+
+class StubEditSession final : public IViewEditSession {
+public:
+  explicit StubEditSession(ViewEditState state) : m_state(state) {}
+  ViewEditState editState() const override { return m_state; }
+  bool isDirty() const override { return m_state == ViewEditState::Editing; }
+  bool canUndo() const override { return false; }
+  bool canRedo() const override { return false; }
+  QString undoDescription() const override { return {}; }
+  QString redoDescription() const override { return {}; }
+  bool undo() override { return false; }
+  bool redo() override { return false; }
+  paleo::VoidResult save() override { return paleo::VoidResult::ok({}); }
+  void discardChanges() override {}
+  void setReadOnly(bool) override {}
+
+private:
+  ViewEditState m_state;
+};
+
+class SessionStubView final : public QObject, public IPaleoView {
+public:
+  SessionStubView(QString instanceId, QString typeId, bool hasSession, ViewEditState state,
+                  QWidget *parent)
+      : m_instanceId(std::move(instanceId)),
+        m_typeId(std::move(typeId)),
+        m_widget(new QWidget(parent)),
+        m_session(hasSession ? std::make_unique<StubEditSession>(state) : nullptr) {}
+
+  QString viewInstanceId() const override { return m_instanceId; }
+  QString viewTypeId() const override { return m_typeId; }
+  QWidget *widget() const override { return m_widget; }
+  DataItemRef primaryItem() const override { return {}; }
+  QList<DataItemRef> boundItems() const override { return {}; }
+  paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+  QString title() const override { return m_instanceId; }
+  IViewEditSession *editSession() const override { return m_session.get(); }
+
+private:
+  QString m_instanceId;
+  QString m_typeId;
+  QWidget *m_widget = nullptr;
+  std::unique_ptr<StubEditSession> m_session;
 };
 
 } // namespace
@@ -138,6 +185,77 @@ private slots:
 
     bar.clearCachedViewTools(viewA.viewInstanceId());
     QVERIFY(!bar.isViewToolsVisible());
+  }
+
+  void testTrackedViewEditStateDoesNotLeakAcrossViews() {
+    QWidget window;
+    paleo::chrome::WorkbenchContextToolbar bar(&window);
+    bar.setViewContext(QStringLiteral("compose"), QString::fromLatin1(ViewTypeIds::kMap2D), true);
+    bar.setEditState(false, false);
+    auto *capsule = bar.findChild<paleo::chrome::ChromeCapsule *>(
+        QStringLiteral("workbenchEditCapsule"));
+    QVERIFY(capsule != nullptr);
+    QCOMPARE(capsule->text(), QStringLiteral("浏览"));
+
+    ActiveViewTracker tracker(&window);
+    bar.bindActiveViewTracker(&tracker);
+    SessionStubView sectionEdit(QStringLiteral("sec-edit"),
+                                QString::fromLatin1(ViewTypeIds::kSeismicSection), true,
+                                ViewEditState::Editing, &window);
+    SessionStubView sectionReadOnly(QStringLiteral("sec-ro"),
+                                    QString::fromLatin1(ViewTypeIds::kSeismicSection), true,
+                                    ViewEditState::ReadOnly, &window);
+    SessionStubView mapPlain(QStringLiteral("map"),
+                             QString::fromLatin1(ViewTypeIds::kMap2D), false,
+                             ViewEditState::Inspect, &window);
+    QVERIFY(tracker.registerView(QStringLiteral("sec-edit"), &sectionEdit, sectionEdit.widget()));
+    QVERIFY(tracker.registerView(QStringLiteral("sec-ro"), &sectionReadOnly,
+                                 sectionReadOnly.widget()));
+    QVERIFY(tracker.registerView(QStringLiteral("map"), &mapPlain, mapPlain.widget()));
+
+    QVERIFY(tracker.setActiveView(QStringLiteral("sec-edit")));
+    QVERIFY(bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("编辑中"));
+
+    // 切到无 editSession 的 Map2D：不得残留上一视图的编辑态。
+    QVERIFY(tracker.setActiveView(QStringLiteral("map")));
+    QVERIFY(!bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("浏览"));
+
+    // 只读会话切走后不得把只读态累积到无会话视图。
+    QVERIFY(tracker.setActiveView(QStringLiteral("sec-ro")));
+    QVERIFY(!bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    QVERIFY(tracker.setActiveView(QStringLiteral("map")));
+    QVERIFY(!bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("浏览"));
+
+    // 项目只读与视图会话只读分开保存：项目只读在切换视图后保持。
+    bar.setEditState(false, true);
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    QVERIFY(tracker.setActiveView(QStringLiteral("sec-edit")));
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    QVERIFY(tracker.setActiveView(QStringLiteral("map")));
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    bar.setEditState(false, false);
+    QCOMPARE(capsule->text(), QStringLiteral("浏览"));
+
+    // 外部（地图编辑工具条）编辑态在无会话视图间切换时保留，有会话视图仍以会话为准。
+    bar.setEditState(true, false);
+    QVERIFY(bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("编辑中"));
+    QVERIFY(tracker.setActiveView(QStringLiteral("sec-ro")));
+    QVERIFY(!bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    QVERIFY(tracker.setActiveView(QStringLiteral("map")));
+    QVERIFY(bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("编辑中"));
+    // 项目只读切换不得覆盖外部编辑态。
+    bar.setProjectReadOnly(true);
+    QCOMPARE(capsule->text(), QStringLiteral("只读"));
+    bar.setProjectReadOnly(false);
+    QVERIFY(bar.isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("编辑中"));
   }
 
   void testWorkbenchInspectorProviderAdapter() {

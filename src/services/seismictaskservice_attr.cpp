@@ -11,8 +11,7 @@
 #include "io/attrgridout.h"
 #include "io/sattrio.h"
 #include "metadata/atomicfile.h"
-// readSgyStartTimeMs 首道偏移与 readTraceHeader/vendor 读取通道同源
-// （segyio metadata.trace0）
+// readSgyStartTimeMs 首道偏移与 readTraceHeader/vendor 读取通道同源（segyio metadata.trace0）
 #include <segyio/segy.h>
 
 #include <QCoreApplication>
@@ -25,6 +24,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
+#include <QScopeGuard>
 #include <QThreadPool>
 #include <QtEndian>
 
@@ -360,9 +360,7 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
       {
         result->error = QStringLiteral("相干 slab 过大（%1×%2×%3 采样）——"
                                        "拒绝分配越界缓冲")
-                            .arg(nIl)
-                            .arg(nXl)
-                            .arg(slabN);
+                            .arg(nIl).arg(nXl).arg(slabN);
         return result->error;
       }
       std::vector<float> slab(std::size_t(nIl) * nXl * slabN,
@@ -431,7 +429,9 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
                 QStringLiteral("compute"),
                 int((done + qint64(doneIl) * nXl) * 100 / totalUnits));
             task->reportBytes(done + qint64(doneIl) * nXl, totalUnits);
-          });
+          }, [task] { return task->cancelRequested(); });
+      if (task->cancelRequested())
+        return QString();
       AttrScanStats stats;
       for (int il = 0; il < nIl; ++il)
         for (int xl = 0; xl < nXl; ++xl)
@@ -585,10 +585,10 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
     attrScanSuperseded_[volumePath] = superseded;
   }
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/false);
-  if (!volumePath.isEmpty())
-  {
-    inFlightAttrScans_[volumePath] = task;
-  }
+  if (!task) {
+    if (!volumePath.isEmpty()) { inFlightAttrScans_.remove(volumePath); attrScanSuperseded_.remove(volumePath); }
+    if (onFinished) onFinished(false, attrTimeSliceSubmitFailure(*result)); return nullptr; }
+  if (!volumePath.isEmpty()) inFlightAttrScans_[volumePath] = task;
   connect(task, &PaleoTask::finished, this,
           [this, task, volumePath, superseded, result, onFinished]() {
             if (inFlightAttrScans_.value(volumePath) == task)
@@ -629,7 +629,7 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
               onFinished(false, r);
             }
             else
-              onFinished(false, *result);
+              onFinished(false, withTaskError(*result, task));
           });
   return task;
 }
@@ -699,11 +699,8 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       if (onFinished)
       {
         SeismicAttrVolumeResult r;
-        r.error = QStringLiteral(
-                      "相干道距加权需测网地理参考拟合（%1）——等权档不受限，"
-                      "或修复道头坐标后重试")
-                      .arg(QString::fromStdString(
-                          mapper.fit().rejectionReason));
+        r.error = QStringLiteral("相干道距加权需测网地理参考拟合（%1）——等权档不受限，或修复道头坐标后重试")
+                      .arg(QString::fromStdString(mapper.fit().rejectionReason));
         onFinished(false, r);
       }
       return nullptr;
@@ -728,9 +725,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
     // D-04：读不到延迟就失败，禁止把 NaN 当成 0 ms 写进 SATV 头。
     if (!std::isfinite(t0Ms))
     {
-      result->error = QStringLiteral(
-                          "无法读取 SEG-Y 首样延迟（%1）——拒绝把读取失败记成 0 ms")
-                          .arg(volumePath);
+      result->error = QStringLiteral("无法读取 SEG-Y 首样延迟（%1）——拒绝把读取失败记成 0 ms").arg(volumePath);
       return result->error;
     }
     const QString paramHash = attrScanParamHash(
@@ -841,6 +836,9 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       writer.abort();
       QFile::remove(writePath);
     };
+    // F5-8：异常路径（bad_alloc 等）也须弃半成品——成功发布前离开作用域即清理。
+    bool published = false;
+    const auto cleanupPartial = qScopeGuard([&] { if (!published) abandonPartial(); });
 
     QElapsedTimer clock;
     clock.start();
@@ -927,7 +925,8 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
         }
         paleo::seisattr::semblanceCoherenceWeighted(
             mini.data(), miniRows, nXl, nS, ilHalf, params.coherenceXlHalf,
-            params.coherenceTimeHalf, ilSp, xlSp, weightMode, coh.data());
+            params.coherenceTimeHalf, ilSp, xlSp, weightMode, coh.data(), {}, [task] { return task->cancelRequested(); });
+        if (task->cancelRequested()) { abandonPartial(); return QString(); }
         for (int r = 0; r < c1 - c0; ++r)
         {
           const float *line =
@@ -1033,6 +1032,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       if (pub.code() == QLatin1String("cancelled")) return QString();
       return result->error = pub.message();
     }
+    published = true;
 
     result->ok = true;
     result->path = finalPath;
@@ -1066,12 +1066,13 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
     attrScanSuperseded_[volumePath] = superseded;
   }
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/false);
-  if (!volumePath.isEmpty())
-    inFlightAttrScans_[volumePath] = task;
+  if (!volumePath.isEmpty()) inFlightAttrScans_[volumePath] = task;
+  if (!task) {
+    if (!volumePath.isEmpty()) { inFlightAttrScans_.remove(volumePath); attrScanSuperseded_.remove(volumePath); }
+    if (onFinished) onFinished(false, attrVolumeSubmitFailure(*result)); return nullptr; }
   connect(task, &PaleoTask::finished, this,
           [this, task, volumePath, superseded, result, onFinished]() {
-            if (inFlightAttrScans_.value(volumePath) == task)
-            {
+            if (inFlightAttrScans_.value(volumePath) == task) {
               inFlightAttrScans_.remove(volumePath);
               attrScanSuperseded_.remove(volumePath);
             }
@@ -1080,8 +1081,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
             if (!onFinished)
               return;
             // #976：发起时钉上的任务会话与当前会话不一致 → 旧工程结果不提交。
-            if (!task->belongsToSession(taskService_))
-            {
+            if (!task->belongsToSession(taskService_)) {
               SeismicAttrVolumeResult stale;
               stale.attrId = result->attrId;
               stale.error = QStringLiteral("工程会话已切换，属性结果已丢弃");
@@ -1098,7 +1098,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
               onFinished(false, r);
             }
             else
-              onFinished(false, *result);
+              onFinished(false, withTaskError(*result, task));
           });
   return task;
 }

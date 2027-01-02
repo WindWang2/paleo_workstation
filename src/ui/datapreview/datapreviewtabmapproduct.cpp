@@ -145,7 +145,7 @@ QWidget *DataPreviewTabs::buildMapProductContent(
     auto *page = new PreviewMapPage(host);
     page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
     page->setObjectName(QStringLiteral("mapProductPreviewPage"));
-    page->setAssetKey(assetId);
+    page->setAssetKey(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId));
     page->setRenderCacheIdentity(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId), v.id);
     page->mapCanvas()->canvas()->setObjectName(QStringLiteral("mapProductCanvas"));
     page->decorations()->setObjectName(QStringLiteral("mapProductDecorManager"));
@@ -348,7 +348,7 @@ QWidget *DataPreviewTabs::buildMapProductContent(
     auto *page = new PreviewMapPage(host);
     page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
     page->setObjectName(QStringLiteral("mapProductPreviewPage"));
-    page->setAssetKey(assetId);
+    page->setAssetKey(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId));
     page->setRenderCacheIdentity(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId), v.id);
     page->mapCanvas()->canvas()->setObjectName(QStringLiteral("mapProductCanvas"));
     page->decorations()->setObjectName(QStringLiteral("mapProductDecorManager"));

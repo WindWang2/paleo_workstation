@@ -682,7 +682,18 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
           guard->m_extraction.clear(); // 终态摘牌：Agent taskBusy 不长期为真
         guard->m_progressBar->hide();
         if (!ok) {
+          // F7-4：失败分支与切片失败路径对齐——画布清旧图并给可读原因、
+          // 回滚预置的任意线身份（m_lastPathPoints/route/distances）避免
+          // 失败路径仍被当成剖面身份供拾取、作废书签重放、刷新解释叠加。
           guard->setLineTitle(guard->tr("剖面提取失败：%1").arg(error));
+          guard->m_canvas->clearData();
+          guard->m_canvas->setNoDataReason(guard->tr("剖面不可用\n%1").arg(error));
+          guard->m_lastPathPoints.clear();
+          guard->m_route.clear();
+          guard->m_distances.clear();
+          guard->m_hasPendingViewReplay = false;
+          guard->agentDisplayOnContentFailed(0, error); // L2
+          guard->refreshInterpretationOverlay();
           guard->notifySectionExtractionFinished(false, error);
           return;
         }

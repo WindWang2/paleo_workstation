@@ -285,9 +285,18 @@ private slots:
   {
     SeismicTaskService svc(nullptr, 16);
     QCOMPARE(svc.activeTaskCount(), 0);
+    // F5-6：任意线切片缓存（sectionCache_）也属工程作用域，切工程须清空
+    auto image = std::make_shared<SgySliceImage>();
+    image->width = 1; image->height = 1;
+    image->values.assign(4, 0.0f);
+    image->rgba.assign(4, 0);
+    svc.cacheSection({}, nullptr, image, nullptr, {});
+    QVERIFY(svc.cachedSection({}, nullptr, {}));
+    const qint64 before = svc.estimatedMemoryBytes();
     svc.resetForProject();
     QCOMPARE(svc.activeTaskCount(), 0);
     QVERIFY(!svc.cachedSection({}, {}, {}));
+    QVERIFY(svc.estimatedMemoryBytes() < before);
   }
 
   // ---- D4.3/D7.4：拾取 → 层位资产 → DERIVED 版本登记 catalog 全链路 ----
@@ -600,6 +609,75 @@ private slots:
     QVERIFY(okVal);
     QCOMPARE(pickCount, cols);
     QCOMPARE(task2->state(), PaleoTask::State::Succeeded);
+  }
+
+  // F5-3：追踪核 Invalid 输入不得伪装成功（同步报告如实报因、异步任务 Failed）。
+  void trackingInvalidInputReportsFailure()
+  {
+    const SgySliceImage slice = makeDippingSlice(64, 200, 80, 1);
+    SeismicTrackReport report;
+    const QList<SeismicPick> picks = SeismicTaskService::trackHorizonMultiSeeds(
+        slice, SgySliceType::Inline, 1000, 2000, 2063, {{999, 80}},
+        {24, 12, 0.6}, QStringLiteral("t"), QStringLiteral("H1"), 2.0f, &report);
+    QVERIFY(picks.isEmpty());
+    QVERIFY2(report.stopSummary.contains(QStringLiteral("非法")) ||
+                 report.stopSummary.contains(QStringLiteral("无效")),
+             qPrintable(report.stopSummary));
+
+    // 空种子：同步报告与异步任务都如实失败
+    report = SeismicTrackReport{};
+    QVERIFY(SeismicTaskService::trackHorizonMultiSeeds(
+                slice, SgySliceType::Inline, 1000, 2000, 2063, {},
+                {24, 12, 0.6}, QStringLiteral("t"), QStringLiteral("H1"), 2.0f, &report).isEmpty());
+    QVERIFY(!report.stopSummary.isEmpty());
+
+    PaleoTaskService tasks;
+    SeismicTaskService svc(&tasks);
+    bool called = false, okVal = true;
+    QString error;
+    SeismicTrackReport asyncReport;
+    PaleoTask *task = svc.startHorizonTracking(
+        slice, SgySliceType::Inline, 1000, 2000, 2063, {{999, 80}},
+        {24, 12, 0.6}, QStringLiteral("t"), QStringLiteral("H1"), 2.0f,
+        [&](bool ok, const QList<SeismicPick> &p, const SeismicTrackReport &r,
+            const QString &e) {
+          called = true; okVal = ok; error = e; asyncReport = r;
+          QVERIFY(p.isEmpty());
+        });
+    QVERIFY(task != nullptr);
+    QSignalSpy fin(task, &PaleoTask::finished);
+    QVERIFY(fin.wait(10000));
+    QVERIFY(called);
+    QVERIFY(!okVal);
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(task->state(), PaleoTask::State::Failed);
+    QCOMPARE(svc.activeTaskCount(), 0);
+    QVERIFY(!asyncReport.stopSummary.isEmpty());
+  }
+
+  // F5-4：任务创建失败时 startHorizonTracking 同步回调失败，不泄漏在途计数。
+  void startHorizonTrackingFailureCallbackOnTaskCreateFailure()
+  {
+    PaleoTaskService tasks;
+    connect(&tasks, &PaleoTaskService::taskAdded, &tasks,
+            [](PaleoTask *task) { delete task; });
+    SeismicTaskService svc(&tasks);
+    const SgySliceImage slice = makeDippingSlice(32, 120, 40, 1);
+    bool called = false, okVal = true;
+    QString error;
+    PaleoTask *task = svc.startHorizonTracking(
+        slice, SgySliceType::Inline, 1000, 2000, 2031, {{16, 56}},
+        {24, 12, 0.6}, QStringLiteral("t"), QStringLiteral("H1"), 2.0f,
+        [&](bool ok, const QList<SeismicPick> &picks, const SeismicTrackReport &,
+            const QString &err) {
+          called = true; okVal = ok; error = err;
+          QVERIFY(picks.isEmpty());
+        });
+    QVERIFY(task == nullptr);
+    QVERIFY(called);
+    QVERIFY(!okVal);
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(svc.activeTaskCount(), 0);
   }
 
   // ---- goal/horizon-autotrack：dock 多种子追踪 → 合并替换一步 undo/redo +

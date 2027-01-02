@@ -157,6 +157,7 @@ struct KernelTrackOutput
 {
   QList<SeismicPick> picks;
   SeismicTrackReport report;
+  QString error;
 };
 
 // 追踪核编排（同步/异步任务共用）：逐种子 trackSection + 合并 + 域映射 +
@@ -174,6 +175,7 @@ KernelTrackOutput runKernelTracking(
       seeds.isEmpty())
   {
     out.report.stopSummary = QObject::tr("无剖面数据或无种子");
+    out.error = out.report.stopSummary;
     return out;
   }
   const std::vector<float> section = traceMajorSection(slice);
@@ -192,18 +194,14 @@ KernelTrackOutput runKernelTracking(
         section.data(), slice.width, slice.height,
         {seeds[i].first, seeds[i].second}, kernelOptions, nullptr, cancelled, &one,
         &trackErr);
-    if (!trRun.ok && one.picks.empty())
+    if (!trRun.ok)
     {
-      // 追踪核失败如实留痕（此前 trackErr 被 Q_UNUSED 吞掉，整段失败会在
-      // 收尾被兜底文案谎报成「部分覆盖」的几何问题）。
-      if (!trackErr.isEmpty())
-        qWarning() << "[SeismicTaskService] track kernel failed:" << trackErr;
-      runs.push_back(one);
+      // 追踪核失败如实上抛（Invalid 输入不得伪装成「部分覆盖」成功）
+      out.error = trackErr.isEmpty() ? trackStopText(paleo::hztrack::StopReason::Invalid) : trackErr;
+      out.report.stopSummary = out.error;
+      return out;
     }
-    else
-    {
-      runs.push_back(one);
-    }
+    runs.push_back(one);
     if (task)
       task->reportBytes(i + 1, seeds.size());
     if (runs.back().stopLeft.reason == paleo::hztrack::StopReason::Cancelled ||
@@ -352,12 +350,22 @@ PaleoTask *SeismicTaskService::startHorizonTracking(
         [task]() { return task && task->cancelRequested(); }, task);
     if (task && task->cancelRequested())
       return QString(); // 取消不发布半成品
-    *picksOut = out.picks;
-    *reportOut = out.report;
+    if (!out.error.isEmpty())
+    {
+      *reportOut = out.report;
+      return out.error;
+    }
+    *picksOut = out.picks; *reportOut = out.report;
     return QString();
   };
   // 追踪是交互触发（面板按钮），不拉起任务中心；取消经任务句柄。
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/true);
+  if (!task)
+  {
+    if (onFinished)
+      onFinished(false, {}, SeismicTrackReport{}, tr("任务提交失败"));
+    return nullptr;
+  }
   connect(task, &PaleoTask::finished, this,
           [task, picksOut, reportOut, onFinished]() {
             if (!onFinished)
@@ -367,7 +375,7 @@ PaleoTask *SeismicTaskService::startHorizonTracking(
             else if (task->state() == PaleoTask::State::Cancelled)
               onFinished(false, {}, SeismicTrackReport{}, tr("追踪已取消"));
             else
-              onFinished(false, {}, SeismicTrackReport{}, task->errorText());
+              onFinished(false, {}, *reportOut, task->errorText());
           });
   return task;
 }
@@ -401,11 +409,7 @@ PaleoTask *SeismicTaskService::startVolumePropagation(
   const std::vector<int> &ilAxis = volume->InlineValues();
   const std::vector<int> &xlAxis = volume->XlineValues();
   const int nS = volume->SampleCount();
-  if (ilAxis.empty() || xlAxis.empty() || nS <= 0)
-  {
-    failNow(tr("体测网轴为空"));
-    return nullptr;
-  }
+  if (ilAxis.empty() || xlAxis.empty() || nS <= 0) { failNow(tr("体测网轴为空")); return nullptr; }
   const auto ilIt = std::find(ilAxis.begin(), ilAxis.end(), request.seedInline);
   if (ilIt == ilAxis.end())
   {
@@ -548,10 +552,8 @@ PaleoTask *SeismicTaskService::startVolumePropagation(
         [&provider](int il) { return provider.section(il); },
         seedIlIdx, kernelSeeds, kernelOptions, maxInlineStep,
         [task]() { return task && task->cancelRequested(); }, &r, &propErr);
-    Q_UNUSED(propRun);
-    Q_UNUSED(propErr);
-    if (task && task->cancelRequested())
-      return QString(); // 取消不发布半成品
+    Q_UNUSED(propRun); Q_UNUSED(propErr);
+    if (task && task->cancelRequested()) return QString(); // 取消不发布半成品
     if (r.stopReason == paleo::hztrack::StopReason::ReadFailure)
     {
       const QString where = provider.lastFailedIl >= 0
@@ -615,6 +617,12 @@ PaleoTask *SeismicTaskService::startVolumePropagation(
 
   // 长任务：任务中心可见（进度/取消走既有任务面板）
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/false);
+  if (!task)
+  {
+    propagationSuperseded_.remove(pathKey);
+    failNow(tr("任务提交失败"));
+    return nullptr;
+  }
   inFlightPropagation_.insert(pathKey, task);
   connect(task, &PaleoTask::finished, this,
           [this, task, superseded, picksOut, reportOut, onFinished, pathKey]() {
@@ -760,142 +768,146 @@ bool writeDerivedCsv(const QString &filePath, const QByteArray &header,
   return true;
 }
 
-// goal/horizon-3d — 层位资产文件体（CSV + 可选层位栅格 GeoTIFF +
-// LayerDeclaration 回填）：registerHorizonAsset（IDW 网格化拾取）与
-// registerPropagatedHorizonAsset（直接成格前沿）共用——同一文件格式与
-// 上图管线，不开平行格式。返回 CSV 路径（空 = 失败，error 已填）。
+// 同资产版本号单调递增（max+1）；v1 沿用旧文件名，v>1 加 _vN 后缀——
+// 内容变化写新版本文件，绝不覆盖旧版本 path（历史版本 sha256 始终与盘上字节一致）。
+QString versionedFileName(const QString &fileName, int versionNumber)
+{
+  if (versionNumber <= 1) return fileName;
+  const int dot = fileName.lastIndexOf(QLatin1Char('.'));
+  return dot < 0 ? QStringLiteral("%1_v%2").arg(fileName).arg(versionNumber)
+                 : QStringLiteral("%1_v%2%3").arg(fileName.left(dot)).arg(versionNumber).arg(fileName.mid(dot));
+}
+int nextVersionNumber(const DataCatalog *catalog, const QString &assetId)
+{
+  int next = 1;
+  for (const CatalogVersion &old : catalog->versionsForAsset(assetId))
+    next = std::max(next, old.versionNumber + 1);
+  return next;
+}
+QString sha256Hex(const QByteArray &bytes)
+{
+  return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+}
+// 复用判据：同内容 + 同源版本锚（parentVersionIds）+ 产物在盘。
+bool reusableVersion(const CatalogVersion &existing, const QString &sha256, const QString &seismicVersionId)
+{
+  return !existing.id.isEmpty() && existing.sha256 == sha256 &&
+         existing.parentVersionIds == QStringList{seismicVersionId} && QFileInfo::exists(existing.path);
+}
+// goal/horizon-3d — 层位资产文件体（CSV + 可选层位栅格 GeoTIFF + LayerDeclaration
+// 回填）：registerHorizonAsset 与 registerPropagatedHorizonAsset 共用。
 template <typename T> QString csvGridValue(T value, int places)
 {
   const auto rounded = QString::number(value, 'f', places);
   return static_cast<T>(rounded.toDouble()) == value ? rounded
       : QString::number(value, 'g', std::numeric_limits<T>::max_digits10);
 }
-QString writeHorizonAssetFiles(const SeismicHorizonGrid &grid,
-                               const QString &horizonName,
-                               const QString &outputDir, QString *error,
-                               LayerDeclaration *layerOut)
+BinnedHorizon binnedHorizon(const SeismicHorizonGrid &grid)
+{
+  BinnedHorizon binned;
+  binned.rows = grid.inlineCount; binned.cols = grid.xlineCount;
+  // 局部测网：像元 = 测线步长（IL/XL 索引空间），P1 角 = (最小 IL, 最小 XL)
+  // 映射到局部 XY 原点——与 binHorizon 同装箱约定（行 0 = 最大 inline 北向上）
+  binned.dx = grid.xlineStep; binned.dy = grid.inlineStep;
+  binned.originX = 0.0; binned.originY = double(grid.inlineCount - 1) * binned.dy;
+  binned.hasInlineRange = binned.hasXlineRange = true;
+  binned.inlineMin = grid.inlineMin;
+  binned.inlineMax = grid.inlineMin + (grid.inlineCount - 1) * grid.inlineStep;
+  binned.xlineMin = grid.xlineMin;
+  binned.xlineMax = grid.xlineMin + (grid.xlineCount - 1) * grid.xlineStep;
+  binned.z.assign(std::size_t(binned.rows) * binned.cols, -9999.0f);
+  double zMin = std::numeric_limits<double>::infinity(), zMax = -zMin;
+  for (int gi = 0; gi < grid.inlineCount; ++gi)
+    for (int gx = 0; gx < grid.xlineCount; ++gx)
+    {
+      const double twt = grid.twtMs[std::size_t(gi) * grid.xlineCount + gx];
+      if (!std::isfinite(twt)) continue; // 无控制点：nodata 如实留空（不插值填充）
+      const int row = (grid.inlineCount - 1) - gi; // 行 0 = 最大 inline
+      binned.z[std::size_t(row) * binned.cols + gx] = float(twt);
+      zMin = std::min(zMin, twt); zMax = std::max(zMax, twt);
+    }
+  binned.zMin = std::isfinite(zMin) ? zMin : 0.0;
+  binned.zMax = std::isfinite(zMax) ? zMax : 0.0;
+  return binned;
+}
+QByteArray buildHorizonCsv(const SeismicHorizonGrid &grid)
+{
+  QByteArray out("inline,xline,twt_ms,confidence\n");
+  for (int gi = 0; gi < grid.inlineCount; ++gi)
+    for (int gx = 0; gx < grid.xlineCount; ++gx)
+    {
+      const std::size_t at = std::size_t(gi) * grid.xlineCount + gx;
+      if (!std::isfinite(grid.twtMs[at])) continue;
+      out += QStringLiteral("%1,%2,%3,%4\n")
+                 .arg(grid.inlineMin + gi * grid.inlineStep)
+                 .arg(grid.xlineMin + gx * grid.xlineStep)
+                 .arg(csvGridValue(grid.twtMs[at], 2))
+                 .arg(csvGridValue(grid.confidence[at], 3)).toUtf8();
+    }
+  return out;
+}
+void fillHorizonLayer(LayerDeclaration &layerOut, const QString &horizonName, const QString &tifPath)
+{
+  layerOut.layerId = QStringLiteral("horizon.%1").arg(horizonName);
+  layerOut.horizon = horizonName; layerOut.type = QStringLiteral("raster");
+  layerOut.source = tifPath; layerOut.group = QStringLiteral("00_Data");
+  layerOut.title = QStringLiteral("%1（地震追踪层位）").arg(horizonName);
+}
+QString writeHorizonAssetFiles(const SeismicHorizonGrid &grid, const QByteArray &csv,
+                               const QString &seismicAssetId, const QString &horizonName, const QString &outputDir,
+                               int versionNumber, QString *error, LayerDeclaration *layerOut)
 {
   QDir().mkpath(outputDir);
-  const QString fileName = QStringLiteral("%1_%2_horizon.csv")
-                               .arg(QFileInfo(outputDir).fileName() == QStringLiteral("interpretation")
-                                        ? QStringLiteral("seismic")
-                                        : QFileInfo(outputDir).fileName())
-                               .arg(horizonName);
-  const QString filePath = outputDir + QLatin1Char('/') + fileName;
-  // goal/horizon-autotrack（#1385：GeoTIFF 先于 CSV——TIFF 失败旧 CSV 原样保留；CSV 提交后无不失败步骤） — 层位栅格 GeoTIFF（拾取网格 → 既有 horizonbinner
-  // 管线装箱，不开平行层位格式）+ LayerDeclaration 回填供调用方声明上图。
+  const QString baseName = QStringLiteral("%1_%2_%3_horizon")
+      .arg(QFileInfo(outputDir).fileName() == QStringLiteral("interpretation")
+               ? QStringLiteral("seismic") : QFileInfo(outputDir).fileName())
+      .arg(sha256Hex(seismicAssetId.toUtf8()).left(8)).arg(horizonName);
+  const QString filePath = outputDir + QLatin1Char('/') +
+      versionedFileName(baseName + QStringLiteral(".csv"), versionNumber);
+  QString tifPath;
   if (layerOut)
   {
-    BinnedHorizon binned;
-    binned.rows = grid.inlineCount;
-    binned.cols = grid.xlineCount;
-    // 局部测网：像元 = 测线步长（IL/XL 索引空间），P1 角 = (最小 IL, 最小 XL)
-    // 映射到局部 XY 原点——与 binHorizon 同装箱约定（行 0 = 最大 inline 北向上）
-    binned.dx = grid.xlineStep;
-    binned.dy = grid.inlineStep;
-    binned.originX = 0.0;
-    binned.originY = double(grid.inlineCount - 1) * binned.dy;
-    binned.hasInlineRange = binned.hasXlineRange = true;
-    binned.inlineMin = grid.inlineMin;
-    binned.inlineMax =
-        grid.inlineMin + (grid.inlineCount - 1) * grid.inlineStep;
-    binned.xlineMin = grid.xlineMin;
-    binned.xlineMax =
-        grid.xlineMin + (grid.xlineCount - 1) * grid.xlineStep;
-    binned.z.assign(std::size_t(binned.rows) * binned.cols, -9999.0f);
-    double zMin = std::numeric_limits<double>::infinity();
-    double zMax = -std::numeric_limits<double>::infinity();
-    for (int gi = 0; gi < grid.inlineCount; ++gi)
-      for (int gx = 0; gx < grid.xlineCount; ++gx)
-      {
-        const double twt = grid.twtMs[std::size_t(gi) * grid.xlineCount + gx];
-        if (!std::isfinite(twt))
-          continue; // 无控制点：nodata 如实留空（诚实失败，不插值填充）
-        const int row = (grid.inlineCount - 1) - gi; // 行 0 = 最大 inline
-        binned.z[std::size_t(row) * binned.cols + gx] = float(twt);
-        zMin = std::min(zMin, twt);
-        zMax = std::max(zMax, twt);
-      }
-    binned.zMin = std::isfinite(zMin) ? zMin : 0.0;
-    binned.zMax = std::isfinite(zMax) ? zMax : 0.0;
-    const QString tifName = fileName.chopped(4) + QStringLiteral(".tif");
-    const QString tifPath = outputDir + QLatin1Char('/') + tifName;
+    // goal/horizon-autotrack（#1385：GeoTIFF 先于 CSV——TIFF 失败旧 CSV 原样保留；CSV 提交后无不失败步骤） — 层位栅格 GeoTIFF（拾取网格 → 既有 horizonbinner
+    tifPath = outputDir + QLatin1Char('/') +
+              versionedFileName(baseName + QStringLiteral(".tif"), versionNumber);
     QString tifError;
-    if (!writeHorizonGeoTiff(binned, tifPath, &tifError))
+    if (!writeHorizonGeoTiff(binnedHorizon(grid), tifPath, &tifError))
     {
-      if (error)
-        *error = QStringLiteral("层位 GeoTIFF 写出失败：%1").arg(tifError);
+      if (error) *error = QStringLiteral("层位 GeoTIFF 写出失败：%1").arg(tifError);
       return QString();
     }
-    layerOut->layerId = QStringLiteral("horizon.%1").arg(horizonName);
-    layerOut->horizon = horizonName;
-    layerOut->type = QStringLiteral("raster");
-    layerOut->source = tifPath;
-    layerOut->group = QStringLiteral("00_Data");
-    layerOut->title = QStringLiteral("%1（地震追踪层位）").arg(horizonName);
+    fillHorizonLayer(*layerOut, horizonName, tifPath);
   }
   QString csvError;
-  if (!writeDerivedCsv(
-          filePath, QByteArrayLiteral("inline,xline,twt_ms,confidence\n"),
-          [&grid](QSaveFile &f) {
-            for (int gi = 0; gi < grid.inlineCount; ++gi)
-              for (int gx = 0; gx < grid.xlineCount; ++gx)
-              {
-                const double twt =
-                    grid.twtMs[std::size_t(gi) * grid.xlineCount + gx];
-                if (!std::isfinite(twt))
-                  continue;
-                const float conf =
-                    grid.confidence[std::size_t(gi) * grid.xlineCount + gx];
-                const QByteArray line =
-                    QStringLiteral("%1,%2,%3,%4\n")
-                        .arg(grid.inlineMin + gi * grid.inlineStep)
-                        .arg(grid.xlineMin + gx * grid.xlineStep)
-                        .arg(csvGridValue(twt, 2))
-                        .arg(csvGridValue(conf, 3))
-                        .toUtf8();
-                if (f.write(line) != qint64(line.size()))
-                  return false;
-              }
-            return true;
-          },
-          &csvError))
+  if (!writeDerivedCsv(filePath, csv, [](QSaveFile &) { return true; }, &csvError))
   {
-    if (error)
-      *error = csvError;
+    if (!tifPath.isEmpty()) QFile::remove(tifPath);
+    if (error) *error = csvError;
     return QString();
   }
-
   return filePath;
 }
 
 // goal/horizon-3d — DERIVED 版本登记体（parentVersionIds 锚源体版本）：
 // 两类层位资产共用。返回登记后的版本路径（空 = 失败）。
 QString registerHorizonVersionEntry(
-    DataCatalog *catalog, const QString &seismicAssetId,
+    DataCatalog *catalog, const QString &assetId, const QString &seismicAssetId,
     const QString &seismicVersionId, const QString &horizonName,
-    const QString &filePath, int pickCount, const QString &origin,
-    QString *error)
+    const QString &filePath, int versionNumber, int pickCount,
+    const QString &origin, QString *error)
 {
   const QString fileName = QFileInfo(filePath).fileName();
   // DERIVED 版本登记（外链托管：解释产物在工程 interpretation/ 目录）
   CatalogAsset asset;
-  asset.id = QStringLiteral("seis_horizon_%1_%2").arg(seismicAssetId).arg(horizonName);
-  asset.type = QStringLiteral("horizon");
-  asset.format = QStringLiteral("csv");
+  asset.id = assetId; asset.type = QStringLiteral("horizon"); asset.format = QStringLiteral("csv");
   asset.displayName = QStringLiteral("%1（地震拾取）").arg(horizonName);
   catalog->addAsset(asset); // 已存在则失败被忽略（幂等语义）
 
   CatalogVersion v;
   v.id = QStringLiteral("ver_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-  v.assetId = asset.id;
-  v.stage = QStringLiteral("DERIVED");
-  v.versionNumber = 1;
-  v.managed = false;
-  v.path = filePath;
-  v.sourceUri = seismicAssetId;
-  v.sha256 = sha256OfFile(filePath);
-  v.fileName = fileName;
+  v.assetId = assetId; v.stage = QStringLiteral("DERIVED"); v.versionNumber = versionNumber;
+  v.managed = false; v.path = filePath; v.sourceUri = seismicAssetId;
+  v.sha256 = sha256OfFile(filePath); v.fileName = fileName;
   v.parentVersionIds = QStringList{seismicVersionId};
   v.extra.insert(QStringLiteral("origin"), origin);
   v.extra.insert(QStringLiteral("pickCount"), pickCount);
@@ -906,28 +918,74 @@ QString registerHorizonVersionEntry(
       surveyIds.append(link.entityId);
   surveyIds.removeDuplicates();
   v.extra.insert(QStringLiteral("horizonSurveyIds"), surveyIds);
-  // finding-95：登记幂等——产物路径同名原地覆盖，旧实现每次登记都新建版本行
-  // （UUID 全新 + versionNumber=1），标准迭代流程（拾取→登记→再拾取→再登记）
-  // 让被覆盖的旧版本行 sha256 失真、版本表无限膨胀；下面 addVersion 失败
-  // 分支的「重复登记」实际不可达（v.id 恒新）。登记前先比对当前版本：同
-  // sha 且产物在盘 → 复用返回（对齐 viz.cpp:625 的 ts/vol 口径）。
-  if (!v.sha256.isEmpty()) {
-    const CatalogVersion existing = catalog->currentVersion(asset.id);
-    if (!existing.id.isEmpty() && existing.sha256 == v.sha256 &&
-        QFileInfo::exists(existing.path))
-      return existing.path;
-  }
   if (!catalog->addVersion(v))
   {
-    // 版本可能已存在（重复登记）——按 (asset, version) 幂等返回路径
-    const CatalogVersion existing = catalog->versionBySha256(v.sha256);
-    if (!existing.id.isEmpty())
-      return DataCatalog::resolvedVersionPath(QString(), existing);
-    if (error)
-      *error = QStringLiteral("catalog 版本登记失败");
+    if (error) *error = QStringLiteral("catalog 版本登记失败");
     return QString();
   }
   return filePath;
+}
+
+// 层位资产登记公共实现：同内容且同父版本复用旧路径；否则写新版本文件
+// （_vN 后缀，不覆盖旧版本）+ versionNumber 单调递增登记。
+// 历史版本 row 的 path/sha256 因此始终与盘上字节一致：重复登记（同内容）
+// 不膨胀版本表，源版本变更（parentVersionIds 不同）则新建版本行而不误复用；
+// TIFF 先于 CSV 写出，任一步失败不产生登记行，旧版本文件与版本行原样保留。
+// 复用路径需要 layerOut 时按其既有 CSV 派生同名 TIF（缺失则补写）。
+QString registerHorizonGridAsset(DataCatalog *catalog, const QString &seismicAssetId,
+                                 const QString &seismicVersionId, const QString &horizonName,
+                                 const SeismicHorizonGrid &grid, int pickCount,
+                                 const QString &outputDir, const QString &origin,
+                                 QString *error, LayerDeclaration *layerOut)
+{
+  const QString assetId = QStringLiteral("seis_horizon_%1_%2").arg(seismicAssetId).arg(horizonName);
+  const QByteArray csv = buildHorizonCsv(grid);
+  const QString sha = sha256Hex(csv);
+  const CatalogVersion existing = catalog->currentVersion(assetId);
+  if (reusableVersion(existing, sha, seismicVersionId))
+  {
+    if (layerOut)
+    {
+      QString tifPath = existing.path;
+      if (tifPath.endsWith(QLatin1String(".csv"), Qt::CaseInsensitive)) tifPath.chop(4);
+      tifPath += QStringLiteral(".tif");
+      if (!QFileInfo::exists(tifPath))
+      {
+        QString tifError;
+        if (!writeHorizonGeoTiff(binnedHorizon(grid), tifPath, &tifError))
+        {
+          if (error) *error = QStringLiteral("层位 GeoTIFF 写出失败：%1").arg(tifError);
+          return QString();
+        }
+      }
+      fillHorizonLayer(*layerOut, horizonName, tifPath);
+    }
+    return existing.path;
+  }
+  const int versionNumber = nextVersionNumber(catalog, assetId);
+  const QString filePath =
+      writeHorizonAssetFiles(grid, csv, seismicAssetId, horizonName, outputDir, versionNumber, error, layerOut);
+  if (filePath.isEmpty()) return QString();
+  return registerHorizonVersionEntry(catalog, assetId, seismicAssetId, seismicVersionId,
+                                     horizonName, filePath, versionNumber, pickCount,
+                                     origin, error);
+}
+
+QByteArray buildFaultCsv(const QList<SeismicFaultSegment> &faults)
+{
+  QByteArray out("segment_id,section_type,section_index,trace_frac,twt_ms\n");
+  for (const SeismicFaultSegment &seg : faults)
+  {
+    const QString st = seg.sectionType == SgySliceType::Inline
+        ? QStringLiteral("inline")
+        : (seg.sectionType == SgySliceType::Xline ? QStringLiteral("xline") : QStringLiteral("time"));
+    for (const auto &pt : seg.points)
+      out += QStringLiteral("%1,%2,%3,%4,%5\n")
+                 .arg(seg.id).arg(st).arg(seg.sectionIndex)
+                 .arg(QString::number(pt.first, 'f', 4))
+                 .arg(QString::number(pt.second, 'f', 2)).toUtf8();
+  }
+  return out;
 }
 
 } // namespace
@@ -940,28 +998,19 @@ QString SeismicTaskService::registerHorizonAsset(
 {
   if (!catalog || picks.isEmpty())
   {
-    if (error)
-      *error = QStringLiteral("catalog 未设置或拾取集为空");
+    if (error) *error = QStringLiteral("catalog 未设置或拾取集为空");
     return QString();
   }
-  if (!checkHorizonName(horizonName, error))
-    return QString();
+  if (!checkHorizonName(horizonName, error)) return QString();
   const SeismicHorizonGrid grid = gridPicks(picks);
   if (!grid.isValid())
   {
-    if (error)
-      *error = QStringLiteral("拾取网格化失败");
+    if (error) *error = QStringLiteral("拾取网格化失败");
     return QString();
   }
-  const QString filePath =
-      writeHorizonAssetFiles(grid, horizonName, outputDir, error, layerOut);
-  if (filePath.isEmpty())
-    return QString();
-  return registerHorizonVersionEntry(catalog, seismicAssetId,
-                                     seismicVersionId, horizonName, filePath,
-                                     picks.size(),
-                                     QStringLiteral("seismic-interpretation"),
-                                     error);
+  return registerHorizonGridAsset(catalog, seismicAssetId, seismicVersionId, horizonName,
+                                  grid, picks.size(), outputDir,
+                                  QStringLiteral("seismic-interpretation"), error, layerOut);
 }
 
 SeismicHorizonGrid SeismicTaskService::gridPropagated(const QList<SeismicPick> &picks)
@@ -1033,28 +1082,19 @@ QString SeismicTaskService::registerPropagatedHorizonAsset(
 {
   if (!catalog || picks.isEmpty())
   {
-    if (error)
-      *error = QStringLiteral("catalog 未设置或拾取集为空");
+    if (error) *error = QStringLiteral("catalog 未设置或拾取集为空");
     return QString();
   }
-  if (!checkHorizonName(horizonName, error))
-    return QString();
+  if (!checkHorizonName(horizonName, error)) return QString();
   const SeismicHorizonGrid grid = gridPropagated(picks);
   if (!grid.isValid())
   {
-    if (error)
-      *error = QStringLiteral("体传播拾取成格失败");
+    if (error) *error = QStringLiteral("体传播拾取成格失败");
     return QString();
   }
-  const QString filePath =
-      writeHorizonAssetFiles(grid, horizonName, outputDir, error, layerOut);
-  if (filePath.isEmpty())
-    return QString();
-  return registerHorizonVersionEntry(catalog, seismicAssetId,
-                                     seismicVersionId, horizonName, filePath,
-                                     picks.size(),
-                                     QStringLiteral("seismic-propagation"),
-                                     error);
+  return registerHorizonGridAsset(catalog, seismicAssetId, seismicVersionId, horizonName,
+                                  grid, picks.size(), outputDir,
+                                  QStringLiteral("seismic-propagation"), error, layerOut);
 }
 
 QString SeismicTaskService::registerFaultAsset(
@@ -1065,81 +1105,41 @@ QString SeismicTaskService::registerFaultAsset(
 {
   if (!catalog || faults.isEmpty())
   {
-    if (error)
-      *error = QStringLiteral("catalog 未设置或断层集为空");
+    if (error) *error = QStringLiteral("catalog 未设置或断层集为空");
     return QString();
   }
+  const QString assetId = QStringLiteral("seis_fault_%1_%2").arg(seismicAssetId).arg(faultName);
+  const QByteArray csv = buildFaultCsv(faults);
+  const QString sha = sha256Hex(csv);
+  const CatalogVersion existing = catalog->currentVersion(assetId);
+  if (reusableVersion(existing, sha, seismicVersionId)) return existing.path;
+  const int versionNumber = nextVersionNumber(catalog, assetId);
   QDir().mkpath(outputDir);
-  const QString fileName = QStringLiteral("seismic_%1_fault.csv").arg(faultName);
+  const QString fileName = versionedFileName(
+      QStringLiteral("seismic_%1_%2_fault.csv").arg(sha256Hex(seismicAssetId.toUtf8()).left(8), faultName), versionNumber);
   const QString filePath = outputDir + QLatin1Char('/') + fileName;
   QString csvError;
-  if (!writeDerivedCsv(
-          filePath,
-          QByteArrayLiteral(
-              "segment_id,section_type,section_index,trace_frac,twt_ms\n"),
-          [&faults](QSaveFile &f) {
-            for (const SeismicFaultSegment &seg : faults)
-            {
-              const QString st =
-                  seg.sectionType == SgySliceType::Inline
-                      ? QStringLiteral("inline")
-                      : (seg.sectionType == SgySliceType::Xline
-                             ? QStringLiteral("xline")
-                             : QStringLiteral("time"));
-              for (const auto &pt : seg.points)
-              {
-                const QByteArray line =
-                    QStringLiteral("%1,%2,%3,%4,%5\n")
-                        .arg(seg.id)
-                        .arg(st)
-                        .arg(seg.sectionIndex)
-                        .arg(QString::number(pt.first, 'f', 4))
-                        .arg(QString::number(pt.second, 'f', 2))
-                        .toUtf8();
-                if (f.write(line) != qint64(line.size()))
-                  return false;
-              }
-            }
-            return true;
-          },
-          &csvError))
+  if (!writeDerivedCsv(filePath, csv, [](QSaveFile &) { return true; }, &csvError))
   {
-    if (error)
-      *error = csvError;
+    if (error) *error = csvError;
     return QString();
   }
 
   CatalogAsset asset;
-  asset.id = QStringLiteral("seis_fault_%1_%2").arg(seismicAssetId).arg(faultName);
-  asset.type = QStringLiteral("fault");
-  asset.format = QStringLiteral("csv");
+  asset.id = assetId; asset.type = QStringLiteral("fault"); asset.format = QStringLiteral("csv");
   asset.displayName = QStringLiteral("%1（地震断层）").arg(faultName);
   catalog->addAsset(asset);
 
   CatalogVersion v;
   v.id = QStringLiteral("ver_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-  v.assetId = asset.id;
-  v.stage = QStringLiteral("DERIVED");
-  v.versionNumber = 1;
-  v.managed = false;
-  v.path = filePath;
-  v.sourceUri = seismicAssetId;
-  v.sha256 = sha256OfFile(filePath);
-  v.fileName = fileName;
+  v.assetId = assetId; v.stage = QStringLiteral("DERIVED"); v.versionNumber = versionNumber;
+  v.managed = false; v.path = filePath; v.sourceUri = seismicAssetId;
+  v.sha256 = sha256OfFile(filePath); v.fileName = fileName;
   v.parentVersionIds = QStringList{seismicVersionId};
   v.extra.insert(QStringLiteral("origin"), QStringLiteral("seismic-interpretation"));
-  // finding-95：同 registerHorizonVersionEntry——产物同名原地覆盖，登记前
-  // 比对当前版本（同 sha 且产物在盘即复用），版本表不随重复登记膨胀。
-  if (!v.sha256.isEmpty()) {
-    const CatalogVersion existing = catalog->currentVersion(asset.id);
-    if (!existing.id.isEmpty() && existing.sha256 == v.sha256 &&
-        QFileInfo::exists(existing.path))
-      return existing.path;
-  }
   if (!catalog->addVersion(v))
   {
-    if (error)
-      *error = QStringLiteral("catalog 版本登记失败");
+    if (error) *error = QStringLiteral("catalog 版本登记失败");
     return QString();
   }
   return filePath;

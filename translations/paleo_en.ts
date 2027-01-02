@@ -56213,6 +56213,14 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <translation>Cannot read %1. This is a read-only open by the assistant; the file was neither backed up nor repaired. Pins, bookmarks, stratigraphic assignments and curve overrides were not loaded, and changes to this well's sidecar data are not persisted in this session.</translation>
         </message>
         <message>
+            <source>当前工程为只读状态，无法写入井组合附属数据。</source>
+            <translation>The current project is read-only; well composite sidecar data cannot be written.</translation>
+        </message>
+        <message>
+            <source>无法读取 %1；本次为只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
+            <translation>Cannot read %1. This is a read-only open; the file was neither backed up nor repaired. Pins, bookmarks, stratigraphic assignments and curve overlays were not loaded, and changes to this well's sidecar data are not persisted in this session.</translation>
+        </message>
+        <message>
             <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="87" />
             <source>TOP 编辑尚未保存</source>
             <translation>TOP edits not saved</translation>

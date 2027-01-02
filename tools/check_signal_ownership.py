@@ -25,6 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
     sys.stderr.reconfigure(errors="replace")
@@ -60,7 +62,7 @@ def violations(root):
     if not srcdir.is_dir():
         return out
     for path in sorted(srcdir.rglob("*")):
-        if path.suffix not in (".cpp", ".h") or not path.is_file():
+        if path.suffix not in CPP_EXTENSIONS or not path.is_file():
             continue
         rel = str(path.relative_to(root)).replace("\\", "/")
         allowed_self = SELF_ALIASES

@@ -89,11 +89,14 @@ void semblanceCoherence(const float *volume, int nIl, int nXl, int nS,
 // （调用方负责给道距；诚实失败不静默降级等权）。
 // progress（可空）：每完成一个 inline 行回调 doneIl——供调用方做任务进度
 // 记账（B-4，full-audit-20261021；默认空 = 原行为）。
+// cancelled（可空）：每 (il, xl) 计算前查询，返回 true 即提前返回（已算出的
+// out 保留、未算出的保持 NaN）——大体积相干核的协作取消点（F5-7）。
 void semblanceCoherenceWeighted(const float *volume, int nIl, int nXl, int nS,
                                 int ilHalf, int xlHalf, int timeHalf,
                                 double ilSpacing, double xlSpacing,
                                 CoherenceWeightMode mode, float *out,
-                                const std::function<void(int doneIl)> &progress = {});
+                                const std::function<void(int doneIl)> &progress = {},
+                                const std::function<bool()> &cancelled = {});
 
 // ---- 甜点 ---------------------------------------------------------------------
 // sweetness = envelope / sqrt(max(freqHz, fMin))，fMin=1e-3 Hz（负瞬时频率

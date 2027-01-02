@@ -6,6 +6,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDir>
+#include <QFile>
+#include <QRegularExpression>
 #include <cmath>
 
 #include "../../src/io/horizonbinner.h"
@@ -35,6 +37,7 @@ private slots:
   // P2/#1025：writeGeoTiff 的 CRS 解析带 SET_FROM_USER_INPUT_LIMITATIONS；
   // 文件/URL 形式的非法 CRS 如实失败（不再静默产无 SRS 栅格）。
   void writeGeoTiffRejectsNonInlineCrsForms();
+  void noBareGdalAllRegisterInWorkerPaths();
   void benchmarkLocalHorizons();
 
 private:
@@ -50,6 +53,28 @@ private:
     return f.readAll();
   }
 };
+
+// F1-4：worker 线程路径禁止裸 GDALAllRegister()（非线程安全——并发注册可在
+// GDALRegister_* 里崩溃），统一走 metadata/gdalreg_internal.h 的 call_once 版。
+void TestHorizonBinner::noBareGdalAllRegisterInWorkerPaths()
+{
+#ifdef QT_TESTCASE_SOURCEDIR
+  const QDir root(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
+  const QRegularExpression bareCall(QStringLiteral("(^|\\n)\\s*GDALAllRegister\\s*\\("));
+  for (const char *rel : {"src/io/horizonbinner.cpp", "src/io/welltable.cpp",
+                          "src/io/projectboundary.cpp", "src/io/projectcoordinates.cpp",
+                          "src/io/projectsetupmaps.cpp"})
+  {
+    QFile file(root.absoluteFilePath(QLatin1String(rel)));
+    QVERIFY2(file.open(QIODevice::ReadOnly), rel);
+    const QString source = QString::fromUtf8(file.readAll());
+    QVERIFY2(!bareCall.match(source).hasMatch(), rel);
+    QVERIFY2(source.contains(QStringLiteral("ensureGdalRegistered")), rel);
+  }
+#else
+  return; // 无 QT_TESTCASE_SOURCEDIR 的构建不执行源码静态守卫
+#endif
+}
 
 void TestHorizonBinner::benchmarkLocalHorizons()
 {

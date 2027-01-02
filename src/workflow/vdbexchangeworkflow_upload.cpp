@@ -48,34 +48,28 @@ QString text(const char *source) { return VdbExchangeWorkflow::tr(source); }
 QString cancelledText() {
   return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消"));
 }
-
 QVariantMap vdbContext(const QString &operation, const QString &path = QString()) {
   QVariantMap context{{QStringLiteral("operation"), operation}};
   if (!path.isEmpty()) context.insert(QStringLiteral("path"), path);
   return context;
 }
-
 paleo::VoidResult vdbVoidError(const QString &code, const QString &message, const QString &operation,
                                const QString &path = QString()) {
   return paleo::VoidResult::error(code, message, vdbContext(operation, path));
 }
-
 template <typename T>
 paleo::Result<T> vdbError(const QString &code, const QString &message, const QString &operation,
                           const QString &path = QString()) {
   return paleo::Result<T>::error(code, message, vdbContext(operation, path));
 }
 bool has(double value) { return std::isfinite(value); }
-
 bool settled(VdbTransferStage stage) {
   return stage == VdbTransferStage::UploadSucceeded || stage == VdbTransferStage::Failed ||
          stage == VdbTransferStage::Cancelled || stage == VdbTransferStage::NeedsReview;
 }
-
 bool isWellbore(const QString &bot) {
   return bot.contains(QStringLiteral("wellbore"), Qt::CaseInsensitive) || bot.contains(QStringLiteral("井筒"));
 }
-
 QString safeStem(const QString &name) {
   QString out;
   for (const QChar c : name) {
@@ -105,7 +99,6 @@ QString storedStaging(const QString &path, const QString &projectDir) {
 QString absoluteStaging(const QString &stored, const QString &projectDir) {
   return QDir::isAbsolutePath(stored) ? stored : QDir(projectDir).absoluteFilePath(stored);
 }
-
 QString dedupeKey(const QString &wellId, const QString &dataset, const QString &versionId) {
   return wellId + QLatin1Char('|') + dataset + QLatin1Char('|') + versionId;
 }
@@ -114,7 +107,7 @@ QString dedupeKey(const QString &wellId, const QString &dataset, const QString &
 // 传输线程算出的每一条的进展与结局。传输线程不碰传输记录（只能在工程线程用）：统一带回来落笔，
 // 同一轮里的先后也就有了确定的次序。
 struct VdbExchangeWorkflow::UploadOutcome {
-  QString fileId, typeId;
+  QString fileId, typeId, multipartFileId;
   qint64 bytes = 0;
   QString sha256;
   VdbTransferStage stage = VdbTransferStage::PendingUpload;
@@ -123,7 +116,6 @@ struct VdbExchangeWorkflow::UploadOutcome {
   QString conversionLogId; // 对上的那一个
   bool clearStaging = false;
 };
-
 struct VdbExchangeWorkflow::UploadItem {
   QString transferId;
   VdbTransferStage stage = VdbTransferStage::PendingUpload; // 发起时记录所在的阶段
@@ -132,12 +124,12 @@ struct VdbExchangeWorkflow::UploadItem {
   QString description;
   QString versionId;     // 测井：哪一个文件
   QString stagingPath;   // 暂存文件；它的名字就是它在平台上的文件名
-  QString fileId;
+  QString fileId, multipartFileId; // fileId = 已传完的文件号；multipartFileId = 未合并的分片会话
+  qint64 multipartBytes = 0; QString multipartSha; // 失败时暂存文件字节数/摘要：重试内容变了就不能续传旧会话
   QStringList logIds;    // 已受理的条目手里有的日志号
   QString setupError;    // 发起时就定下的失败原因（非空 = 这一条直接失败，不进传输）
-  std::optional<OutboundSource> source; // 非空且暂存文件不在时按它重新生成
+  std::optional<OutboundSource> source; // 非空 = 从工程重建了内容：上传前按它重新生成暂存文件
 };
-
 struct VdbExchangeWorkflow::UploadJob {
   quint64 generation = 0;
   VdbConnectionSettings settings;
@@ -160,10 +152,12 @@ void VdbExchangeWorkflow::applyOutcome(const QString &transferId, const UploadOu
   if (!m_store || !m_store->isOpen()) return;
   m_store->update(transferId, [this, &o](VdbTransferRecord &record) {
     if (!o.fileId.isEmpty()) {
-      record.fileId = o.fileId;
+      record.fileId = o.fileId; record.multipartFileId.clear();
       record.bytes = o.bytes;
       record.sha256 = o.sha256;
-    }
+    } else if (!o.multipartFileId.isEmpty()) {
+      record.multipartFileId = o.multipartFileId; if (o.bytes > 0) record.bytes = o.bytes;
+      if (!o.sha256.isEmpty()) record.sha256 = o.sha256; }
     if (!o.typeId.isEmpty()) record.typeId = o.typeId;
     record.stage = o.stage;
     record.errorType = o.errorType;
@@ -180,24 +174,20 @@ void VdbExchangeWorkflow::applyOutcome(const QString &transferId, const UploadOu
     }
   });
 }
-
 VdbError VdbExchangeWorkflow::uploadFile(VdbGateway &gateway, const QString &path, const QString &fileName,
                                          QString *fileId) {
   return gateway.upload(path, fileName, fileId);
 }
-
 VdbError VdbExchangeWorkflow::validateSubmission(VdbGateway &gateway, const QVector<VdbUploadItem> &items,
                                                  const QStringList &receivers,
                                                  const QString &relatedSoftwareId) {
   return gateway.validateSubmission(items, receivers, relatedSoftwareId);
 }
-
 VdbError VdbExchangeWorkflow::submitUpload(VdbGateway &gateway, const QVector<VdbUploadItem> &items,
                                            const QStringList &receivers, const QString &relatedSoftwareId,
                                            QStringList *logIds) {
   return gateway.submit(items, receivers, relatedSoftwareId, logIds);
 }
-
 paleo::VoidResult VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QString &path) const {
   QFile::remove(path); // 编解码器不覆盖已有文件；重新生成时先清掉旧的
   if (!source.assetPath.isEmpty()) return writeOutboundAsset(source, path);
@@ -460,6 +450,8 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     record.resourceId = item.resourceId;
     record.versionId = input.versionId;
     record.wellId = item.wellId;
+    record.description = item.description; record.uploadObjectType = item.objectType;
+    record.strataLevel = input.strataLevel; record.hasBottomMd = input.hasBottomMd; record.bottomMd = input.bottomMd;
     record.stage = VdbTransferStage::PendingUpload;
     record.unitAssumed = true; // 深度按米、时间按毫秒、角度按度（设计 §6.1）
     record.stagingPath = storedStaging(item.stagingPath, m_catalog->projectDir());
@@ -680,29 +672,36 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
                                  paleo::io::vdbgeo::isVdbSeismicCode(item.source->typeCode) &&
                                  QFileInfo::exists(item.source->assetPath);
       const QString localFile = directSeismic ? item.source->assetPath : item.stagingPath;
-      if (!directSeismic && !QFileInfo::exists(item.stagingPath)) {
+      if (!directSeismic && (!QFileInfo::exists(item.stagingPath) || item.source)) {
         if (!item.source) {
           fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
           return;
         }
         const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
-        if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); return; }
+        if (!written) { QFile::remove(item.stagingPath); fail(item.transferId, QStringLiteral("Conversion"), written.message()); return; }
       }
       const qint64 bytes = QFileInfo(localFile).size();
       const QString sha = paleo::managedpath::sha256FileHex(localFile);
+      if (!item.multipartFileId.isEmpty() && ((item.multipartBytes > 0 && bytes != item.multipartBytes) ||
+          (!item.multipartSha.isEmpty() && sha != item.multipartSha))) {
+        // 重新生成内容与失败分片会话不同：丢弃旧会话从第 1 片重传，避免服务端复用旧分片拼出混合文件。
+        item.multipartFileId.clear(); item.multipartBytes = 0; item.multipartSha.clear(); }
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
-        p.bytes = bytes; p.sha256 = sha; p.stage = VdbTransferStage::Uploading; }
+        p.bytes = bytes; p.sha256 = sha; p.stage = VdbTransferStage::Uploading; p.multipartFileId = item.multipartFileId; }
       job->batch.setTransferBytes(item.transferId, 0, bytes);
       job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
       publishOutcome(job, item.transferId);
-      const VdbError upErr = bytes >= ordinaryUploadLimit()
+      const bool multipart = bytes >= ordinaryUploadLimit();
+      const VdbError upErr = multipart
           ? uploadLargeFileWithGateway(workerGateway, localFile, fileName,
-                                       multipartChunkBytes(), item.fileId, context, &item.fileId)
+                                       multipartChunkBytes(), item.multipartFileId, context, &item.multipartFileId)
           : uploadFile(workerGateway, localFile, fileName, &item.fileId);
+      if (upErr.has() && multipart) { QMutexLocker lock(&job->outcomeMutex); job->outcomes[item.transferId].multipartFileId = item.multipartFileId; }
       if (upErr.kind == VdbErrorKind::Cancelled) { wasCancelled.store(true); return; }
       if (upErr.has()) { fail(item.transferId, vdbErrorTypeName(upErr.kind), upErr.message); return; }
+      if (multipart) item.fileId = item.multipartFileId;
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
-        p.fileId = item.fileId; p.stage = VdbTransferStage::UploadedAwaitingSubmit; }
+        p.fileId = item.fileId; p.multipartFileId.clear(); p.stage = VdbTransferStage::UploadedAwaitingSubmit; }
       job->batch.setTransferBytes(item.transferId, bytes, bytes);
       job->batch.setPhase(item.transferId, VdbBatchPhase::Submitting, {});
       publishOutcome(job, item.transferId);
@@ -904,7 +903,7 @@ void VdbExchangeWorkflow::continueUpload(qint64 key, const VdbError &error) {
 }
 
 // 按传输记录重建上传项（重试、核对用）。已经上传的带着文件号，已受理的带着日志号；都没有的按记录里
-// 的井和数据集从工程再读一遍内容，暂存文件还在的话直接用它。
+// 的井和数据集从工程再读一遍内容，重试时重新生成暂存文件（不信任失败转换残留的旧文件）。
 paleo::Result<QVector<VdbExchangeWorkflow::UploadItem>>
 VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) const {
   QVector<UploadItem> out;
@@ -927,11 +926,13 @@ VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) cons
     item.typeId = record->typeId; item.objectName = record->objectName;
     item.wellbore = record->wellbore; item.workArea = record->workArea;
     item.crs = record->crs; item.versionId = record->versionId;
+    item.objectType = record->uploadObjectType; item.description = record->description;
     item.stagingPath = absoluteStaging(record->stagingPath, m_catalog->projectDir());
-    item.fileId = record->fileId;
+    item.fileId = record->fileId; item.multipartFileId = record->multipartFileId;
+    if (!item.multipartFileId.isEmpty()) { item.multipartBytes = record->bytes; item.multipartSha = record->sha256; }
     item.logIds = record->conversionLogId.isEmpty() ? record->submitLogIds : QStringList{record->conversionLogId};
     if (item.resourceId.isEmpty()) item.resourceId = QStringLiteral("paleo-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    if (item.fileId.isEmpty() && !QFileInfo::exists(item.stagingPath)) {
+    if (item.fileId.isEmpty() && item.logIds.isEmpty()) {
       UploadItemInput input;
       input.wellId = record->wellId; input.wellName = record->objectName;
       for (const ProjectWell &well : m_project->wells())
@@ -939,6 +940,9 @@ VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) cons
       input.wellboreName = record->wellbore; input.dataset = record->typeCode;
       input.objectName = record->objectName; input.workArea = record->workArea;
       input.versionId = record->versionId;
+      input.description = record->description; input.objectType = record->uploadObjectType;
+      input.strataLevel = record->strataLevel.isEmpty() ? QStringLiteral("组") : record->strataLevel;
+      input.hasBottomMd = record->hasBottomMd; input.bottomMd = record->bottomMd;
       QString reason;
       item.source = outboundSource(input, &reason);
       if (!item.source) item.setupError = reason;

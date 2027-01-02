@@ -105,6 +105,7 @@ private slots:
     void contentReplaceReturnsOwnedRenderFields();
     void sourceTrustAndFileChangeAreReported();
     void agentSelectHonorsSliceBudget();
+    void selectSliceSyncFailureSettlesWithRealError();
 };
 
 void TestL2SeismicDisplayNative::listAndGetReportRealVolumeFacts()
@@ -798,6 +799,34 @@ void TestL2SeismicDisplayNative::agentSelectHonorsSliceBudget()
     QVERIFY2(limitError.contains(QStringLiteral("预算")), qPrintable(limitError));
     QVERIFY2(limitError.contains(QStringLiteral("4196352")) && limitError.contains(QStringLiteral("1000")),
              qPrintable(limitError)); // 需要的格点数与允许值都如实给出
+}
+
+// F7-7：同步失败回调路径（任务服务未连接时 startDataPlane 同步 done(false)）
+// 必须立即以真实失败码结案，不得挂起等待 60s deadline 误报 select_timeout。
+void TestL2SeismicDisplayNative::selectSliceSyncFailureSettlesWithRealError()
+{
+    NativeHost &host = *m_host; // init() 已写真实 SEG-Y
+    seismic::SgyVolume volume;
+    std::string why;
+    QVERIFY2(volume.Load(host.segy.toStdString(), why), why.c_str());
+
+    seismic::SeismicTaskService noTasks(nullptr); // taskService_ 空 → 同步失败
+    seismic::SeismicSectionDockWidget dock;
+    dock.resize(900, 650);
+    dock.setTaskService(&noTasks);
+    dock.setVolume(std::make_shared<seismic::SgyVolume>(std::move(volume)));
+    QVERIFY(dock.agentDisplay() != nullptr);
+
+    AgentDisplay::SelectCompletion done =
+        [](bool, const QString &, const QString &) {};
+    AgentDisplay::SelectVerdict verdict;
+    const bool accepted = dock.agentDisplay()->selectLine(
+        seismic::SgySliceType::Inline, 1000, done, &verdict);
+    QVERIFY2(!accepted, "同步失败应返回同步终态而非挂起等 deadline");
+    QVERIFY(!verdict.ok);
+    QCOMPARE(verdict.code, QStringLiteral("extraction_failed"));
+    QVERIFY2(verdict.detail.contains(QStringLiteral("未连接")),
+             qPrintable(verdict.detail)); // 真实失败原因不得丢失
 }
 
 PALEO_QTEST_MAIN( TestL2SeismicDisplayNative )

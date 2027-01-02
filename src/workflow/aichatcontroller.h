@@ -220,6 +220,7 @@ private:
   int m_toolTokens = 0;
   int m_streamToolCalls = 0;
   bool m_roundRejected = false;
+  QString m_roundRejectCode;
   QVector<ChatToolCall> m_unansweredCalls; // 本轮尚未有 role=tool 应答的帧
   // G2-W1：本轮冻结的模型配置与协商工具表，见上块注释。
   LlmConfig m_turnConfig;

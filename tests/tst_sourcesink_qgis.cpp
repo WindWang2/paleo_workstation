@@ -35,6 +35,7 @@
 #include <qgsgeometry.h>
 #include <qgslayertree.h>
 #include <qgslayertreelayer.h>
+#include <qgslayertreeview.h>
 #include <qgsvectorlayer.h>
 
 #include <qgsapplication.h>
@@ -981,6 +982,37 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( hostA.availableMapThemes().contains( QStringLiteral( "ThemeOnlyL1" ) ) );
     }
 
+    void map2DViewHostLayerTreeSurvivesThemeSwitch()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisProjectService projectSvc;
+      QVERIFY( projectSvc.createProject( tmp.filePath( QStringLiteral( "theme_tree.qgz" ) ) ) );
+      QgsProject *proj = projectSvc.project();
+      const auto cleanupProj = qScopeGuard( [&] { proj->clear(); } );
+      auto *l1 = new QgsVectorLayer( QStringLiteral( "Point" ), QStringLiteral( "L1" ), QStringLiteral( "memory" ) );
+      QVERIFY( l1->isValid() );
+      proj->addMapLayer( l1 );
+
+      Map2DViewHost host( &projectSvc );
+      std::unique_ptr<QWidget> tree( host.createLayerTreeWidget( nullptr ) );
+      auto *view = tree ? tree->findChild<QgsLayerTreeView *>( QStringLiteral( "map2dLayerList" ) ) : nullptr;
+      QVERIFY( view != nullptr );
+      QVERIFY( view->model() != nullptr );
+
+      // 主题 A → 跟随主树 → 主题 A：旧镜像析构不得摘掉刚绑定的新模型。
+      QCOMPARE( host.captureCurrentVisibilityAsTheme( QStringLiteral( "TreeThemeA" ) ),
+                QStringLiteral( "TreeThemeA" ) );
+      QCoreApplication::processEvents();
+      QVERIFY( view->model() != nullptr );
+      QVERIFY( host.setMapTheme( QString() ) );
+      QCoreApplication::processEvents();
+      QVERIFY2( view->model() != nullptr, "destroyed old mirror must not detach new model" );
+      QVERIFY( host.setMapTheme( QStringLiteral( "TreeThemeA" ) ) );
+      QCoreApplication::processEvents();
+      QVERIFY( view->model() != nullptr );
+    }
+
     void nativeSessionReadOnlyDetachAndMonotonicIds()
     {
       QTemporaryDir tmp;
@@ -1065,6 +1097,12 @@ class TstSourceSinkQgis : public QObject
       s1.name = QStringLiteral( "S1" );
       s1.point = QPointF( 500000.0, 3500000.0 );
       doc.sources.append( s1 );
+      SourceSink::SinkFeature k1;
+      k1.id = QStringLiteral( "snk-prov-1" );
+      k1.name = QStringLiteral( "K1" );
+      k1.polygon = QPolygonF{ { 500100.0, 3500100.0 }, { 500200.0, 3500100.0 },
+                              { 500200.0, 3500200.0 }, { 500100.0, 3500200.0 } };
+      doc.sinks.append( k1 );
       const QString gpkg = tmp.filePath( QStringLiteral( "ss_prov.gpkg" ) );
       QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
       const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
@@ -1095,6 +1133,31 @@ class TstSourceSinkQgis : public QObject
       srcLayer->rollBack();
       QVERIFY( session.readLiveFeatures( &liveAfter, &liveSnk ) );
       QCOMPARE( liveAfter.value( 0 ).origin.markerLabel, QStringLiteral( "persisted" ) );
+
+      // 汇路径同口径：非编辑态写 provider，编辑态必须走编辑缓冲并可回滚。
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( snkLayer );
+      SourceSink::SinkOriginProvenance kOrigin;
+      kOrigin.kind = SourceSink::SinkOriginKind::PaleogeographicMap;
+      kOrigin.mapAssetId = QStringLiteral( "map-asset-1" );
+      kOrigin.mapTitle = QStringLiteral( "persisted-title" );
+      QVERIFY( session.updateSinkProvenance( k1.id, kOrigin ).hasValue() );
+      QVERIFY( !snkLayer->isEditable() );
+
+      QVERIFY( snkLayer->startEditing() );
+      SourceSink::SinkOriginProvenance kInBuffer = kOrigin;
+      kInBuffer.mapTitle = QStringLiteral( "in-buffer-title" );
+      QVERIFY( session.updateSinkProvenance( k1.id, kInBuffer ).hasValue() );
+      QVector<SourceSink::SourceFeature> liveSrc2;
+      QVector<SourceSink::SinkFeature> liveSnk2;
+      QVERIFY( session.readLiveFeatures( &liveSrc2, &liveSnk2 ) );
+      QCOMPARE( liveSnk2.value( 0 ).origin.mapTitle, QStringLiteral( "in-buffer-title" ) );
+
+      snkLayer->rollBack();
+      QVector<SourceSink::SourceFeature> liveSrc3;
+      QVector<SourceSink::SinkFeature> liveSnk3;
+      QVERIFY( session.readLiveFeatures( &liveSrc3, &liveSnk3 ) );
+      QCOMPARE( liveSnk3.value( 0 ).origin.mapTitle, QStringLiteral( "persisted-title" ) );
 
       QVERIFY( session.detach( false ).hasValue() );
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
@@ -1493,6 +1556,15 @@ class TstSourceSinkQgis : public QObject
       QCOMPARE( snkLayer->featureCount(), 2LL );
       QVERIFY2( session.flushToGpkg( false ).hasValue(), "flushToGpkg" );
       QVERIFY( !snkLayer->isEditable() );
+      // F3-2 回归：flushToGpkg 结束编辑必须释放 busy「edit」并允许再次进入服务会话。
+      const QString busyKey = snkLayer->customProperty( QStringLiteral( "paleoLayerId" ) ).toString().isEmpty()
+                                  ? snkLayer->id()
+                                  : snkLayer->customProperty( QStringLiteral( "paleoLayerId" ) ).toString();
+      QString busyReason;
+      QVERIFY2( !projStore.layerBusy( busyKey, &busyReason ), qPrintable( busyReason ) );
+      QVERIFY( !editSvc.isServiceSession( snkLayer ) );
+      QVERIFY2( editSvc.beginEdit( snkLayer ), qPrintable( busyReason ) );
+      QVERIFY( editSvc.rollbackEdit( snkLayer ) );
 
       const auto disk = SourceSink::SourceSinkStore::readGpkg( gpkg );
       QVERIFY2( disk.hasValue(), qPrintable( disk.message() ) );

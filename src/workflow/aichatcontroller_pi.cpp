@@ -41,6 +41,7 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
   const auto sequence = m_turnSequence;
   m_modelRound = 0;
   m_roundRejected = false;
+  m_roundRejectCode.clear();
   m_toolRound = 0;
   m_turnCalls = 0;
   m_pendingToolResults = 0;

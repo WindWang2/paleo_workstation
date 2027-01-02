@@ -24,6 +24,8 @@ import re
 import sys
 from pathlib import Path
 
+from check_module_sources import CPP_EXTENSIONS
+
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "tools/composition-root-baseline.txt"
 _SUFFIX = r"(?:Workflow|Service|Controller|Store)"
@@ -61,7 +63,7 @@ def class_locations(root=ROOT):
     if not src.is_dir():
         return locations
     for path in sorted(src.rglob("*")):
-        if path.suffix not in (".h", ".cpp"):
+        if path.suffix not in CPP_EXTENSIONS:
             continue
         top = path.relative_to(src).parts[0]
         lines = _strip(path.read_text(encoding="utf-8", errors="replace")).splitlines()
@@ -87,7 +89,7 @@ def collect(root=ROOT, locations=None):
         locations = class_locations(root)
     found = []
     for path in sorted((root / "src/ui").rglob("*")):
-        if path.suffix not in (".cpp", ".h"):
+        if path.suffix not in CPP_EXTENSIONS:
             continue
         raw = path.read_text(encoding="utf-8", errors="replace")
         text = _strip(raw)

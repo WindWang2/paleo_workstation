@@ -145,6 +145,35 @@ private slots:
     QVERIFY(empty.value("code").toString() != QStringLiteral("invalid_arguments_type"));
   }
 
+  // ---- F9-7：非 string/object 的 arguments 不得伪装成 "{}" 无参调用 ----
+  void malformedArgumentsTypeRejectedByRunner() {
+    AiChatToolRunner runner;
+    int providerCalls = 0;
+    AiChatToolContext context;
+    context.trackingInput = [&](const auto &, auto *, QString *) { ++providerCalls; return false; };
+    context.gridFetch = [&](int, int, int, int, QVector<float> &, QString &) { ++providerCalls; return false; };
+    runner.setContext(context);
+    QSignalSpy done(&runner, &AiChatToolRunner::toolFinished);
+    const QJsonObject raw{
+        {QStringLiteral("id"), QStringLiteral("bad-1")},
+        {QStringLiteral("type"), QStringLiteral("function")},
+        {QStringLiteral("function"),
+         QJsonObject{{QStringLiteral("name"),
+                      QStringLiteral("paleo.clear_well_selection")},
+                     {QStringLiteral("arguments"), QJsonValue(QJsonValue::Null)}}}};
+    const ChatToolCall call = ChatToolCall::fromJson(raw);
+    QVERIFY(call.argumentsMalformed);
+    QVERIFY(!call.hasValidArguments());
+    runner.run(call);
+    QTRY_COMPARE(done.size(), 1);
+    QVERIFY(!done.first()[1].toBool());
+    const auto payload =
+        QJsonDocument::fromJson(done.first()[2].toString().toUtf8()).object();
+    QCOMPARE(payload.value(QStringLiteral("code")).toString(),
+             QStringLiteral("malformed_arguments"));
+    QCOMPARE(providerCalls, 0);
+  }
+
   // ---- W3：严格外部档 vs 宽松内部档 ----
   void integerTextIsInternalCompatOnly() {
     const auto tile = aiToolSpec(QStringLiteral("paleo.tile_classification"));

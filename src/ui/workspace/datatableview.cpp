@@ -10,6 +10,7 @@
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QLabel>
 #include <QPainter>
 #include <QScopedValueRollback>
@@ -247,12 +248,18 @@ void DataTableView::onLinkageEvent(const ViewLinkageEvent &event) {
   }
   QScopedValueRollback<bool> guard(m_applyingRemoteSelection, true);
   m_table->clearSelection();
+  QItemSelection selection;
+  const int lastCol = m_table->columnCount() - 1;
   for (int r = 0; r < m_table->rowCount(); ++r) {
     if (auto *item = m_table->item(r, m_idColumn)) {
       if (event.selectedIds.contains(item->text().trimmed())) {
-        m_table->selectRow(r);
+        selection.select(m_table->model()->index(r, 0), m_table->model()->index(r, lastCol));
       }
     }
+  }
+  if (!selection.isEmpty()) {
+    m_table->selectionModel()->select(
+        selection, QItemSelectionModel::Select | QItemSelectionModel::Rows);
   }
 }
 

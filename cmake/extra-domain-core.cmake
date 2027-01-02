@@ -47,6 +47,7 @@ target_sources(paleo_ui_docking_obj PRIVATE
   src/ui/docking/shellwidgetregistry.cpp
   src/ui/docking/dockhost.h
   src/ui/docking/dockhost.cpp
+  src/ui/docking/ads_layout_sanitize.cpp
 )
 
 target_include_directories(paleo_ui_docking_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

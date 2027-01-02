@@ -146,6 +146,7 @@ private slots:
   void managedCatalogLoadRejectsEscape();
   void addLinkDemotesPreviousPrimaryForSameRole();
   void attachLinkResolvesUnresolvedAndDemotes();
+  void linkMutationsUpdateIndexBeforeChangedSignal();
   // ---- pass 2：T17/T20/T33 ----
   void versionSeqRestoredAfterReload();           // T17
   void duplicateVersionIdRejected();              // T17
@@ -873,6 +874,70 @@ void TestCatalog::attachLinkResolvesUnresolvedAndDemotes()
   QVERIFY(reloaded.open(dir.path()));
   QVERIFY(!reloaded.links().at(0).unresolved);
   QCOMPARE(reloaded.links().at(0).entityId, QStringLiteral("well-G9"));
+}
+
+// F1-2：链接 mutator 的索引更新必须先于 save()（commitStore 末尾同步 emit
+// changed()）——changed() 监听者在回调里查 linksForEntity 必须看到新邻接。
+void TestCatalog::linkMutationsUpdateIndexBeforeChangedSignal()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QVERIFY(cat.open(dir.path()));
+  for (const QString &id : {QStringLiteral("well-A1"), QStringLiteral("well-B1")})
+  {
+    CatalogEntity w;
+    w.id = id;
+    w.entityType = QStringLiteral("well");
+    w.name = id.mid(5);
+    QVERIFY(cat.addEntity(w));
+  }
+  for (const QString &id : {QStringLiteral("ast-1"), QStringLiteral("ast-2")})
+  {
+    CatalogAsset a;
+    a.id = id;
+    a.type = QStringLiteral("well_log");
+    QVERIFY(cat.addAsset(a));
+  }
+
+  std::function<void()> probe;
+  QObject::connect(&cat, &DataCatalog::changed, &cat, [&] { if (probe) probe(); });
+  int observed = -1;
+  const auto watch = [&](const QString &entityId) {
+    observed = -1;
+    probe = [&, entityId] { observed = int(cat.linksForEntity(entityId).size()); };
+  };
+
+  EntityAssetLink link;
+  link.entityType = QStringLiteral("well");
+  link.entityId = QStringLiteral("well-A1");
+  link.assetId = QStringLiteral("ast-1");
+  link.role = QStringLiteral("well_log");
+  link.isPrimary = true;
+  watch(QStringLiteral("well-A1"));
+  QVERIFY(cat.addLink(link));
+  QCOMPARE(observed, 1); // addLink：changed 回调内邻接已含新行
+
+  link.entityId = QStringLiteral("well-B1");
+  QString err;
+  watch(QStringLiteral("well-B1"));
+  QVERIFY(cat.updateLink(0, link, &err));
+  QCOMPARE(observed, 1); // updateLink：changed 回调内已改挂到新实体
+  QVERIFY(cat.linksForEntity(QStringLiteral("well-A1")).isEmpty());
+
+  EntityAssetLink pending;
+  pending.entityType = QStringLiteral("well");
+  pending.assetId = QStringLiteral("ast-2");
+  pending.role = QStringLiteral("tops");
+  pending.unresolved = true;
+  QVERIFY(cat.addLink(pending));
+  watch(QStringLiteral("well-A1"));
+  QVERIFY(cat.attachLink(1, QStringLiteral("well-A1"), &err));
+  QCOMPARE(observed, 1); // attachLink：changed 回调内已挂上新实体
+
+  watch(QStringLiteral("well-B1"));
+  QVERIFY(cat.setLinkUnresolved(0, &err));
+  QCOMPARE(observed, 0); // setLinkUnresolved：changed 回调内已从实体摘除
 }
 
 // ---------------------------------------------------------------------------

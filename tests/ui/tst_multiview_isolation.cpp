@@ -2,6 +2,7 @@
 #include <QtTest>
 
 #include "../../src/services/workspace/viewdescriptor.h"
+#include "../../src/ui/host/ipaleoview.h"
 #include "../../src/ui/paleotheme.h"
 #include "../../src/ui/workspace/viewinstancebudget.h"
 #include "../../src/ui/workspace/viewoutlinehost.h"
@@ -15,6 +16,33 @@
 #include <QWidget>
 
 using namespace paleo::workspace;
+
+class FakeReadoutView final : public QWidget, public IPaleoView {
+  Q_OBJECT
+public:
+  explicit FakeReadoutView(const QString &instanceId, QWidget *parent = nullptr)
+      : QWidget(parent),
+        m_instanceId(instanceId),
+        m_typeId(QString::fromLatin1(ViewTypeIds::kWellComposite)) {
+    setProperty("paleo.viewInstanceId", m_instanceId);
+  }
+
+  QString viewInstanceId() const override { return m_instanceId; }
+  QString viewTypeId() const override { return m_typeId; }
+  QWidget *widget() const override { return const_cast<FakeReadoutView *>(this); }
+  DataItemRef primaryItem() const override { return {}; }
+  QList<DataItemRef> boundItems() const override { return {}; }
+  paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+  QString title() const override { return m_instanceId; }
+  void pushReadout(const ViewStatusReadout &readout) { emit statusReadoutChanged(readout); }
+
+signals:
+  void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);
+
+private:
+  QString m_instanceId;
+  QString m_typeId;
+};
 
 class TstMultiviewIsolation : public QObject {
   Q_OBJECT
@@ -130,6 +158,56 @@ private slots:
 
     ctrl.syncUndoStep(false, {});
     QVERIFY(ctrl.undoTargetLabel()->isHidden());
+  }
+
+  void testStatusBarReadoutOnlyFollowsActiveView() {
+    QStatusBar statusBar;
+    WorkspaceStatusBarController ctrl(&statusBar);
+    FakeReadoutView viewA(QStringLiteral("view-a"));
+    FakeReadoutView viewB(QStringLiteral("view-b"));
+
+    ctrl.setActiveView(QString::fromLatin1(ViewTypeIds::kWellComposite),
+                       QStringLiteral("view-b"), LinkageChannel::A);
+    ctrl.setActiveView(QString::fromLatin1(ViewTypeIds::kWellComposite),
+                       QStringLiteral("view-a"), LinkageChannel::A);
+    ViewStatusReadout fromB;
+    fromB.primaryMetrics = QStringLiteral("READOUT-FROM-B");
+    viewB.pushReadout(fromB);
+    QVERIFY(!ctrl.viewMetricsLabel()->text().contains(QStringLiteral("READOUT-FROM-B")));
+
+    ViewStatusReadout fromA;
+    fromA.primaryMetrics = QStringLiteral("READOUT-FROM-A");
+    viewA.pushReadout(fromA);
+    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("READOUT-FROM-A")));
+    QVERIFY(!ctrl.viewMetricsLabel()->isHidden());
+
+    // 切回 B 后，旧活跃视图 A 的读数不得再覆盖状态栏。
+    ctrl.setActiveView(QString::fromLatin1(ViewTypeIds::kWellComposite),
+                       QStringLiteral("view-b"), LinkageChannel::A);
+    fromA.primaryMetrics = QStringLiteral("READOUT-FROM-A-STALE");
+    viewA.pushReadout(fromA);
+    QVERIFY(!ctrl.viewMetricsLabel()->text().contains(QStringLiteral("READOUT-FROM-A-STALE")));
+    fromB.primaryMetrics = QStringLiteral("READOUT-FROM-B-NEW");
+    viewB.pushReadout(fromB);
+    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("READOUT-FROM-B-NEW")));
+  }
+
+  void testHiddenMetricsLabelShowsWellMdFromLinkageEvent() {
+    QStatusBar statusBar;
+    WorkspaceStatusBarController ctrl(&statusBar);
+    ctrl.setActiveView(QString::fromLatin1(ViewTypeIds::kWellComposite),
+                       QStringLiteral("well-view"), LinkageChannel::A);
+    QVERIFY(ctrl.viewMetricsLabel()->isHidden());
+
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::SpatialCursor;
+    ev.channel = LinkageChannel::A;
+    ev.originViewId = QStringLiteral("peer-well");
+    ev.hasMdMeters = true;
+    ev.mdMeters = 1234.5;
+    ctrl.updateFromLinkageEvent(ev);
+    QVERIFY(!ctrl.viewMetricsLabel()->isHidden());
+    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("MD 1234.50 m")));
   }
 
   void testViewOutlineHostLiveRegistrationAndSwitching() {

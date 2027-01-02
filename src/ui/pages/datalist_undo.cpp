@@ -514,6 +514,13 @@ void DataListPanel::showRecycleBin()
             if (r.changedCount() > 0 && m_history)
               m_history->push(tr("批量恢复 %1 项").arg(r.changedCount()));
             reload();
+            // 恢复只改 recycle sidecar（不触 DataCatalog::changed）——主列表/
+            // 树/实体面板都按 m_recycle.isRemoved 过滤，须显式刷新（F6-3）。
+            if (r.changedCount() > 0)
+            {
+              refreshAssetTable();
+              emit entityRefreshRequested();
+            }
             if (r.anyFailure() || r.historyInvalidated)
               PaleoNotify::warning(&dlg, tr("恢复结果"), receiptStatusText(r) +
                                                   QLatin1Char('\n') +
@@ -534,6 +541,11 @@ void DataListPanel::showRecycleBin()
     if (r.changedCount() > 0 && m_history)
       m_history->push(tr("批量恢复 %1 项").arg(r.changedCount()));
     reload();
+    if (r.changedCount() > 0)
+    {
+      refreshAssetTable();
+      emit entityRefreshRequested();
+    }
     emit statusMessage(receiptStatusText(r));
   });
   connect(&dlg, &RecycleBinDialog::purgeAllRequested, this, [&] {

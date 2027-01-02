@@ -121,6 +121,14 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
     if (stop->load() || !error.isEmpty()) { discardStagingDirectory(stagingLock, staging); emit finished(error, false); return; }
     staging->setAutoRemove(false);
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    // processEvents 会派发工程关闭/切换等排队事件：发布前按进入时同一不变量复检，
+    // 失效则丢弃暂存并返回，避免把旧工程模型发布到已切换上下文或解引用已失效对象。
+    if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session ||
+        !m_imports || stop->load() ||
+        QFileInfo(m_project->projectPath()).absolutePath() != project) {
+      discardStagingDirectory(stagingLock, staging);
+      return;
+    }
     QString publicationError;
     const bool published = paleo::area_model::publishPreparedModel(project, staging->path(), *expected, &publicationError);
     if (stagingLock) stagingLock->unlock(); // 释放 Windows 文件句柄，确保清理或回收能删除暂存目录。

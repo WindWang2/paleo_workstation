@@ -110,8 +110,10 @@ public:
   bool writeInline(const float *values, QString *error = nullptr);
   bool finish(double valueMin, double valueMax, qint64 validCells,
               QString *error = nullptr);
-  // 关闭并删除 begin 打开的目标文件（已被 Truncate，残件不可用）。务必对
-  // staging 路径（如 .partial）begin，成功 finish 后再替换最终 .satv（#890）。
+  // 关闭并删除 begin 打开的目标文件（已被 Truncate，残件不可用）；finish
+  // 失败已关闭文件后调用仍按契约删除残件，finish 成功后所有权释放、不删
+  // 完整产物。务必对 staging 路径（如 .partial）begin，成功 finish 后再
+  // 替换最终 .satv（#890）。
   void abort();
 
   [[nodiscard]] qint64 inlinesWritten() const { return writtenIl_; }
@@ -124,6 +126,10 @@ private:
   QFile file_;
   std::vector<float> block_;  // 当前块攒板（≤ blockIl*nXl*nS）
   qint64 writtenIl_ = 0;
+  // F1-6：begin 打开的目标路径与所有权——abort() 按契约删除该路径，
+  // 不因 finish 失败分支已 close 而变成空操作；finish 成功后释放所有权。
+  QString targetPath_;
+  bool ownsTarget_ = false;
 };
 
 // 随机访问读端：open 解析头 + 块表；抽取面按块寻址（峰值驻留 = 单块）。

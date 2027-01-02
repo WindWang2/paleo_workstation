@@ -10,7 +10,9 @@
 #include <gdal.h>
 #include <ogr_api.h>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 
 class TstSourceSinkWorkflow : public QObject
@@ -493,6 +495,46 @@ class TstSourceSinkWorkflow : public QObject
       siblingSeed.sourceHorizon = paleo::strat::analysisLayerKey( l2b );
       QVERIFY( !SourceSink::SourceSinkWorkflow::checkFaciesSinkUnitCompatibility(
                     wf.document(), siblingSeed ).hasValue() );
+    }
+
+    void updateSourcePositionRollsBackOnPersistFailure()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "默认格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-pos" );
+      u.name = QStringLiteral( "SQ1" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T1" );
+      u.baseBoundary = QStringLiteral( "T2" );
+      fw.units = { u };
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( &cat, projDir );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      QVERIFY2( wf.createOrOpenForUnit( u.id ).hasValue(), "create" );
+      const auto srcRes = wf.addSource( QPointF( 500.0, 900.0 ), 120.0, QStringLiteral( "源点" ) );
+      QVERIFY2( srcRes.hasValue(), qPrintable( srcRes.message() ) );
+      const QString srcId = srcRes.value();
+      const QPointF original = wf.document().sources[0].point;
+
+      // 目标路径被目录占位，原子替换必失败：工作副本持久化失败不得留下半改内存坐标。
+      QVERIFY( QFile::remove( wf.activeWorkingCopyPath() ) );
+      QVERIFY( QDir().mkpath( wf.activeWorkingCopyPath() ) );
+      QSignalSpy changed( &wf, &SourceSink::SourceSinkWorkflow::documentChanged );
+      const auto moveRes = wf.updateSourcePosition( srcId, QPointF( 700.0, 800.0 ) );
+      QVERIFY( !moveRes.hasValue() );
+      QCOMPARE( wf.document().sources[0].point, original );
+      QCOMPARE( changed.count(), 0 );
     }
 };
 

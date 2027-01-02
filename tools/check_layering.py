@@ -93,6 +93,10 @@ import re
 import sys
 from collections import deque
 
+from check_module_sources import (
+    CPP_EXTENSIONS, CPP_HEADER_EXTENSIONS, CPP_TU_EXTENSIONS,
+)
+
 # Windows 控制台缺省 cp1252 无法编码中文输出（CI 上 UnicodeEncodeError
 # 即失败）。任何 print 前把三流重配为 UTF-8；非 TTY（ctest 管道）安全。
 for _s in (sys.stdout, sys.stderr):
@@ -195,11 +199,16 @@ FWD_RE = re.compile(r'^\s*(?:class|struct)\s+(Q[A-Za-z0-9_]+)\s*;')
 
 
 def norm_include(file_dir, inc):
-    """把 include 归一为仓库相对路径（以 src/ 为根）。失败返回 None。"""
+    """把 include 归一为仓库相对路径（以 src/ 为根）。失败返回 None。
+
+    顶层目录前缀的 include（如 `ui/...`）按 src 根解析，其余按 file_dir
+    解析；两种形式都先 normpath 再校验不逃出 src——否则 `ui/../io/x.h`
+    这类写法会保留 `..`，使 top_dir 取到前缀目录而绕过层边界。"""
     top_prefixes = tuple(d + "/" for d in LAYERS)
     if inc.startswith(top_prefixes):
-        return inc
-    cand = os.path.normpath(os.path.join(file_dir, inc))
+        cand = os.path.normpath(os.path.join(SRC, inc))
+    else:
+        cand = os.path.normpath(os.path.join(file_dir, inc))
     rel = os.path.relpath(cand, SRC)
     if rel.startswith(".."):
         return None
@@ -213,7 +222,7 @@ def top_dir(rel):
 def iter_sources():
     for root, _dirs, files in os.walk(SRC):
         for f in sorted(files):
-            if f.endswith((".h", ".cpp")):
+            if f.endswith(CPP_EXTENSIONS):
                 yield os.path.join(root, f)
 
 
@@ -568,7 +577,7 @@ def iter_files_under(dirs):
         root = os.path.join(SRC, d)
         for dirpath, _dirs, files in os.walk(root):
             for f in sorted(files):
-                if f.endswith((".h", ".cpp")):
+                if f.endswith(CPP_EXTENSIONS):
                     yield os.path.join(dirpath, f)
 
 
@@ -610,7 +619,7 @@ def collect_heavy_fanout():
     hits = []
     for root, _dirs, files in os.walk(SRC):
         for f in sorted(files):
-            if not f.endswith(".cpp"):
+            if not f.endswith(CPP_TU_EXTENSIONS):
                 continue
             tu_rel = os.path.relpath(os.path.join(root, f), SRC).replace(os.sep, "/")
             tu_top = tu_rel.split("/", 1)[0]
@@ -1130,8 +1139,9 @@ def collect_link_audit(repo_root=None, src_root=None):
     def _norm_with_src(file_dir, inc):
         top_prefixes = tuple(d + "/" for d in LAYERS)
         if inc.startswith(top_prefixes):
-            return inc
-        cand = os.path.normpath(os.path.join(file_dir, inc))
+            cand = os.path.normpath(os.path.join(src_root, inc))
+        else:
+            cand = os.path.normpath(os.path.join(file_dir, inc))
         rel = os.path.relpath(cand, src_root)
         if rel.startswith(".."):
             return None
@@ -1146,18 +1156,19 @@ def collect_link_audit(repo_root=None, src_root=None):
         for sub in file_to_targets.get(hdr_rel, ()):
             if sub in cl:
                 return True
-        if dst_norm.endswith(".h"):
-            cpp_rel = "src/" + dst_norm[:-2] + ".cpp"
-            for sub in file_to_targets.get(cpp_rel, ()):
-                if sub in cl:
-                    return True
+        if dst_norm.endswith(CPP_HEADER_EXTENSIONS):
+            stem = dst_norm.rsplit(".", 1)[0]
+            for ext in CPP_TU_EXTENSIONS:
+                for sub in file_to_targets.get("src/" + stem + ext, ()):
+                    if sub in cl:
+                        return True
         return False
 
     missing = {}
     if os.path.isdir(src_root):
         for root, _dirs, files in os.walk(src_root):
             for fname in sorted(files):
-                if not fname.endswith((".h", ".cpp")):
+                if not fname.endswith(CPP_EXTENSIONS):
                     continue
                 path = os.path.join(root, fname)
                 rel = os.path.relpath(path, src_root).replace(os.sep, "/")
@@ -1287,6 +1298,22 @@ def selftest():
         ("io/x.cpp",
          '// 层：数据\n#include "../workflow/sectionworkbench.h"\n',
          {"data-functional-include"}),
+        # F9-3：顶层目录前缀 + `..` 必须归一后再判层，不得绕过层边界。
+        ("ui/pages/x.cpp",
+         '// 层：视图\n#include "ui/../io/lasparser.h"\n',
+         {"ui-io-include"}),
+        ("ui/pages/x.cpp",
+         '// 层：视图\n#include "ui/../metadata/paleoprojectfile.h"\n',
+         {"ui-metadata-include"}),
+        ("workflow/x.cpp",
+         '// 层：功能\n#include "workflow/../ui/pages/pagepanels.h"\n',
+         {"reverse-ui-include"}),
+        ("io/x.cpp",
+         '// 层：数据\n#include "io/../qgis/qgislayerservice.h"\n',
+         {"data-qgis-include"}),
+        ("workflow/x.cpp",
+         '// 层：功能\n#include "workflow/../app/appcontext.h"\n',
+         {"nonapp-app-include"}),
         ("domain/x.cpp",
          '// 层：数据\n#include "../linkage/linkagewidget.h"\n',
          {"data-functional-include"}),
@@ -1374,6 +1401,28 @@ def selftest():
         if registered != {"reverse-ui-include"}:
             print(f"SELFTEST FAIL 词表: 登记后应按登记层检查，实得 {sorted(registered)}")
             failures += 1
+
+        # F9-4：.hpp/.cc/.cxx 等非 .h/.cpp 扩展名同样进入扫描面。
+        for rel, text in (
+            ("ui/pages/extra.hpp", '// 层：视图\n#include "../../io/lasparser.h"\n'),
+            ("workflow/extra.cc", '// 层：功能\n#include "../ui/pages/pagepanels.h"\n'),
+            ("io/extra.cxx", '// 层：数据\n#include <QWidget>\n'),
+        ):
+            p = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w", encoding="utf-8").write(text)
+        scanned = {os.path.relpath(p, tmp).replace(os.sep, "/")
+                   for p in iter_sources()}
+        for rel in ("ui/pages/extra.hpp", "workflow/extra.cc", "io/extra.cxx"):
+            if rel not in scanned:
+                print(f"SELFTEST FAIL 扩展名: iter_sources 未覆盖 {rel}")
+                failures += 1
+        file_scanned = {os.path.relpath(p, tmp).replace(os.sep, "/")
+                        for p in iter_files_under(("ui", "workflow", "io"))}
+        for rel in ("ui/pages/extra.hpp", "workflow/extra.cc", "io/extra.cxx"):
+            if rel not in file_scanned:
+                print(f"SELFTEST FAIL 扩展名: iter_files_under 未覆盖 {rel}")
+                failures += 1
 
     # ---- strict 语义夹具：需要干净扫描树，与上面的违规夹具分树跑 ----
     # TRANSITIVE_BASELINE / QGS_BASELINE 同在此树内换临时基线（#472/#474）。
@@ -1684,6 +1733,13 @@ def selftest():
             if run_link_audit(la_root) != 1:
                 print("SELFTEST FAIL link-audit: io 缺 algorithms 链接边必须红")
                 failures += 1
+        # F9-3：顶层前缀 + `..` 的 include 同样要归一后校验链接边。
+        put_la("src/io/reader.cpp", '// 层：数据\n#include "io/../algorithms/a.h"\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            if run_link_audit(la_root) != 1:
+                print("SELFTEST FAIL link-audit: 顶层前缀 ../ 必须归一后判缺链红")
+                failures += 1
+        put_la("src/io/reader.cpp", '// 层：数据\n#include "../algorithms/a.h"\n')
         # 仅链子库 paleo_services_sub 但 include 了 services/svc.h（非子库所有）→ 必须红
         put_la("CMakeLists.txt",
                "add_library(paleo_algorithms STATIC src/algorithms/a.h)\n"

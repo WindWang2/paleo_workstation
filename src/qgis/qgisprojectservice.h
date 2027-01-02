@@ -17,6 +17,7 @@
 class QgsProject;
 struct ProjectLoadState;
 class PaleoTaskService;
+class QgisEditingService;
 
 // P0 spine service — owns QgsProject open/save. Never write .qgz directly:
 // writes are sequenced by PaleoProjectStore (gpkg commit -> .qgz backup -> atomic .qgz write).
@@ -62,6 +63,11 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
     // 不再占 QtConcurrent 全局池；同时 cancelOpen() 取消 future，worker 经
     // promise.future().isCanceled() 协作退出。不设（测试壳）回落全局池。
     void setTaskService(PaleoTaskService *service) { m_taskService = service; }
+    // 工程级编辑服务句柄（AppContext 装配）：原生图层右键「切换编辑状态」等
+    // 动作经它统一走 busy 标记/单写队列；未注入（测试壳）时为空，调用方回退
+    // 裸图层编辑。
+    void setEditingService(QgisEditingService *service) { m_editingSvc = service; }
+    QgisEditingService *editingService() const { return m_editingSvc; }
     bool createProject(const QString &qgzPath);
     bool writeProject();                            // atomic temp+rename via store ordering
     QString projectPath() const;
@@ -163,4 +169,5 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
   std::shared_ptr<ProjectLoadState> m_pendingLoad;
   OpenPreparation m_openPreparation;
   PaleoTaskService *m_taskService = nullptr;
+  QgisEditingService *m_editingSvc = nullptr;
 };

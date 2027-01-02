@@ -34,6 +34,8 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+from check_module_sources import CPP_HEADER_EXTENSIONS
+
 for _s in (sys.stdout, sys.stderr):
     try:
         if _s and hasattr(_s, "reconfigure"):
@@ -168,15 +170,15 @@ def scan_header(path):
 
 
 def iter_headers(root):
-    """生产层 src/**/*.h，排除 selfcheck 测试壳。"""
+    """生产层 src 下全部 C/C++ 头（F9-4 统一扩展名词表），排除 selfcheck 测试壳。"""
     src = root / "src"
     if not src.is_dir():
         return
     for top in sorted((p for p in src.iterdir() if p.is_dir()), key=lambda p: p.name):
         if top.name in EXCLUDED_TOP_DIRS:
             continue
-        for path in sorted(top.rglob("*.h")):
-            if path.is_file():
+        for path in sorted(top.rglob("*")):
+            if path.is_file() and path.suffix in CPP_HEADER_EXTENSIONS:
                 yield path
 
 
@@ -380,6 +382,11 @@ def selftest():
             "#pragma once\n"
             "class QString;\n"
             "bool parse(const QString &path, QString *lastError = nullptr);\n")
+        put("src/io/legacy.hpp",
+            "// 层：数据\n"
+            "#pragma once\n"
+            "class QString;\n"
+            "bool loadHpp(const QString &path, QString *error = nullptr);\n")
         put("src/io/clean.h",
             "// 层：数据\n"
             "#pragma once\n"
@@ -397,6 +404,7 @@ def selftest():
         expected = {
             "src/workflow/api.h": 3,
             "src/io/legacy_alias.h": 1,
+            "src/io/legacy.hpp": 1,
         }
         actual = {rel: len(items) for rel, items in hits.items()}
         if actual != expected:
@@ -415,7 +423,7 @@ def selftest():
 
         # 精确冻结 → 普通/strict 双绿。
         baseline.write_text(
-            "src/io/legacy_alias.h:1\nsrc/workflow/api.h:3\n",
+            "src/io/legacy_alias.h:1\nsrc/io/legacy.hpp:1\nsrc/workflow/api.h:3\n",
             encoding="utf-8")
         result, out = rc()
         strict_result, strict_out = rc(strict=True)
@@ -467,7 +475,7 @@ def selftest():
     if failures:
         print(f"selftest：{failures} 处夹具失败")
         return 1
-    print("selftest 通过：3+1 正例、7 反例、基线新增/增长/收紧/收缩/坏行五态全部命中预期。")
+    print("selftest 通过：3+1+1 正例、7 反例、基线新增/增长/收紧/收缩/坏行五态全部命中预期。")
     return 0
 
 

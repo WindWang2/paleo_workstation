@@ -616,7 +616,8 @@ public:
 
   // 属性图 → 派生资产：默认写 <outputDir>/<attr>_<il|xl>_<idx>.sattr（"SATR"
   // 魔数 + 版本 + width/height + JSON 头 + 小端 f32 值块）+ DERIVED 版本登记
-  // （父版本 = 源地震 RAW 版本）。同参数命中幂等复用；参数变化时改写
+  // （父版本 = 源地震 RAW 版本）。参数指纹含源版本与源文件身份（F5-2）：
+  // 同源同参数命中幂等复用；源版本/源文件或参数变化时改写
   // <attr>_<il|xl>_<idx>_<hash12>.sattr 不覆盖旧版本文件。返回路径（空 = 失败）。
   static QString registerAttributeSliceAsset(
       DataCatalog *catalog, const QString &seismicAssetId,

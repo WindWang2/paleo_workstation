@@ -34,6 +34,11 @@ Source sourceById(const QString &id);
 // 能否叠加在线底图；否时 reason 写明用户可读原因。
 bool canOverlay(const QgsCoordinateReferenceSystem &crs, QString *reason = nullptr);
 QString xyzUri(const Source &source);
+// 通用 XYZ 栅格层构造（不写在线底图预设属性）：wms/xyz URI 带 crs=EPSG:3857
+// 与 format 空值占位，wms 不可用/无效时回退 GDAL_WMS provider；供辅助图层
+// 「添加 XYZ 在线底图」等调用方复用同一配方。
+QgsMapLayer *createXyzLayer(const QString &title, const QString &url, int zmax,
+                            QObject *parent = nullptr);
 // 建 XYZ 栅格层（customProperty paleoOnlineBasemap/paleoBasemapAttribution 已设）。
 QgsMapLayer *createLayer(const Source &source, QObject *parent = nullptr, QString *error = nullptr);
 // 显式选择主图预设：图层置底、复用同源图层、隐藏其它 GIS 底图；地质层不动。

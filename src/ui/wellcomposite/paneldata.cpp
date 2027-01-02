@@ -47,6 +47,11 @@ void WellCompositePanel::applyComprehensiveData(const ComprehensiveWellData &dat
   connect(m_editSession.get(), &EditSession::documentChanged, this, [this]() {
     syncSessionToTracks();
   });
+  connect(m_editSession.get(), &EditSession::readOnlyChanged, this,
+          [this](bool) { refreshReadOnlyControls(); });
+  if (m_readOnly)
+    m_editSession->setReadOnly(true, m_readOnlyReason);
+  refreshReadOnlyControls();
   setSourceDataPath(xmlPath);
 
   // D2.x sidecar + D1.8 会话记忆
@@ -166,6 +171,11 @@ bool WellCompositePanel::loadLasCurves(const QString &wellName, const QVector<Cu
   connect(m_editSession.get(), &EditSession::documentChanged, this, [this]() {
     syncSessionToTracks();
   });
+  connect(m_editSession.get(), &EditSession::readOnlyChanged, this,
+          [this](bool) { refreshReadOnlyControls(); });
+  if (m_readOnly)
+    m_editSession->setReadOnly(true, m_readOnlyReason);
+  refreshReadOnlyControls();
 
   restoreSessionState();
   m_canvas->setScaleRatio(m_scaleCombo->currentText());

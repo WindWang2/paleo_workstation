@@ -10,6 +10,7 @@
 #include "../paleoicons.h"
 #include "../paleoviewport.h"                // PaleoToolRow
 #include "../../qgis/projectmapreference.h"  // 底图克隆/版权/范围/测区 CRS（paleo::mapreference）
+#include "../../qgis/previewrendercache.h"   // F6-6：预览状态记忆按工程隔离
 #include <qgsmapcanvas.h>
 #include <qgslayertree.h>
 #include <qgsproject.h>
@@ -198,9 +199,10 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   tbLay->addStretch(1);
 
   // P2：测区全景走统一 PreviewMapPage（工具条/状态条/鹰眼/书签/TOC 全套）。
-  auto *mapPage = new PreviewMapPage(w);
-  mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
+  auto *mapPage = new PreviewMapPage(w); mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
   mapPage->setObjectName(QStringLiteral("surveyPreviewPage"));
+  mapPage->setAssetKey(PreviewRenderCache::projectAssetKey(
+      m_doc ? m_doc->catalogQuery()->projectDir() : QString(), QStringLiteral("survey-area")));
   mapPage->setProfileEnabled(false); // 全景浏览页不开剖面工具
   QgsMapCanvas *canvas = mapPage->mapCanvas()->canvas();
   canvas->setObjectName(QStringLiteral("surveyMapCanvas"));

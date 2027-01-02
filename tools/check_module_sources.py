@@ -11,7 +11,7 @@
     不代表某个具体 configure 一定生成该 target。
 
 `cmake/module-sources.json` 因此能从单个入口回答「模块有哪些源码、直接链接
-什么依赖」。--check 同时要求：清单与扫描一致、src/**/*.cpp 全覆盖、模块间
+什么依赖」。--check 同时要求：清单与扫描一致、src/**/*.{c,cc,cpp,cxx} 全覆盖、模块间
 零重复 owner、清单内文件存在。
 """
 import argparse
@@ -46,7 +46,13 @@ COMMAND_START = re.compile(
     r"(?im)^[ \t]*(add_library|add_executable|target_sources|target_link_libraries|paleo_add_core_shared|paleo_add_feature_plugin)[ \t]*\(")
 UMBRELLA_TARGETS = {"paleo_core", "paleo_ui", "paleo_workflow", "paleo_services", "paleo_qgis"}
 TARGET_OBJECTS_RE = re.compile(r"^\$<TARGET_OBJECTS:([^>]+)>$")
-SOURCE_EXTENSIONS = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".qrc", ".ui"}
+# F9-4：源码扩展名单点词表——各源码门禁（layering/file_budget/error_api/
+# ui_tokens/i18n/qgis_spread/tidy）统一复用，防 .hpp/.cc/.cxx 能从构建图
+# 进入却逃出门禁扫描面。.qrc/.ui 只参与构建清单归属口径。
+CPP_HEADER_EXTENSIONS = (".h", ".hh", ".hpp", ".hxx")
+CPP_TU_EXTENSIONS = (".c", ".cc", ".cpp", ".cxx")
+CPP_EXTENSIONS = CPP_HEADER_EXTENSIONS + CPP_TU_EXTENSIONS
+SOURCE_EXTENSIONS = set(CPP_EXTENSIONS) | {".qrc", ".ui"}
 LINK_KEYWORDS = {
     "PRIVATE", "PUBLIC", "INTERFACE",
     "debug", "optimized", "general",
@@ -361,11 +367,15 @@ def validate_inventory(inventory, root=ROOT):
                 if not (root / source).is_file():
                     errors.append(f"清单文件不存在：{source}（{section}/{target}）")
 
-    owned_cpp = {source for source in reverse if source.startswith("src/") and source.endswith(".cpp")}
-    all_cpp = {p.relative_to(root).as_posix()
-               for p in (root / "src").rglob("*.cpp")} if (root / "src").is_dir() else set()
-    for source in sorted(all_cpp - owned_cpp):
-        errors.append(f"src/**/*.cpp 无 first-party owner：{source}")
+    owned_tu = {source for source in reverse
+                if source.startswith("src/")
+                and Path(source).suffix.lower() in CPP_TU_EXTENSIONS}
+    all_tu = {p.relative_to(root).as_posix()
+              for p in (root / "src").rglob("*")
+              if p.is_file() and p.suffix.lower() in CPP_TU_EXTENSIONS} \
+        if (root / "src").is_dir() else set()
+    for source in sorted(all_tu - owned_tu):
+        errors.append(f"src/**/*.{{c,cc,cpp,cxx}} 无 first-party owner：{source}")
 
     plugin_targets = {
         t for t, data in inventory["modules"].items() if data.get("kind") == "plugin"
@@ -435,7 +445,7 @@ def run(root=ROOT, check=False):
     module_count, exe_count, module_sources, exe_sources, links = summarize(inventory)
     print(f"module-sources：{module_count} 个模块 / {exe_count} 个可执行目标，"
           f"模块源 {module_sources}、可执行源 {exe_sources}、直接链接项 {links}；"
-          "清单一致，src/**/*.cpp 全覆盖，无跨模块重复源码")
+          "清单一致，src/**/*.{c,cc,cpp,cxx} 全覆盖，无跨模块重复源码")
     return 0
 
 
@@ -485,6 +495,12 @@ def selftest():
         _inventory, errors = scan_inventory(root)
         assert any("无 first-party owner" in e and "orphan.cpp" in e for e in errors), errors
         orphan.unlink()
+        # F9-4：非 .cpp TU 扩展名同样必须全覆盖。
+        orphan_cc = root / "src/workflow/orphan.cc"
+        orphan_cc.write_text("// orphan cc\n", encoding="utf-8")
+        _inventory, errors = scan_inventory(root)
+        assert any("无 first-party owner" in e and "orphan.cc" in e for e in errors), errors
+        orphan_cc.unlink()
 
         # v3 正向：paleo_add_core_shared + paleo_add_feature_plugin 必须精确归类 kind。
         for rel in ("src/domain/d.cpp", "src/ai/plug.cpp", "src/ai/peer.cpp"):

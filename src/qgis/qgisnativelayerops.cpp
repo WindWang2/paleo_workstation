@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "qgisnativelayerops.h"
+#include "qgiseditingservice.h"
 #include "qgislivelayerstylingwidget.h"
 
 #include <QAction>
@@ -417,7 +418,8 @@ bool QgisNativeLayerOps::openSetCrsDialog(QgsMapLayer *layer, QgsMapCanvas *canv
 }
 
 bool QgisNativeLayerOps::toggleVectorEditing(QgsVectorLayer *layer, QgsMapCanvas *canvas,
-                                             QWidget *parent, QString *feedback)
+                                             QWidget *parent, QString *feedback,
+                                             QgisEditingService *editingSvc)
 {
   if (!layer)
     return false;
@@ -435,10 +437,12 @@ bool QgisNativeLayerOps::toggleVectorEditing(QgsVectorLayer *layer, QgsMapCanvas
         *feedback = trOps("图层「%1」数据源不支持编辑。").arg(layer->name());
       return false;
     }
-    if (!layer->startEditing())
+    QString err;
+    const bool started = editingSvc ? editingSvc->beginEdit(layer, &err) : layer->startEditing();
+    if (!started)
     {
       if (feedback)
-        *feedback = trOps("无法开启图层「%1」的编辑会话。").arg(layer->name());
+        *feedback = err.isEmpty() ? trOps("无法开启图层「%1」的编辑会话。").arg(layer->name()) : err;
       return false;
     }
     if (canvas)
@@ -446,7 +450,9 @@ bool QgisNativeLayerOps::toggleVectorEditing(QgsVectorLayer *layer, QgsMapCanvas
     return true;
   }
 
+  // 服务会话统一走 QgisEditingService（busy 标记/单写队列/信号），无服务时回退裸调用。
   bool ok = true;
+  QString err;
   if (layer->isModified() && !isOffscreenPlatform())
   {
     const auto ans = QMessageBox::question(
@@ -457,17 +463,19 @@ bool QgisNativeLayerOps::toggleVectorEditing(QgsVectorLayer *layer, QgsMapCanvas
     if (ans == QMessageBox::Cancel)
       return false;
     if (ans == QMessageBox::Discard)
-      ok = layer->rollBack();
+      ok = editingSvc ? editingSvc->rollbackEdit(layer) : layer->rollBack();
     else
-      ok = layer->commitChanges();
+      ok = editingSvc ? editingSvc->commitEdit(layer, &err) : layer->commitChanges();
   }
   else
   {
-    ok = layer->commitChanges();
+    ok = editingSvc ? editingSvc->commitEdit(layer, &err) : layer->commitChanges();
   }
   if (!ok && feedback)
-    *feedback = trOps("保存或结束图层「%1」编辑失败：%2")
-                    .arg(layer->name(), layer->commitErrors().join(QLatin1String("; ")));
+  {
+    const QString detail = !err.isEmpty() ? err : layer->commitErrors().join(QLatin1String("; "));
+    *feedback = trOps("保存或结束图层「%1」编辑失败：%2").arg(layer->name(), detail);
+  }
   if (canvas)
     canvas->refresh();
   return ok;
@@ -509,7 +517,8 @@ QList<QAction *> QgisNativeLayerOps::populateNativeLayerActions(
     bool allowProjectMutations,
     bool includeStyleQml,
     const std::function<void(const QString &)> &feedbackCb,
-    const std::function<void()> &openLiveStylingCb)
+    const std::function<void()> &openLiveStylingCb,
+    QgisEditingService *editingSvc)
 {
   QList<QAction *> added;
   if (!menu || !view)
@@ -565,9 +574,9 @@ QList<QAction *> QgisNativeLayerOps::populateNativeLayerActions(
         editAct->setToolTip(locked ? trOps("图层已锁定只读") : trOps("数据源不支持编辑"));
       }
       QObject::connect(editAct, &QAction::triggered, menu,
-                       [vl, canvas, hostParent, feedbackCb] {
+                       [vl, canvas, hostParent, feedbackCb, editingSvc] {
                          QString msg;
-                         if (!toggleVectorEditing(vl, canvas, hostParent, &msg) && !msg.isEmpty())
+                         if (!toggleVectorEditing(vl, canvas, hostParent, &msg, editingSvc) && !msg.isEmpty())
                            reportFeedback(feedbackCb, hostParent, trOps("切换编辑状态"), msg);
                        });
       menu->addAction(editAct);

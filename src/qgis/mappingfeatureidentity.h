@@ -70,6 +70,7 @@ private:
   // Audit ownership uses stable business identities, never provider FIDs.
   QHash<QString, QgsFeature> m_initial, m_recentBefore;
   QHash<QString, QgsFeature> m_sessionInitial, m_sessionRecentBefore;
+  QHash<QString, QgsFeature> m_commandRecentBefore;
   QHash<QString, QString> m_historyOwner, m_sessionHistoryOwner;
   QHash<QString, QStringList> m_historyUids, m_sessionHistoryUids;
   QHash<QgsFeatureId, QString> m_fidOwner; // current edit-buffer lookup only

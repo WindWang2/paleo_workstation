@@ -228,6 +228,9 @@ void WorkbenchTitleBar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
 
 void WorkbenchTitleBar::populateProjectMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
   menu->clear();
+  // 重建时先回收上一次的底图镜像子菜单，避免随活动视图切换无界累积 QMenu。
+  delete m_basemapMirrorMenu.data();
+  m_basemapMirrorMenu = nullptr;
   const auto placements = paleo::command::CommandPlacementRegistry::forShellSurface(
       paleo::command::ShellProjectMenu);
   QString lastGroup;
@@ -240,6 +243,7 @@ void WorkbenchTitleBar::populateProjectMenu(QMenu *menu, const WorkbenchCommandB
       // Mirror source actions instead of calling act->setMenu(m_basemapMenu),
       // which steals onlineBasemapPresetsMenu's menuAction away from fileMenu.
       auto *sub = new QMenu(act->text(), menu);
+      m_basemapMirrorMenu = sub;
       sub->setToolTipsVisible(true);
       connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
         sub->clear();

@@ -131,7 +131,7 @@ QWidget *DataPreviewTabs::buildImageReferenceContent(
       auto *page = new PreviewMapPage(host);
       page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
       page->setObjectName(QStringLiteral("imagePreviewPage"));
-      page->setAssetKey(assetId);
+      page->setAssetKey(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId));
       page->setRenderCacheIdentity(PreviewRenderCache::projectAssetKey(cat->projectDir(), assetId), v.id);
       page->mapCanvas()->canvas()->setObjectName(QStringLiteral("imageMapCanvas"));
       page->decorations()->setObjectName(QStringLiteral("imageDecorManager"));

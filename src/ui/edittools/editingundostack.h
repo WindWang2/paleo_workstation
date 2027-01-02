@@ -75,6 +75,6 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoUndoStack : public QObject
     // QPointer (not a raw pointer): QGIS layers routinely die on foreign
     // stacks (project teardown, tests) — reads after that must see nullptr.
     QPointer<QgsVectorLayer> mLayer;        // not owned
-    QUndoStack *mStack = nullptr;           // not owned (mLayer->undoStack())
+    QPointer<QUndoStack> mStack;            // not owned (mLayer->undoStack())
     DirtySwitchPolicy mDirtySwitchPolicy;
 };

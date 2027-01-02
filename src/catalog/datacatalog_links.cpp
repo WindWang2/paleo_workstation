@@ -126,11 +126,14 @@ paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
   m_dirtyLinkOrds.insert(m_links.size() - 1);
   for (int row : demotedRows)
     m_dirtyLinkOrds.insert(row);
+  // F1-2：索引更新先于 save()——commitStore 末尾同步 emit changed()，
+  // changed() 回调里查询 linksForEntity/linksForAsset 必须已见新邻接。
+  // D5.2：纯追加——旧主关联只降标志，邻接键不变。
+  m_idx->linkAdded(m_links.size() - 1, m_links.last());
   QString saveError;
   if (save(&saveError))
   {
-    m_idx->linkAdded(m_links.size() - 1, m_links.last()); // D5.2：纯追加——旧主关联
-    CatalogOp op;                                         // 只降标志，邻接键不变
+    CatalogOp op;
     op.kind = CatalogOp::Kind::AddLink;
     op.link = l; // 重放走同一 addLink（诊断/降级在目标 catalog 上重算）
     recordOp(std::move(op));
@@ -208,9 +211,9 @@ paleo::VoidResult DataCatalog::updateLinkResult(int index, const EntityAssetLink
         m_links[i].isPrimary = false;
         m_dirtyLinkOrds.insert(i);
       }
+  m_idx->linksMutated(m_links); // entity 邻接变化——save 前更新，changed 回调可见
   QString saveError;
   if (save(&saveError)) {
-    m_idx->linksMutated(m_links);
     CatalogOp op; op.kind = CatalogOp::Kind::UpdateLink; op.index = index; op.link = link;
     recordOp(std::move(op));
     return paleo::catalog_detail::catalogOk();
@@ -266,9 +269,9 @@ bool DataCatalog::attachLink(int index, const QString &entityId, QString *error)
       hasExistingPrimary = true;
   l.isPrimary = !hasExistingPrimary;
   m_dirtyLinkOrds.insert(index);
+  m_idx->linksMutated(m_links); // entityId 获值——entity 邻接变化（save 前更新）
   if (save(error))
   {
-    m_idx->linksMutated(m_links); // entityId 获值——entity 邻接变化
     CatalogOp op;
     op.kind = CatalogOp::Kind::AttachLink;
     op.index = index;
@@ -306,9 +309,9 @@ bool DataCatalog::setLinkUnresolved(int index, QString *error)
   l.isPrimary = false;
   l.note.clear();
   m_dirtyLinkOrds.insert(index);
+  m_idx->linksMutated(m_links); // entityId 被清空——entity 邻接变化（save 前更新）
   if (save(error))
   {
-    m_idx->linksMutated(m_links); // entityId 被清空——entity 邻接变化
     CatalogOp op;
     op.kind = CatalogOp::Kind::SetLinkUnresolved;
     op.index = index;

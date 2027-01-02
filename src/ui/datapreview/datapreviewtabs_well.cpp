@@ -6,6 +6,7 @@
 #include "../../domain/deviationsurvey.h" // WellDeviationSurvey（井斜轨迹最小曲率计算）
 #include "../../domain/wellrecords.h"     // WellTopRecord/WellHeadRecord/TimeDepthTable/DeviationTable
 #include "../../qgis/projectmapreference.h" // 底图克隆（well_head 井位预览）
+#include "../../qgis/previewrendercache.h" // F6-6：预览状态记忆按工程隔离
 #include <qgsmapcanvas.h>
 #include <qgslayertree.h>
 #include <qgsproject.h>
@@ -467,11 +468,10 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
         if (matchWell(t.wellName) && t.hasX && t.hasY)
           addMemoryPoint(topsVl, t.x, t.y, t.topName, QStringLiteral("well"));
       stylePointLayer(topsVl, true);
-      auto *mapPage = new PreviewMapPage(holder);
-      mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
-      mapPage->setObjectName(QStringLiteral("topsPreviewPage"));
+      auto *mapPage = new PreviewMapPage(holder); mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
+      mapPage->setObjectName(QStringLiteral("topsPreviewPage")); mapPage->setProfileEnabled(false);
+      mapPage->setAssetKey(PreviewRenderCache::projectAssetKey(m_doc->catalogQuery()->projectDir(), asset.id + QStringLiteral("#tops")));
       mapPage->mapCanvas()->canvas()->setObjectName(QStringLiteral("topsMapCanvas"));
-      mapPage->setProfileEnabled(false);
       mapPage->addMapLayer(topsVl, tr("分层顶点"), absPath);
       auto *labelRow = new QWidget(holder);
       auto *labelLay = new QHBoxLayout(labelRow);
@@ -580,9 +580,9 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
                        (rec && matchWell(r.name)) ? QStringLiteral("highlight")
                          : QStringLiteral("well"), uniqueWellPointId(m_doc->catalogQuery(), r.name));
     stylePointLayer(wellsVl, true);
-    auto *mapPage = new PreviewMapPage(holder);
-    mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
+    auto *mapPage = new PreviewMapPage(holder); mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);
     mapPage->setObjectName(QStringLiteral("wellHeadPreviewPage")); wireWellNavigation(mapPage, wellsVl);
+    mapPage->setAssetKey(PreviewRenderCache::projectAssetKey(m_doc->catalogQuery()->projectDir(), asset.id + QStringLiteral("#wellhead")));
     mapPage->mapCanvas()->canvas()->setObjectName(QStringLiteral("wellHeadMapCanvas"));
     mapPage->setProfileEnabled(false);
     QgsMapCanvas *canvas = mapPage->mapCanvas()->canvas();

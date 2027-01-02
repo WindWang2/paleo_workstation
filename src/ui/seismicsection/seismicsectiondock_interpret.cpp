@@ -227,6 +227,9 @@ void SeismicSectionDockWidget::addFaultFromCanvas(const QVector<QPair<double, do
         paleo::fault::FaultStick stick;
         stick.section = section;
         stick.points = points;
+        // 画布拾取点来自 pixelToTime（TWT ms）；verticalUnit 只是纵轴刻度
+        // 显示切换（深度参考刻度经时深模型换算），不改变拾取坐标域。
+        stick.verticalDomain = paleo::fault::VerticalDomain::TwtMs;
         stick.interpreter = m_pickPanel ? m_pickPanel->currentInterpreter() : QString();
         m_faultController->addStick(stick); // 模型变更经 faultSetChanged 回刷
         return;
@@ -311,15 +314,14 @@ void SeismicSectionDockWidget::refreshFaultStickOverlay() {
     paleo::fault::FaultSectionRef section;
     QVector<SeismicSectionCanvas::FaultStickDisplay> displays;
     if (currentFaultSection(&section)) {
-        const auto expectedDomain = m_canvas->verticalUnit() == SectionVerticalUnit::DepthMeters
-                                        ? paleo::fault::VerticalDomain::Depth
-                                        : paleo::fault::VerticalDomain::TwtMs;
         const QStringList selected = m_faultController->selectedFaultIds();
+        // 不按 UI 轴单位过滤：verticalUnit 只是刻度显示（深度刻度经时深模型
+        // 反投影），TwtMs/Depth 两种域棒都可显示——绘制按棒自身 verticalDomain
+        // 换算（Depth → TWT 再 timeToPixelY）。
         for (const auto &pair : m_faultController->faultSet().sticksForSection(section)) {
-            if (pair.second.verticalDomain != expectedDomain)
-                continue;
             SeismicSectionCanvas::FaultStickDisplay d;
             d.points = pair.second.points;
+            d.verticalDomain = pair.second.verticalDomain;
             d.highlighted = selected.contains(pair.first);
             displays.append(d);
         }

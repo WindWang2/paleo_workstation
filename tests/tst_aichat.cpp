@@ -35,6 +35,7 @@ private slots:
   void streamParserDefersEmptyArgumentsUntilFlush();
   void streamParserEmitsArglessCallAtFlush();
   void streamParserReportsMalformedEvent();
+  void toolCallFromJsonRejectsMalformedArgumentsTypes();
   void configRejectsEmptyEndpointModelAndPlainHttp();
   void configBuildsCompletionsUrl();
   void domainToolsEnumerateWithValidSchemas();
@@ -318,6 +319,42 @@ void TestAiChat::streamParserReportsMalformedEvent() {
               &error);
   QVERIFY2(!error.isEmpty(), "非法事件必须如实报错");
   QVERIFY(deltas.isEmpty());
+}
+
+// F9-7：fromJson 只接受 string/object（省略 = 无参）；null/数字/数组/bool
+// 必须标记畸形，不得改写成 "{}" 伪装成合法无参调用。
+void TestAiChat::toolCallFromJsonRejectsMalformedArgumentsTypes() {
+  auto make = [](const QJsonValue &arguments) {
+    QJsonObject function{
+        {QStringLiteral("name"), QStringLiteral("paleo.clear_well_selection")}};
+    if (!arguments.isUndefined())
+      function.insert(QStringLiteral("arguments"), arguments);
+    const QJsonObject raw{
+        {QStringLiteral("id"), QStringLiteral("c1")},
+        {QStringLiteral("type"), QStringLiteral("function")},
+        {QStringLiteral("function"), function}};
+    return ChatToolCall::fromJson(raw);
+  };
+  for (const QJsonValue &bad : {QJsonValue(QJsonValue::Null), QJsonValue(7.0),
+                                QJsonValue(QJsonArray{1, 2}), QJsonValue(true)}) {
+    const ChatToolCall call = make(bad);
+    QVERIFY2(call.argumentsMalformed, "非 string/object 必须标记畸形");
+    QVERIFY(!call.hasValidArguments());
+    QVERIFY(call.argumentsJson != QStringLiteral("{}"));
+  }
+  const ChatToolCall fromString = make(QStringLiteral("{\"a\":1}"));
+  QVERIFY(!fromString.argumentsMalformed);
+  QVERIFY(fromString.hasValidArguments());
+  QCOMPARE(fromString.argumentsJson, QStringLiteral("{\"a\":1}"));
+  const ChatToolCall fromObject =
+      make(QJsonValue(QJsonObject{{QStringLiteral("a"), 1}}));
+  QVERIFY(!fromObject.argumentsMalformed);
+  QVERIFY(fromObject.hasValidArguments());
+  QCOMPARE(fromObject.argumentsJson, QStringLiteral("{\"a\":1}"));
+  const ChatToolCall omitted = make(QJsonValue(QJsonValue::Undefined));
+  QVERIFY(!omitted.argumentsMalformed);
+  QVERIFY(omitted.hasValidArguments());
+  QVERIFY(omitted.argumentsJson.isEmpty());
 }
 
 void TestAiChat::configRejectsEmptyEndpointModelAndPlainHttp() {

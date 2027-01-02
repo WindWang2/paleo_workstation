@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QSharedPointer>
 #include <QString>
@@ -29,7 +30,9 @@ class QgsRasterLayer;
 // 最近邻与双线性插值两档（D7.4）。
 struct PreviewIdentifyResult
 {
-  QgsMapLayer *layer = nullptr;
+  // 弱引用：底图替换/图层销毁后自动置空，避免识别结果持有悬垂裸指针
+  // （F6-1：切换/移除矢量底图后点「定位闪烁」会 UAF）。
+  QPointer<QgsMapLayer> layer;
   QString layerName;
 
   // 矢量命中

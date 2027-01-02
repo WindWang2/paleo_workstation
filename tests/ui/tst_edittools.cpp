@@ -158,6 +158,7 @@ class TestEditTools : public QObject
     void toolbarSelectionIsReadOnlyAndToolsFollowCanvas();
     void toolbarGeometryAndReadOnlyGates();
     void toolbarRemovedLayerClearsTarget();
+    void toolbarDestroyingUnrelatedLayerKeepsActiveTool();
     void toolbarStartStopSignalsAndStateRendering();
     void toolbarComboFilterAndProjectRefresh();
     void toolbarEditToolActionAutoStartsSession();
@@ -1392,6 +1393,39 @@ void TestEditTools::toolbarRemovedLayerClearsTarget()
   QVERIFY(!bar.actionSave()->isEnabled());
   QVERIFY(!bar.actionAddFeature()->isEnabled());
   QVERIFY(!canvas.mapTool());
+}
+
+void TestEditTools::toolbarDestroyingUnrelatedLayerKeepsActiveTool()
+{
+  QgsMapCanvas canvas;
+  configureCanvas( canvas );
+  auto *active = new QgsVectorLayer( QStringLiteral( "Point?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "活动编辑层" ), QStringLiteral( "memory" ) );
+  auto *other = new QgsVectorLayer( QStringLiteral( "Point?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "旁观层" ), QStringLiteral( "memory" ) );
+  QVERIFY( active->isValid() && other->isValid() );
+  PaleoEditingToolbar bar( &canvas );
+  bar.setLayers( { active, other } );
+  bar.setCurrentLayer( active );
+  bar.actionAddPoint()->trigger();
+  QVERIFY( bar.isEditing() );
+  QVERIFY( canvas.mapTool() != nullptr );
+
+  // 重跑 setLayers（refreshFromProject 场景）后仍须保持会话/工具接线有效。
+  bar.setLayers( { active, other } );
+  QVERIFY( bar.isEditing() );
+  QVERIFY( canvas.mapTool() != nullptr );
+
+  // 销毁无关图层不得取消另一图层上的活动工具或编辑会话。
+  delete other;
+  QVERIFY( bar.isEditing() );
+  QVERIFY( bar.currentLayer() == active );
+  QVERIFY( canvas.mapTool() != nullptr );
+
+  // 销毁活动编辑层本身：工具与会话目标必须清理。
+  delete active;
+  QVERIFY( !bar.isEditing() );
+  QVERIFY( !bar.currentLayer() );
+  QVERIFY( canvas.mapTool() == nullptr );
+  QVERIFY( !bar.actionSave()->isEnabled() );
 }
 
 void TestEditTools::toolbarStartStopSignalsAndStateRendering()

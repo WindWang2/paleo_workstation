@@ -42,7 +42,7 @@ bool ChatToolCall::argumentsWithinBudget() const {
 }
 
 bool ChatToolCall::hasValidArguments() const {
-  if (!argumentsWithinBudget())
+  if (argumentsMalformed || !argumentsWithinBudget())
     return false;
   if (argumentsJson.trimmed().isEmpty())
     return true; // 无参工具：协议允许省略 arguments
@@ -71,11 +71,21 @@ ChatToolCall ChatToolCall::fromJson(const QJsonObject &object) {
     object.value(QStringLiteral("function")).toObject();
   call.name = function.value(QStringLiteral("name")).toString();
   const QJsonValue arguments = function.value(QStringLiteral("arguments"));
-  call.argumentsJson = arguments.isString()
-                         ? arguments.toString()
-                         : QString::fromUtf8(
-                             QJsonDocument(arguments.toVariant().toJsonObject())
-                               .toJson(QJsonDocument::Compact));
+  if (arguments.isUndefined()) {
+    // 省略 arguments = 无参调用（与流式空实参同口径）。
+    call.argumentsJson = QString();
+  } else if (arguments.isString()) {
+    call.argumentsJson = arguments.toString();
+  } else if (arguments.isObject()) {
+    // 读侧历史容错形态（档案校验白名单同口径）：object 原文按紧凑 JSON 保存。
+    call.argumentsJson =
+      QString::fromUtf8(QJsonDocument(arguments.toObject())
+                          .toJson(QJsonDocument::Compact));
+  } else {
+    // null/数字/数组/bool：非协议合法形态，标记畸形——绝不改写成 "{}"
+    // 伪装成合法无参调用（F9-7）。
+    call.argumentsMalformed = true;
+  }
   return call;
 }
 

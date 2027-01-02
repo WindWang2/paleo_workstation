@@ -18,6 +18,7 @@
 #include "io/sattrio.h"
 #include "services/paleotaskservice.h"
 #include "services/seismictaskservice.h"
+#include "services/seismictaskservice_internal.h"
 
 using seismic::SeismicTaskService;
 
@@ -406,6 +407,55 @@ private slots:
     QVERIFY(out.result.error.contains(QStringLiteral("取消")));
   }
 
+  // F5-8：work 抛出异常（runTaskBody 捕获 → applyFinish(error)）时 result->error
+  // 仍为空，finished 回调必须回填 task->errorText()，不得把空失败文案交给 UI。
+  void failedHandlerFallsBackToTaskError()
+  {
+    seismic::SeismicTaskService svc;
+    auto *tasks = new PaleoTaskService(nullptr, &svc);
+    svc.setTaskService(tasks);
+    const auto params = seismic::SeismicTaskService::SeismicAttrParams{};
+
+    RunOutcome out;
+    PaleoTask *task = svc.startAttributeSlice(
+        cancelVol_, seismic::SeismicTaskService::SeismicAttrKind::Envelope,
+        params, seismic::SgySliceType::Inline, 10,
+        [&out](bool ok, const seismic::SeismicTaskService::SeismicAttrResult &r)
+        {
+          out.finished = true;
+          out.ok = ok;
+          out.result = r;
+        });
+    QVERIFY(task);
+    QCOMPARE(task->state(), PaleoTask::State::Running);
+    // 与 runTaskBody 异常收尾同径：queueTaskFinish(task, error) → applyFinish(error)。
+    QVERIFY(QMetaObject::invokeMethod(task, "applyFinish", Qt::DirectConnection,
+                                      Q_ARG(QString, QStringLiteral("模拟内核异常"))));
+    QVERIFY(out.finished && !out.ok);
+    QCOMPARE(out.result.error, QStringLiteral("模拟内核异常"));
+    QVERIFY(tasks->shutdown(60000, true));
+    QCoreApplication::processEvents();
+  }
+
+  // F5-8：统一失败结果回填（withTaskError）——空 error 取任务 errorText，
+  // 显式 error 不被覆盖。
+  void withTaskErrorFillsEmptyError()
+  {
+    PaleoTask *task = PaleoTask::forTesting(QStringLiteral("attr-error"));
+    QVERIFY(QMetaObject::invokeMethod(task, "applyFinish", Qt::DirectConnection,
+                                      Q_ARG(QString, QStringLiteral("异常原因"))));
+    QCOMPARE(task->state(), PaleoTask::State::Failed);
+    QCOMPARE(task->errorText(), QStringLiteral("异常原因"));
+
+    seismic::SeismicTaskService::SeismicAttrResult empty;
+    QCOMPARE(seismic::withTaskError(empty, task).error, QStringLiteral("异常原因"));
+    QCOMPARE(seismic::withTaskError(empty, nullptr).error, QString());
+
+    seismic::SeismicTaskService::SeismicAttrResult explicitErr;
+    explicitErr.error = QStringLiteral("显式失败");
+    QCOMPARE(seismic::withTaskError(explicitErr, task).error, QStringLiteral("显式失败"));
+  }
+
   void registerSattrAssetRoundtrip()
   {
     seismic::SeismicTaskService svc;
@@ -541,6 +591,60 @@ private slots:
         &catalog, seismicAsset.id, rawVersion.id, out.result, params, sineSgy_, outDir, &err);
     QCOMPARE(backToFirst, path);
     QCOMPARE(catalog.versionsForAsset(derived.assetId).size(), 3);
+
+    // F5-2：同路径同参数但源版本变化（新 RAW 版本）不得复用旧源版本的产物。
+    CatalogVersion rawVersion2 = rawVersion;
+    rawVersion2.id = QStringLiteral("rawver_attrsvc_2");
+    rawVersion2.versionNumber = 2;
+    QVERIFY(catalog.addVersion(rawVersion2, &err));
+    const QString pathV2 = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, seismicAsset.id, rawVersion2.id, out.result, params, sineSgy_, outDir, &err);
+    QVERIFY2(!pathV2.isEmpty() && pathV2 != path, qPrintable(err));
+    const CatalogVersion derivedV2 = catalog.currentVersion(derived.assetId);
+    QCOMPARE(derivedV2.parentVersionIds, QStringList{rawVersion2.id});
+    QCOMPARE(catalog.versionsForAsset(derived.assetId).size(), 4);
+    // 同一新源版本同参数再登记：仍幂等复用，不新增版本。
+    QCOMPARE(SeismicTaskService::registerAttributeSliceAsset(
+                 &catalog, seismicAsset.id, rawVersion2.id, out.result, params, sineSgy_, outDir, &err),
+             pathV2);
+    QCOMPARE(catalog.versionsForAsset(derived.assetId).size(), 4);
+
+    // F5-2：源文件内容/大小变化（同路径同版本同参数）同样不得复用旧产物。
+    const QString fpSource = tempDir_.filePath(QStringLiteral("fp_source.sgy"));
+    {
+      QFile f(fpSource);
+      QVERIFY(f.open(QIODevice::WriteOnly));
+      QCOMPARE(f.write("aaaa", 4), qint64(4));
+    }
+    CatalogAsset fpAsset;
+    fpAsset.id = QStringLiteral("seis_attrsvc_fp");
+    fpAsset.type = QStringLiteral("seismic");
+    fpAsset.format = QStringLiteral("sgy");
+    fpAsset.displayName = QStringLiteral("fp.sgy");
+    QVERIFY(catalog.addAsset(fpAsset, &err));
+    CatalogVersion fpVer;
+    fpVer.id = QStringLiteral("rawver_fp_1");
+    fpVer.assetId = fpAsset.id;
+    fpVer.stage = QStringLiteral("RAW");
+    fpVer.versionNumber = 1;
+    fpVer.managed = false;
+    fpVer.path = fpSource;
+    fpVer.fileName = QStringLiteral("fp_source.sgy");
+    QVERIFY(catalog.addVersion(fpVer, &err));
+    const QString fpOutDir = tempDir_.filePath(QStringLiteral("attributes_fp"));
+    const QString fpPath1 = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, fpAsset.id, fpVer.id, out.result, params, fpSource, fpOutDir, &err);
+    QVERIFY2(!fpPath1.isEmpty(), qPrintable(err));
+    {
+      QFile f(fpSource);
+      QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+      QCOMPARE(f.write("bbbbbbbb", 8), qint64(8));
+    }
+    const QString fpPath2 = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, fpAsset.id, fpVer.id, out.result, params, fpSource, fpOutDir, &err);
+    QVERIFY2(!fpPath2.isEmpty() && fpPath2 != fpPath1, qPrintable(err));
+    QCOMPARE(catalog.versionsForAsset(
+                 QStringLiteral("seis_attr_seis_attrsvc_fp_envelope_il_11")).size(), 2);
   }
 };
 

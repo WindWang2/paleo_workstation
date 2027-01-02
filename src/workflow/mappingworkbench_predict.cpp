@@ -81,6 +81,8 @@ void MappingWorkbench::beginPredictionTask(const QString &title) {
   if (!m_taskSvc)
     return;
   auto *task = m_taskSvc->beginExternal(title);
+  if (!task)
+    return; // 观察者可在 taskAdded 内同步销毁任务：无任务行仍继续预测，不得解引用空指针
   m_ps->task() = task;
   task->setNavigationContext({{"catalog_path", m_catalog ? m_catalog->catalogPath() : QString()},
       {"graph_focus", m_ps->session().request.sourceVersionIds.isEmpty() ? QString() : QStringLiteral("version:") + m_ps->session().request.sourceVersionIds.first()},

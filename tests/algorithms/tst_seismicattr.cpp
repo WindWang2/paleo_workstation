@@ -88,6 +88,8 @@ private slots:
   // 道距加权：各向异性道距（IL 100m / XL 25m）渐变体上两档结果有差异；
   // 同波形体两档都 =1（S=1 与权重无关）；道距缺失 → 全 NaN（不静默降级）。
   void coherenceWeightedInverseDistance();
+  // F5-7：相干内核协作取消谓词（每 (il, xl) 计算前查询，命中即提前返回）。
+  void coherenceCancellationStopsKernel();
 
   // ---- 甜点 / NaN 道 -------------------------------------------------------
   void sweetnessHandComputed();
@@ -504,6 +506,39 @@ void TestSeismicAttr::coherenceWeightedInverseDistance()
                              CoherenceWeightMode::InverseDistance, iw.data());
   QVERIFY(std::isnan(iw[std::size_t((1 * nXl + 2) * nS + nS / 2)]));
   QVERIFY(std::isnan(iw[0]));
+}
+
+// F5-7：相干内核协作取消——cancelled 谓词在 (il, xl) 计算前查询，返回 true 即
+// 提前返回：未算出的输出位保持 NaN，已算出的位保留（调用方按取消丢弃结果）。
+void TestSeismicAttr::coherenceCancellationStopsKernel()
+{
+  const int nIl = 5, nXl = 5, nS = 32;
+  std::vector<float> vol(std::size_t(nIl * nXl * nS), 1.0f);
+  const auto at = [&](const std::vector<float> &out, int il, int xl, int s)
+  { return out[std::size_t((il * nXl + xl) * nS + s)]; };
+
+  // 立即取消：一次查询即返回，全部输出保持 NaN（不得跑完整核）。
+  std::vector<float> out(std::size_t(vol.size()), 7.0f);
+  int calls = 0;
+  semblanceCoherenceWeighted(vol.data(), nIl, nXl, nS, 1, 1, 2, 1.0, 1.0,
+                             CoherenceWeightMode::Equal, out.data(), {},
+                             [&calls] { return ++calls > 0; });
+  QCOMPARE(calls, 1);
+  for (float v : out)
+    QVERIFY(std::isnan(v));
+
+  // 中途取消：查询序 il=1 入口(1) → xl=1(2) → xl=2(3 取消) → 返回；
+  // 已算出的 (il=1, xl=1) 保留，其余内部位保持 NaN。
+  std::fill(out.begin(), out.end(), 7.0f);
+  calls = 0;
+  semblanceCoherenceWeighted(vol.data(), nIl, nXl, nS, 1, 1, 2, 1.0, 1.0,
+                             CoherenceWeightMode::Equal, out.data(), {},
+                             [&calls] { return ++calls >= 3; });
+  QCOMPARE(calls, 3);
+  QVERIFY(at(out, 1, 1, 16) > 0.99f);
+  QVERIFY(std::isnan(at(out, 1, 2, 16)));
+  QVERIFY(std::isnan(at(out, 2, 1, 16)));
+  QVERIFY(std::isnan(at(out, 0, 2, 16)));
 }
 
 void TestSeismicAttr::sweetnessHandComputed()

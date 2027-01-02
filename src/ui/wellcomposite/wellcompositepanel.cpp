@@ -48,6 +48,12 @@ WellCompositePanel::~WellCompositePanel()
 
 void WellCompositePanel::openCurveConfigDialog()
 {
+  if (readOnlyActive())
+  {
+    if (m_lblStatus)
+      m_lblStatus->setText(readOnlyMessage());
+    return;
+  }
   CurveConfigDialog dlg(m_canvas, this);
   dlg.setCurvePool(TrackOps::combinedCurvePool(m_data.continuousCurves, m_data.discreteCurves));
   dlg.exec();
@@ -109,14 +115,16 @@ void WellCompositePanel::setSourceDataPath(const QString &path)
   m_store = std::make_unique<WellCompositeStore>(path);
   if (!m_store->load())
   {
-    if (agentSidecarReadOnlyPolicy())
+    if (readOnlyActive() || agentSidecarReadOnlyPolicy())
     {
-      // K2：助手只读打开的面板——坏 sidecar 只报告：不做 .corrupt 备份、不覆盖、
-      // 不修复/迁移；后续持久化如实失败（persistSidecar 拦截），不回落空库覆盖。
-      agentNoteSidecarUntouched();
+      // K2/F7-1：只读打开（工程只读或助手只读策略）——坏 sidecar 只报告：
+      // 不做 .corrupt 备份、不覆盖、不修复/迁移；后续持久化如实失败
+      //（persistSidecar 拦截），不回落空库覆盖。
+      if (agentSidecarReadOnlyPolicy())
+        agentNoteSidecarUntouched();
       PaleoNotify::warning(
           this, tr("井组合附属数据损坏"),
-          tr("无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/"
+          tr("无法读取 %1；本次为只读打开，未备份也未修复。钉注/书签/地层指派/"
              "曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。")
               .arg(QDir::toNativeSeparators(m_store->sidecarPath())));
     }

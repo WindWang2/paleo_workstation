@@ -176,6 +176,11 @@ public:
   // ---- D3.x 编辑模式面（D3.14 工具条随 editMode 显隐） ----
   void setEditMode(bool on);
   bool editMode() const;
+  // F7-1：工程只读态（WellCompositeView::setReadOnly 下发 / EditSession 只读）——
+  // 拒绝钉注、书签、曲线覆盖层等附属 sidecar 写入并刷新相关控件可用态。
+  void setReadOnly(bool readOnly, const QString &reason = QString());
+  bool isReadOnly() const { return m_readOnly; }
+  QString readOnlyReason() const { return m_readOnlyReason; }
   // 外部解释工作流拥有界线与撤销栈；预览组件只提供绘制和深度手势。
   void setBoundaryAnnotationMode(bool on, bool editable = true);
   EditSession *editSession() const { return m_editSession.get(); }
@@ -311,6 +316,10 @@ private:
   void saveSidecar();
   // 持久化 sidecar 并如实上报失败（返回是否落盘成功；无 store 返回 false）
   bool persistSidecar();
+  // F7-1：面板只读或编辑会话只读（任一成立即拒绝附属 sidecar 写入）。
+  bool readOnlyActive() const;
+  QString readOnlyMessage() const;
+  void refreshReadOnlyControls();
 
   // D3.6 指派应用（编辑会话内；分层名未识别时由用户显式指派）
   void applyStratAssignments(QVector<FormationInterval> *formations) const;
@@ -324,6 +333,8 @@ private:
   bool m_depthFeet = false;   // D6.3
   double m_gapThresholdM = 0.0; // D2.12
   bool m_highContrast = false; // D7.4
+  bool m_readOnly = false;     // F7-1：工程只读态（拒绝 sidecar 写入）
+  QString m_readOnlyReason;
   DepthTransform m_depthTransform; // D1：井斜/时深装配（壳喂）
 
   QList<DepthBookmark> m_bookmarks;

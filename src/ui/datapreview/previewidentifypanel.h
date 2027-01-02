@@ -27,6 +27,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewIdentifyPanel : public QWidget
     explicit PreviewIdentifyPanel( QWidget *parent = nullptr );
 
     void setResults( const QVector<PreviewIdentifyResult> &results );
+    // 图层移除/销毁后剔除该层的识别结果（layer == nullptr 清空全部），
+    // 防止结果面板继续展示并闪烁已不在画布上的图层。
+    void dropResultsForLayer( QgsMapLayer *layer );
     // 供测试注入文件对话框目标（不弹窗）。空路径恢复弹窗。
     void setExportTargetForTesting( const QString &csvPath );
     int resultCount() const { return m_results.size(); }

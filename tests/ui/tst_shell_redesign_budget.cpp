@@ -5,6 +5,8 @@
 #include <QApplication>
 #include <QDir>
 #include <QDockWidget>
+#include <QLabel>
+#include <QMenu>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QStackedWidget>
@@ -41,6 +43,7 @@
 #include "ui/workspace/stratigraphycorrview.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/workspace/workspacestatusbar.h"
 #include "ui/workspacedockdocuments.h"
 #include "workflow/commanddispatcher.h"
 
@@ -462,6 +465,43 @@ private slots:
     auto *outline = win.findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost"));
     QVERIFY(outline && outline->isCompositePaneContext());
 
+    // 状态栏只跟随聚焦窗格：非活跃 Map2D 窗格的读数不得覆盖当前视图读数；
+    // 井视图隐藏的读数标签在同频道 MD 联动事件到来时应重新显示。
+    auto *statusCtrl = win.findChild<WorkspaceStatusBarController *>();
+    QVERIFY(statusCtrl);
+    comp->focusPane(QStringLiteral("joint-section"));
+    QCoreApplication::processEvents();
+    QCOMPARE(statusCtrl->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection));
+    auto *mapPane = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("joint-map")));
+    QVERIFY(mapPane);
+    paleo::workspace::ViewLinkageEvent remoteCursor;
+    remoteCursor.kind = paleo::workspace::LinkageEventKind::SpatialCursor;
+    remoteCursor.channel = paleo::workspace::LinkageChannel::A;
+    remoteCursor.originViewId = QStringLiteral("peer-map-status");
+    remoteCursor.cursorVisible = true;
+    remoteCursor.worldX = 765432.0;
+    remoteCursor.worldY = 123456.0;
+    mapPane->onLinkageEvent(remoteCursor);
+    QVERIFY(!statusCtrl->viewMetricsLabel()->text().contains(QStringLiteral("765432")));
+
+    comp->focusPane(QStringLiteral("joint-well"));
+    QCoreApplication::processEvents();
+    QCOMPARE(statusCtrl->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellComposite));
+    QVERIFY(statusCtrl->viewMetricsLabel()->isHidden());
+    paleo::workspace::ViewLinkageEvent mdEvent;
+    mdEvent.kind = paleo::workspace::LinkageEventKind::SpatialCursor;
+    mdEvent.channel = paleo::workspace::LinkageChannel::A;
+    mdEvent.originViewId = QStringLiteral("peer-well-status");
+    mdEvent.hasMdMeters = true;
+    mdEvent.mdMeters = 1234.5;
+    statusCtrl->updateFromLinkageEvent(mdEvent);
+    QVERIFY(!statusCtrl->viewMetricsLabel()->isHidden());
+    QVERIFY(statusCtrl->viewMetricsLabel()->text().contains(QStringLiteral("MD 1234.50 m")));
+    comp->focusPane(leafIds.at(1));
+    QCoreApplication::processEvents();
+
     // Show inspector and left nav cleanly for rich composite screenshots
     navBtn->click();
     win.openWorkspaceInspector();
@@ -533,6 +573,16 @@ private slots:
     sel.selectedIds = {QStringLiteral("A1")};
     view.onLinkageEvent(sel);
     QCOMPARE(view.tableWidget()->selectionModel()->selectedRows().size(), 1);
+
+    // 多选回放：远端多个 ID 必须同时保留选中，不能被逐行 selectRow 清成最后一行。
+    paleo::workspace::ViewLinkageEvent multi;
+    multi.kind = paleo::workspace::LinkageEventKind::SelectionSync;
+    multi.channel = paleo::workspace::LinkageChannel::A;
+    multi.originViewId = QStringLiteral("peer-map");
+    multi.selectionDomain = QStringLiteral("wellpanel");
+    multi.selectedIds = {QStringLiteral("A1"), QStringLiteral("A2")};
+    view.onLinkageEvent(multi);
+    QCOMPARE(view.tableWidget()->selectionModel()->selectedRows().size(), 2);
     const QVariantMap st = view.saveViewState();
     QVERIFY(view.restoreViewState(st).hasValue());
   }
@@ -676,6 +726,19 @@ private slots:
     const int afterPresetsActions = titleBar.findChildren<QAction *>().size();
     titleBar.rebuildCommands(bridge);
     QCOMPARE(titleBar.findChildren<QAction *>().size(), afterPresetsActions);
+
+    // F8-8: 工程菜单底图镜像子菜单随重建回收，不得每次 rebuild 遗留一个 QMenu。
+    {
+      QMenu basemapSource;
+      basemapSource.addAction(QStringLiteral("OSM"));
+      titleBar.setOnlineBasemapMenu(&basemapSource);
+      titleBar.rebuildCommands(bridge);
+      const int menusAfterBasemap = titleBar.findChildren<QMenu *>().size();
+      QVERIFY(menusAfterBasemap > 2);
+      titleBar.rebuildCommands(bridge);
+      titleBar.rebuildCommands(bridge);
+      QCOMPARE(titleBar.findChildren<QMenu *>().size(), menusAfterBasemap);
+    }
 
     // L4-03: syncCommandActionState restores original tooltip when re-enabled.
     QAction tipAct(QStringLiteral("Test"));

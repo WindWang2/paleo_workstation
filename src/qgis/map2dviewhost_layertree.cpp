@@ -346,6 +346,12 @@ private:
       QObject::disconnect(m_visConn);
       m_visConn = {};
     }
+    // 旧根的 destroyed 连接必须随重建断开：否则旧镜像析构会在新模型
+    // 绑定之后把视图模型摘掉（切换主题后独立图层树空白）。
+    if (m_rootDestroyedConn) {
+      QObject::disconnect(m_rootDestroyedConn);
+      m_rootDestroyedConn = {};
+    }
     std::unique_ptr<QgsLayerTreeModel> oldModel = std::move(m_model);
     std::unique_ptr<QgsLayerTree> oldMirror = std::move(m_mirror);
 
@@ -399,10 +405,12 @@ private:
     // 崩溃。根（或镜像）一死立即摘模型：节点虽已在树根析构里先行销毁，但
     // destroyed() 仍在同一线程同步发射，定时器没有插入窗口，摘绑后视图不再
     // 查询模型，崩溃路径封闭。
-    QObject::connect(targetRoot, &QObject::destroyed, m_view, [view = QPointer<QgsLayerTreeView>(m_view)] {
-      if (view)
-        view->QAbstractItemView::setModel(nullptr);
-    });
+    m_rootDestroyedConn = QObject::connect(
+        targetRoot, &QObject::destroyed, m_view,
+        [view = QPointer<QgsLayerTreeView>(m_view), model = QPointer<QgsLayerTreeModel>(m_model.get())] {
+          if (view && view->model() == model.data())
+            view->QAbstractItemView::setModel(nullptr);
+        });
 
     const QString lockedTip = tr("独立组合模式下仅调整图层显隐；切回「跟随主树」可管理组与顺序");
     for (QAction *a : {m_addGroupAct, m_removeAct, m_moveUpAct, m_moveDownAct}) {
@@ -530,7 +538,7 @@ private:
         {}, [this] {
           if (m_host)
             m_host->notifyLiveStylingRequested();
-        });
+        }, m_projectSvc ? m_projectSvc->editingService() : nullptr);
     menu.addSeparator();
     auto *exp = menu.addAction(tr("展开全部"));
     connect(exp, &QAction::triggered, m_view, &QgsLayerTreeView::expandAllNodes);
@@ -555,6 +563,7 @@ private:
   QLabel *m_opacityVal = nullptr;
   QComboBox *m_blendCombo = nullptr;
   QMetaObject::Connection m_visConn;
+  QMetaObject::Connection m_rootDestroyedConn;
   bool m_syncingTheme = false;
   bool m_syncingStyle = false;
 };

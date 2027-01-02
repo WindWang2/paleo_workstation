@@ -192,7 +192,12 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
 {
   auto *chart = new WellComposite::WellCompositePanel(host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   configureWellCompositePanel(chart);
-  chart->setProjectName(catalogProjectDir(m_doc ? m_doc->catalogQuery() : CatalogQuery()));
+  // F7-1：只读工程下预览面板同样持有只读态——loadWellData(abs) 建的 sidecar
+  // store 不得被钉注/书签等手势写入。
+  const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
+  if (catalog && catalog->refusesWrites())
+    chart->setReadOnly(true, tr("当前工程为只读状态"));
+  chart->setProjectName(catalogProjectDir(catalog));
   chart->setObjectName("wellCompositePanel");
   auto *hint = new QLabel(tr("正在后台读取井道图与数据列表…"), host);
   hint->setWordWrap(true);
@@ -243,7 +248,6 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
       stack->insertWidget(0, failure); stack->setCurrentIndex(selected);
     }
   });
-  const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
   const auto version = catalog ? catalog->currentVersion(assetId) : CatalogVersion{};
   const auto chosen = m_chosenVersionOfAsset.value(assetId);
   const qlonglong modelSource = (chosen.isEmpty() || chosen == version.id) && version.stage == "RAW"
@@ -287,7 +291,10 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
 
   auto *chart = new WellComposite::WellCompositePanel(page, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   configureWellCompositePanel(chart);
-  const QString project = catalogProjectDir(m_doc->catalogQuery());
+  const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
+  if (catalog && catalog->refusesWrites())
+    chart->setReadOnly(true, tr("当前工程为只读状态"));
+  const QString project = catalogProjectDir(catalog);
   chart->setProjectName(project);
   auto *hint = new QLabel(tr("正在后台从数据基座读取 %1 的井道图…").arg(title), page);
   hint->setWordWrap(true);

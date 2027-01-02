@@ -78,16 +78,14 @@ void DataListPanel::editAssociationForSelection() {
   buttons->button(QDialogButtonBox::Save)->setText(tr("保存关联"));
   buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
   dialog->addFooterWidget(buttons);
-  const auto updateRoles = [cat, target, role, source, links] {
+  const auto updateRoles = [cat, target, role](const QString &preferredRole, bool allowFallbackFirst) {
     if (!cat) return;
-    const auto previous = role->currentData().toString();
     role->clear();
     for (const auto &entry : cat->roleRegistry().forEntity(cat->entityById(target->currentData().toString()).entityType))
       role->addItem(entry.display, entry.role);
-    QString preferred = previous;
-    const int row = source->currentIndex() < 0 ? -1 : source->currentData().toInt();
-    if (preferred.isEmpty() && row >= 0 && row < links.size()) preferred = links[row].role;
-    role->setCurrentIndex(qMax(0, role->findData(preferred)));
+    int index = preferredRole.isEmpty() ? -1 : role->findData(preferredRole);
+    if (index < 0 && allowFallbackFirst && role->count() > 0) index = 0;
+    role->setCurrentIndex(index);
   };
   const auto update = [cat, target, role, operation, source, primary, hint, buttons] {
     const bool changeExisting = operation->currentIndex() == 2;
@@ -113,19 +111,26 @@ void DataListPanel::editAssociationForSelection() {
       why = tr("请从列表中选择井或地震测区");
     else if (role->count() <= 0)
       why = tr("所选对象没有可用的资料用途");
+    else if (role->currentIndex() < 0)
+      why = tr("请选择与目标对象匹配的资料用途");
     else if (changeExisting && source->count() <= 0)
       why = tr("此文件还没有可更改的原关联");
     save->setEnabled(why.isEmpty());
     save->setToolTip(why.isEmpty() ? tr("保存这条资料归属") : why);
   };
-  connect(target, &QComboBox::currentIndexChanged, dialog, [updateRoles, update] { updateRoles(); update(); });
+  connect(target, &QComboBox::currentIndexChanged, dialog, [role, updateRoles, update] {
+    updateRoles(role->currentData().toString(), false);
+    update();
+  });
   connect(target, &QComboBox::editTextChanged, dialog, [update] { update(); });
   connect(operation, &QComboBox::currentIndexChanged, dialog, [update] { update(); });
   connect(source, &QComboBox::currentIndexChanged, dialog, [source, target, primary, links, updateRoles, update] {
     const int row = source->currentIndex() < 0 ? -1 : source->currentData().toInt();
     if (row < 0 || row >= links.size()) return;
     target->setCurrentIndex(qMax(0, target->findData(links[row].entityId)));
-    primary->setChecked(links[row].isPrimary); updateRoles(); update();
+    primary->setChecked(links[row].isPrimary);
+    updateRoles(links[row].role, false);
+    update();
   });
   connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
   connect(buttons, &QDialogButtonBox::accepted, dialog,
@@ -150,5 +155,8 @@ void DataListPanel::editAssociationForSelection() {
     target->setCurrentIndex(qMax(0, target->findData(link.entityId)));
     primary->setChecked(link.isPrimary);
   }
-  updateRoles(); update(); dialog->setPreferredSize(560, 400); dialog->show();
+  const int initialRow = source->currentIndex() < 0 ? -1 : source->currentData().toInt();
+  const QString initialRole = initialRow >= 0 && initialRow < links.size() ? links[initialRow].role : QString();
+  updateRoles(initialRole, true);
+  update(); dialog->setPreferredSize(560, 400); dialog->show();
 }

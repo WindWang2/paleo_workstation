@@ -22,6 +22,110 @@ namespace {
 constexpr quint32 kDockLayoutMagic = 0x50444C33u; // "PDL3"
 constexpr quint32 kDockLayoutVersion = 1u;
 constexpr quint32 kNativeDockLayoutVersion = 2u;
+// 布局负载的合理性上限：超出即视为损坏，避免按声明长度分配内存。
+constexpr quint32 kMaxDockLayoutStringListCount = 4096u;
+constexpr qint64 kMaxDockLayoutFieldBytes = qint64(64) * 1024 * 1024;
+constexpr quint32 kDataStreamNullSize = 0xffffffffu;
+constexpr quint32 kDataStreamExtendedSize = 0xfffffffeu;
+
+// 读取 QDataStream 的尺寸字段（与 Qt 6 的 readQSizeType 线格式一致）。
+// 扩展长度（>= 4GiB）对本负载不合理，直接拒绝；allowNull 时 0xffffffff 表示 null。
+bool readBoundedSizeField(QDataStream &in, qint64 &size, bool allowNull)
+{
+  quint32 raw = 0;
+  in >> raw;
+  if (in.status() != QDataStream::Ok)
+    return false;
+  if (raw == kDataStreamNullSize) {
+    if (!allowNull)
+      return false;
+    size = -1;
+    return true;
+  }
+  if (raw == kDataStreamExtendedSize)
+    return false;
+  size = qint64(raw);
+  return true;
+}
+
+// 以下读取器在分配前先按剩余字节数校验声明长度，不走会先大分配再失败的
+// QDataStream 标准 operator>> 路径。
+bool readBoundedString(QDataStream &in, QString &out)
+{
+  out.clear();
+  qint64 byteLength = 0;
+  if (!readBoundedSizeField(in, byteLength, true))
+    return false;
+  if (byteLength == -1)
+    return true; // null QString
+  if (byteLength < 0 || (byteLength & 1) != 0 || byteLength > kMaxDockLayoutFieldBytes)
+    return false;
+  QIODevice *dev = in.device();
+  if (!dev || byteLength > dev->bytesAvailable())
+    return false;
+  const qsizetype charCount = qsizetype(byteLength / 2);
+  if (charCount == 0)
+    return true;
+  out.resize(charCount);
+  QChar *dst = out.data();
+  for (qsizetype i = 0; i < charCount; ++i) {
+    quint16 unit = 0;
+    in >> unit;
+    if (in.status() != QDataStream::Ok) {
+      out.clear();
+      return false;
+    }
+    dst[i] = QChar(unit);
+  }
+  return true;
+}
+
+bool readBoundedByteArray(QDataStream &in, QByteArray &out)
+{
+  out.clear();
+  qint64 length = 0;
+  if (!readBoundedSizeField(in, length, true))
+    return false;
+  if (length == -1)
+    return true; // null QByteArray
+  if (length < 0 || length > kMaxDockLayoutFieldBytes)
+    return false;
+  QIODevice *dev = in.device();
+  if (!dev || length > dev->bytesAvailable())
+    return false;
+  if (length == 0)
+    return true;
+  out.resize(qsizetype(length));
+  if (in.readRawData(out.data(), int(length)) != int(length)) {
+    out.clear();
+    return false;
+  }
+  return true;
+}
+
+bool readBoundedStringList(QDataStream &in, QStringList &out)
+{
+  out.clear();
+  qint64 count = 0;
+  if (!readBoundedSizeField(in, count, false))
+    return false;
+  if (count < 0 || count > qint64(kMaxDockLayoutStringListCount))
+    return false;
+  QIODevice *dev = in.device();
+  // 每个 QString 至少含 4 字节长度字段。
+  if (!dev || count > dev->bytesAvailable() / 4)
+    return false;
+  out.reserve(qsizetype(count));
+  for (qint64 i = 0; i < count; ++i) {
+    QString item;
+    if (!readBoundedString(in, item)) {
+      out.clear();
+      return false;
+    }
+    out.append(item);
+  }
+  return true;
+}
 
 struct DropZone {
   enum class Kind { None, Left, Right, Top, Bottom, Center, Float };
@@ -553,12 +657,16 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
 {
   if (!m_dockHost || state.isEmpty())
     return false;
+  // 先只读取并校验 magic/version；无效时按模式回退，不触碰后续负载。
   QDataStream in(state);
   quint32 magic = 0;
   quint32 version = 0;
   in >> magic >> version;
-  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic)
+  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic) {
+    if (!m_nativeDockMode)
+      redockAllFromHost();
     return false;
+  }
   if (m_nativeDockMode) {
     auto finalizeNativeRestore = [this](const QString &preferredFocus) {
       // 主画布保护：若已登记 surface:compose，恢复后确保主地图未丢失或被隐藏。
@@ -586,14 +694,11 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
       emit openViewsChanged();
     };
     if (version == kNativeDockLayoutVersion) {
+      // 先完整解析并校验 adsState 与 savedFocus，成功后才修改界面。
       QByteArray adsState;
-      in >> adsState;
-      if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
+      if (!readBoundedByteArray(in, adsState) || adsState.isEmpty()) return false;
       QString savedFocus;
-      if (!in.atEnd()) {
-        in >> savedFocus;
-        if (in.status() != QDataStream::Ok) savedFocus.clear();
-      }
+      if (!in.atEnd() && !readBoundedString(in, savedFocus)) return false;
       if (!m_dockHost->restoreLayout(adsState)) return false;
       finalizeNativeRestore(savedFocus);
       return true;
@@ -603,8 +708,9 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
       QStringList floatingIds;
       QStringList splitIds;
       QByteArray adsState;
-      in >> floatingIds >> splitIds >> adsState;
-      if (in.status() != QDataStream::Ok) return false;
+      if (!readBoundedStringList(in, floatingIds) || !readBoundedStringList(in, splitIds) ||
+          !readBoundedByteArray(in, adsState))
+        return false;
       bool restored = !adsState.isEmpty() && m_dockHost->restoreLayout(adsState);
       if (!restored) {
         bool anyKnown = false;
@@ -632,11 +738,12 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
     redockAllFromHost();
     return false;
   }
+  // 先完整解析并校验整个负载，全部成功后才修改界面。
   QStringList floatingIds;
   QStringList splitIds;
   QByteArray adsState;
-  in >> floatingIds >> splitIds >> adsState;
-  if (in.status() != QDataStream::Ok || version != kDockLayoutVersion || adsState.isEmpty()) {
+  if (!readBoundedStringList(in, floatingIds) || !readBoundedStringList(in, splitIds) ||
+      !readBoundedByteArray(in, adsState) || adsState.isEmpty()) {
     redockAllFromHost();
     return false;
   }

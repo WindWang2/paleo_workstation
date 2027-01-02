@@ -12,7 +12,9 @@
 #include "../../src/ui/workspace/openviewspanel.h"
 
 #include <QApplication>
+#include <QDataStream>
 #include <QDockWidget>
+#include <QIODevice>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -27,6 +29,7 @@
 #include <QUndoStack>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <new>
 
 using paleo::docking::DockHost;
 using paleo::docking::DockSide;
@@ -282,6 +285,175 @@ private slots:
     QVERIFY(f.docs->redockDocument(QStringLiteral("doc:sec")));
     QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
     QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+  }
+
+  void workspaceDocumentsRestoreRejectsOversizedDockLayoutPayload() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("地图"), QStringLiteral("地图"), true);
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:sec"), new QLabel(QStringLiteral("Section")),
+                                  QStringLiteral("剖面"), true));
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:well"), new QLabel(QStringLiteral("Well")),
+                                  QStringLiteral("单井"), true));
+    QVERIFY(f.docs->floatDocument(QStringLiteral("doc:sec"), QRect(100, 100, 400, 300)));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+
+    // 合法 magic/version 后声明超大 QStringList 数量：有界解析立即拒绝，不分配大内存。
+    QByteArray oversizedListCount;
+    {
+      QDataStream out(&oversizedListCount, QIODevice::WriteOnly);
+      out << quint32(0x50444C33u) << quint32(1u) << quint32(0x7fffffffu);
+    }
+    bool threw = false;
+    bool restored = true;
+    try {
+      restored = f.docs->restoreDockLayout(oversizedListCount);
+    } catch (const std::bad_alloc &) {
+      threw = true;
+    } catch (...) {
+      threw = true;
+    }
+    QVERIFY2(!threw, "corrupt dock layout must not throw bad_alloc");
+    QVERIFY(!restored);
+    QVERIFY(f.docs->isDocumentOpen(QStringLiteral("doc:sec")));
+    QVERIFY(f.docs->isDocumentOpen(QStringLiteral("doc:well")));
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+
+    // 截断载荷（合法 magic/version 后仅 2 字节）同样安全返回 false 并回退。
+    QVERIFY(f.docs->floatDocument(QStringLiteral("doc:sec"), QRect(100, 100, 400, 300)));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+    QByteArray truncated;
+    {
+      QDataStream out(&truncated, QIODevice::WriteOnly);
+      out << quint32(0x50444C33u) << quint32(1u) << quint16(0u);
+    }
+    threw = false;
+    restored = true;
+    try {
+      restored = f.docs->restoreDockLayout(truncated);
+    } catch (...) {
+      threw = true;
+    }
+    QVERIFY2(!threw, "truncated dock layout must not throw");
+    QVERIFY(!restored);
+    QVERIFY(f.docs->isDocumentOpen(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+
+    // 损坏载荷处理后正常布局往返仍可用。
+    QVERIFY(f.docs->floatDocument(QStringLiteral("doc:sec"), QRect(100, 100, 400, 300)));
+    QTest::qWait(30);
+    const QByteArray valid = f.docs->saveDockLayout();
+    QVERIFY(!valid.isEmpty());
+    QVERIFY(f.docs->restoreDockLayout(valid));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+  }
+
+  void nativeDockModeRestoreRejectsCorruptLayoutWithoutMutatingViews() {
+    QWidget root;
+    root.resize(960, 640);
+    auto *tabs = new QTabBar(&root);
+    auto *stack = new QStackedWidget(&root);
+    auto *dockHost = new DockHost(&root);
+    WorkspaceDockDocuments::Host hostCb;
+    hostCb.currentPage = [] { return QStringLiteral("compose"); };
+    hostCb.showPage = [](const QString &) {};
+    hostCb.showStartup = [] {};
+    WorkspaceDockDocuments docs(tabs, stack, hostCb);
+    docs.setDockHost(dockHost);
+    docs.setNativeDockMode(true);
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("compose"), new QLabel(QStringLiteral("Map")),
+                                       QStringLiteral("地图"), false, true));
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("data"), new QLabel(QStringLiteral("Data")),
+                                       QStringLiteral("数据"), true, true));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:sec"), new QLabel(QStringLiteral("Section")),
+                               QStringLiteral("剖面"), true));
+    QVERIFY(docs.splitView(QStringLiteral("doc:sec"), DockSide::Right,
+                           QStringLiteral("surface:compose")));
+    QTest::qWait(30);
+    const QStringList viewsBefore = dockHost->viewIds();
+    const QString focusBefore = dockHost->focusedViewId();
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("doc:sec")));
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:sec")));
+
+    // 合法 magic + version=2，但 adsState 的 QByteArray 长度声明为 0x7fffffff。
+    QByteArray oversizedAdsState;
+    {
+      QDataStream out(&oversizedAdsState, QIODevice::WriteOnly);
+      out << quint32(0x50444C33u) << quint32(2u) << quint32(0x7fffffffu);
+    }
+    bool threw = false;
+    bool restored = true;
+    try {
+      restored = docs.restoreDockLayout(oversizedAdsState);
+    } catch (const std::bad_alloc &) {
+      threw = true;
+    } catch (...) {
+      threw = true;
+    }
+    QVERIFY2(!threw, "oversized adsState must not throw bad_alloc");
+    QVERIFY(!restored);
+    QCOMPARE(dockHost->viewIds(), viewsBefore);
+    QCOMPARE(dockHost->focusedViewId(), focusBefore);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("doc:sec")));
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:sec")));
+
+    // 截断的 native v2 负载同样返回 false 且不改动视图。
+    QByteArray truncatedNative;
+    {
+      QDataStream out(&truncatedNative, QIODevice::WriteOnly);
+      out << quint32(0x50444C33u) << quint32(2u) << quint16(0u);
+    }
+    threw = false;
+    restored = true;
+    try {
+      restored = docs.restoreDockLayout(truncatedNative);
+    } catch (...) {
+      threw = true;
+    }
+    QVERIFY(!threw);
+    QVERIFY(!restored);
+    QCOMPARE(dockHost->viewIds(), viewsBefore);
+    QCOMPARE(dockHost->focusedViewId(), focusBefore);
+
+    // 合法 adsState 后跟超长 savedFocus 声明：解析阶段失败，不得先套用 adsState。
+    const QByteArray saved = docs.saveDockLayout();
+    QVERIFY(!saved.isEmpty());
+    QVERIFY(docs.floatView(QStringLiteral("doc:sec"), QRect(80, 80, 320, 240)));
+    QTest::qWait(30);
+    QVERIFY(dockHost->viewState(QStringLiteral("doc:sec")).floating);
+    const QStringList viewsBeforeCorruptFocus = dockHost->viewIds();
+    const QString focusBeforeCorruptFocus = dockHost->focusedViewId();
+    QByteArray oversizedFocus;
+    {
+      QDataStream in(saved);
+      quint32 magic = 0;
+      quint32 version = 0;
+      QByteArray adsState;
+      QString savedFocus;
+      in >> magic >> version >> adsState >> savedFocus;
+      QVERIFY(in.status() == QDataStream::Ok);
+      QDataStream out(&oversizedFocus, QIODevice::WriteOnly);
+      out << magic << version << adsState << quint32(0x7fffffffu);
+    }
+    threw = false;
+    restored = true;
+    try {
+      restored = docs.restoreDockLayout(oversizedFocus);
+    } catch (...) {
+      threw = true;
+    }
+    QVERIFY(!threw);
+    QVERIFY(!restored);
+    QCOMPARE(dockHost->viewIds(), viewsBeforeCorruptFocus);
+    QCOMPARE(dockHost->focusedViewId(), focusBeforeCorruptFocus);
+    QVERIFY(dockHost->viewState(QStringLiteral("doc:sec")).floating);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
   }
 
   void shellWidgetRegistryLookupAcrossTabsSplitsAndFloats() {

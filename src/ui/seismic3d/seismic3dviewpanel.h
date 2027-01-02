@@ -13,12 +13,15 @@
 #include "seismic3dfallback.h"
 #include "seismic3dtf.h"
 #include "seismic3dviewportwidget.h"
+#include "../../domain/seismic/seismichistogram.h"
 #include "../../services/seismictaskservice.h"
 
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QFrame;
 class QHBoxLayout;
+class QResizeEvent;
 class QVBoxLayout;
 class QSlider;
 class QSpinBox;
@@ -84,6 +87,20 @@ public:
     // D3.5 当前 colormap（预设名或"自定义"）
     void setColorMap(const Seismic3DColorMap &cmap);
     [[nodiscard]] Seismic3DColorMap colorMap() const { return cmap_; }
+    [[nodiscard]] Seismic3DColorMap effectiveColorMap() const;
+    // Petrel 全局振幅统计与物理裁剪标尺（默认 ±P99，消除单片噪点洗白与交线异色）
+    [[nodiscard]] const SeismicAmplitudeStats &amplitudeStats() const { return volumeStats_; }
+    [[nodiscard]] AmplitudeClipMode clipMode() const { return clipMode_; }
+    void setClipMode(AmplitudeClipMode mode);
+    [[nodiscard]] float clipMin() const { return clipMin_; }
+    [[nodiscard]] float clipMax() const { return clipMax_; }
+    void setClipRange(float minVal, float maxVal);
+    [[nodiscard]] float gain() const { return gain_; }
+    void setGain(float gain);
+    [[nodiscard]] bool isSymmetricClip() const { return symmetricClip_; }
+    void setSymmetricClip(bool symmetric);
+    [[nodiscard]] bool isPolarityFlipped() const { return polarityFlipped_; }
+    void setPolarityFlipped(bool flipped);
     // D3.3 透明度与值域裁剪（0..1 归一化带）
     void setSliceAlpha(float alpha);
     void setValueRange(float minFrac, float maxFrac);
@@ -125,8 +142,18 @@ public:
 
     // D3.6 相机书签
     void saveCameraBookmark(const QString &name);
+    void removeCameraBookmark(int index);
     void applyCameraBookmark(int index);
     [[nodiscard]] QStringList cameraBookmarkNames() const;
+
+    // 色彩与振幅配置器（检查器展开时定位到属性页；否则弹锚定浮层）
+    void triggerColorConfigurator();
+    void openColorPopover();
+    void setHudVisibleFromHost(bool visible);
+    [[nodiscard]] bool isHudVisibleFromHost() const;
+    void setSliceBarVisibleFromHost(bool visible);
+    [[nodiscard]] bool isSliceBarVisibleFromHost() const;
+    void syncPayloadChrome();
 
     // P5 工作台外壳：隐藏嵌入式顶栏与显示控制行（控件仍保留，避免破坏对象树契约）。
     void setEmbeddedToolbarVisible(bool visible);
@@ -145,6 +172,8 @@ signals:
     void crosslineChanged(int xlineNo);
     void timeChanged(int sampleIdx);
     void lodChanged(const QString &quality); // 质量标签变化（含直读/工作区态）
+    void displayConfigChanged();
+    void colorConfiguratorRequested();
     // D7.3：层位/井显隐变化（层树联动回写面）
     void horizonVisibilityChanged(const QString &name, bool visible);
     void wellVisibilityChanged(bool visible);
@@ -161,6 +190,7 @@ private slots:
 protected:
     // D3.9：GL 看门狗在首个 show 才武装（dock 构造即隐藏，提前计时必误判）。
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void buildUi();
@@ -183,6 +213,12 @@ private:
     void finishStackLayer(bool applied, const QString &error, int &remaining, int &failed,
                           QString &lastError);
     bool recolorizeSlice(SeismicSliceSlot slot); // D3.5/D3.3 重着色+上传与真实结果
+    void updateVolumeStatsFromCachedSlices(int slotIndex);
+    void syncHudColorbar();
+    void recolorizeAllReadySlices();
+    void syncCompactSliceControls();
+    void updateBottomSliceBarMode();
+    void rebuildViewMenu();
     void updateTimeMsLabel(int sampleIdx);
     void switchLod(int level, bool refreshAfter);
     // A2：精化重取。onlyStale=true 时跳过「内容已是 L0 且索引未变」的槽位
@@ -216,7 +252,18 @@ private:
     QToolButton *btnTime_ = nullptr;
     QLabel *qualityLabel_ = nullptr;   // LOD/后端质量标签
 
-    // Sliders & Spinboxes
+    // Sliders & Spinboxes (standard 3-axis row + responsive <540px compact single-axis row)
+    QWidget *bottomSliceBar_ = nullptr;
+    QWidget *standardSliceRow_ = nullptr;
+    QWidget *compactSliceRow_ = nullptr;
+    QToolButton *btnCompactIl_ = nullptr;
+    QToolButton *btnCompactXl_ = nullptr;
+    QToolButton *btnCompactZ_ = nullptr;
+    QSlider *compactSlider_ = nullptr;
+    QSpinBox *compactSpin_ = nullptr;
+    QLabel *compactMsLabel_ = nullptr;
+    int compactAxis_ = 0; // 0=IL, 1=XL, 2=Z
+    bool sliceBarUserVisible_ = true;
     QSlider *inlineSlider_ = nullptr;
     QSpinBox *inlineSpin_ = nullptr;
     QSlider *xlineSlider_ = nullptr;
@@ -276,7 +323,15 @@ private:
     QComboBox *cboCamBookmark_ = nullptr;      // D3.6 相机书签
     QToolButton *btnCamSave_ = nullptr;
     QToolButton *btnCamDel_ = nullptr;
-    QToolButton *btnToolsMenu_ = nullptr;      // 低频显示/体渲染/扫掠/书签弹出菜单入口
+    QToolButton *btnToolsMenu_ = nullptr;      // 色彩/振幅配置器入口（检查器属性页 / 浮层）
+    QToolButton *btnViewMenu_ = nullptr;       // 合并视角预设 + 书签下拉
+    class QMenu *viewMenu_ = nullptr;
+    QToolButton *btnSectionMenu_ = nullptr;    // 合并斜剖面 / 栅栏 / 清除剖面下拉
+    class QMenu *sectionMenu_ = nullptr;
+    QToolButton *btnSliceBarToggle_ = nullptr; // 显隐底部步进栏
+    QToolButton *btnHudToggle_ = nullptr;      // 显隐视口轴标/色标尺图饰
+    QFrame *colorPopover_ = nullptr;
+    class Seismic3DInspectorWidget *colorPopoverWidget_ = nullptr;
     QWidget *memoryHintBar_ = nullptr;         // 单行可关闭提示容器
     QLabel *memoryHintLabel_ = nullptr;        // D3.8
     // goal/ui-experience-polish：行内告警通道（切片失败可见化）——与内存
@@ -284,7 +339,16 @@ private:
 
     // D3.5/D3.3 渲染状态
     Seismic3DColorMap cmap_;
-    bool customCmapActive_ = false;  // false = 引擎预烘焙 rgba 直传
+    bool customCmapActive_ = false;  // false = 默认 Petrel 深肩红白蓝
+    SeismicAmplitudeStats volumeStats_{};
+    bool statsLockedForVolume_ = false;
+    int statsPlanesMask_ = 0;
+    AmplitudeClipMode clipMode_ = AmplitudeClipMode::P99;
+    float clipMin_ = -1.0f;
+    float clipMax_ = 1.0f;
+    float gain_ = 1.0f;
+    bool symmetricClip_ = true;
+    bool polarityFlipped_ = false;
     float alpha_ = 1.0f;
     float rangeMinFrac_ = 0.0f;
     float rangeMaxFrac_ = 1.0f;

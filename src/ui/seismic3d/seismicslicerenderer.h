@@ -96,6 +96,8 @@ public:
                              const std::vector<unsigned char> &lutRgba,
                              bool enable);
     [[nodiscard]] bool IsTransferFunctionEnabled() const { return tfEnabled_; }
+    void SetAmplitudeWindow(float clipMin, float clipMax, float gain,
+                            bool flipPolarity, bool useWindow);
 
     // D3.3 切片透明度（0..1；渲染期 uniform，重设纹理无关）
     void SetSliceAlpha(float alpha);
@@ -164,6 +166,11 @@ private:
     // D7.1 传递函数
     GLuint tfLutTex_ = 0;
     bool tfEnabled_ = false;
+    bool useAmpWindow_ = false;
+    float ampClipMin_ = -1.0f;
+    float ampClipMax_ = 1.0f;
+    float ampGain_ = 1.0f;
+    bool ampFlipPolarity_ = false;
 
     bool initialized_ = false;
     bool visible_ = true;

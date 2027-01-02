@@ -308,10 +308,20 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
         docs->splitView(primaryInterp, paleo::docking::DockSide::Right, leftAnchor);
         host->setSplitRatio(leftAnchor, primaryInterp, 0.50);
       }
-      for (int i = 1; i < interpretIds.size(); ++i)
-        docs->splitView(interpretIds.at(i), paleo::docking::DockSide::Center, primaryInterp);
-
       QString bottomAnchor;
+      if (interpretIds.size() >= 2 && dataViewId.isEmpty() && tableIds.isEmpty()) {
+        // 无独立数据表时将第二解释视图（如 3D + 2D 剖面）上下并排，避免互挡。
+        const QString secondaryInterp = interpretIds.at(1);
+        docs->splitView(secondaryInterp, paleo::docking::DockSide::Bottom, primaryInterp);
+        host->setSplitRatio(primaryInterp, secondaryInterp, 0.55);
+        bottomAnchor = secondaryInterp;
+        for (int i = 2; i < interpretIds.size(); ++i)
+          docs->splitView(interpretIds.at(i), paleo::docking::DockSide::Center, secondaryInterp);
+      } else {
+        for (int i = 1; i < interpretIds.size(); ++i)
+          docs->splitView(interpretIds.at(i), paleo::docking::DockSide::Center, primaryInterp);
+      }
+
       if (!dataViewId.isEmpty() && dataViewId != leftAnchor && dataViewId != primaryInterp) {
         docs->splitView(dataViewId, paleo::docking::DockSide::Bottom, primaryInterp);
         host->setSplitRatio(primaryInterp, dataViewId, 0.64);

@@ -148,6 +148,38 @@ std::vector<unsigned char> Seismic3DTransferFunction::buildIndexBytes(const SgyS
     return bytes;
 }
 
+std::vector<unsigned char> Seismic3DTransferFunction::buildIndexBytes(const SgySliceImage &image,
+                                                                      float clipMin, float clipMax,
+                                                                      float gain,
+                                                                      bool flipPolarity)
+{
+    if (image.values.empty())
+        return {};
+    const float lo = std::min(clipMin, clipMax);
+    const float hi = std::max(clipMin, clipMax);
+    const float span = std::max(1e-8f, hi - lo);
+    std::vector<unsigned char> bytes(image.values.size() * 2);
+    for (std::size_t i = 0; i < image.values.size(); ++i)
+    {
+        const float raw = image.values[i];
+        if (std::isfinite(raw))
+        {
+            const float v = flipPolarity ? -raw : raw;
+            float u = (v - lo) / span;
+            if (gain != 1.0f)
+                u = (u - 0.5f) * gain + 0.5f;
+            bytes[i * 2 + 0] = ToByte(u);
+            bytes[i * 2 + 1] = 255;
+        }
+        else
+        {
+            bytes[i * 2 + 0] = 0;
+            bytes[i * 2 + 1] = 0;
+        }
+    }
+    return bytes;
+}
+
 std::vector<unsigned char> Seismic3DTransferFunction::buildLutRgba() const
 {
     std::vector<unsigned char> lut(256 * 4);

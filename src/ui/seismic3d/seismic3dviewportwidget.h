@@ -18,8 +18,10 @@
 #include "seismic3dviewportwidget_agent.h"
 #include "faultsurfacerenderer.h"
 #include "horizonsurfacerenderer.h"
+#include "seismic3dhudoverlay.h"
 #include "seismicslicerenderer.h"
 #include "volumeframerenderer.h"
+#include "../../domain/seismic/seismichistogram.h"
 #include "../../domain/seismic/sgyvolume.h"
 
 namespace seismic {
@@ -103,6 +105,15 @@ public:
     // GL 未就绪时暂存，initializeGL 后补传；重传仅 LUT，切片值纹理不动。
     bool setTransferFunction(const std::vector<unsigned char> &lutRgba, bool enable);
     [[nodiscard]] bool isTransferFunctionActive() const { return tfActive_; }
+    void setAmplitudeWindow(float clipMin, float clipMax, float gain,
+                            bool flipPolarity, bool useWindow);
+
+    // 视口内 Petrel 风格轻量化 HUD（左下可点击三维轴标 + 右下自适应色标尺 + 包围盒刻度）
+    void setHudVisible(bool visible);
+    [[nodiscard]] bool isHudVisible() const { return hudVisible_; }
+    void setHudColorbarState(const std::vector<QRgb> &lut, float clipMin, float clipMax,
+                             const QString &clipBadge, bool bipolar);
+    [[nodiscard]] bool hasPropertyContent() const { return hasPropertyContent_; }
 
     // D3.7 截图导出（grabFramebuffer 封装）
     QImage grabViewportImage();
@@ -222,6 +233,7 @@ signals:
     // D7.2 拾取完成（两点=斜剖面；N 点=栅栏）——面板接去服务取数
     void sectionPathCommitted(const std::vector<glm::ivec2> &points);
     void sectionPickModeChanged(bool active);
+    void colorbarDoubleClicked();
 
 protected:
     void initializeGL() override;
@@ -362,6 +374,22 @@ private:
     bool wellsPending_ = false;
     bool secondaryPending_ = false;
     bool wellLabelsVisible_ = false;
+
+    // 视口轻量 HUD 与属性体色标状态
+    bool hudVisible_ = true;
+    bool colorbarHovered_ = false;
+    bool hasPropertyContent_ = false;
+    PropertyBrickAxes lastPropertyAxes_{};
+    SeismicAmplitudeStats propertyStats_{};
+    std::vector<QRgb> hudLut_;
+    float hudClipMin_ = -1.0f;
+    float hudClipMax_ = 1.0f;
+    QString hudClipBadge_;
+    bool hudBipolar_ = true;
+    void renderHudOverlay(QPainter *p, const glm::mat4 &view, const glm::mat4 &proj) const;
+    bool tryHandleTriadClick(const QPointF &pos);
+    void updateColorbarHover(const QPointF &pos);
+    SgySliceImage bakePropertyRgbaForViewport(const SgySliceImage &image, const PropertyBrickAxes &axes);
 
     std::unique_ptr<Seismic3DViewportAgentBridge> agentBridge_;
     friend class Seismic3DViewportAgentBridge;

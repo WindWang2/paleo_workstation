@@ -270,8 +270,8 @@ QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
   mirrorBtn("wellSectionFlattenButton", QStringLiteral("wsCtxDatum"), tr("基准"), tr("深度/海拔/拉平基准"));
   mirrorBtn("wellSectionSpacingButton", QStringLiteral("wsCtxSpacing"), tr("井距"), tr("井距模式"));
   mirrorBtn("wellSectionSeismicButton", QStringLiteral("wsCtxSeismic"), tr("地震"), tr("叠合地震剖面"));
-  mirrorBtn("sectionHorizonToggle", QStringLiteral("wsCtxHorizons"), tr("层位"), {});
-  mirrorBtn("secondaryHorizonToggle", QStringLiteral("wsCtxSecondaryHorizons"), tr("二级"), {});
+  mirrorBtn("sectionHorizonToggle", QStringLiteral("wsCtxHorizon"), tr("地震层位"), tr("叠加地震层位"));
+  mirrorBtn("secondaryHorizonToggle", QStringLiteral("wsCtxHorizon2"), tr("二级层位"), tr("叠加二级地震层位"));
   mirrorBtn("wellSectionFaultButton", QStringLiteral("wsCtxFault"), tr("断层"), tr("叠合断层"));
   mirrorBtn("wellSectionFenceButton", QStringLiteral("wsCtxFence"), tr("栅状图"), tr("打开栅状图"));
   mirrorBtn("wellSectionFitButton", QStringLiteral("wsCtxFit"), tr("适应"), tr("适应窗口"));

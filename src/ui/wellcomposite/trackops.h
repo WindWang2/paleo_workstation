@@ -7,6 +7,8 @@
 #include <memory>
 
 #include "trackregistry.h"
+#include "domain/wellvista_palette.h"
+#include <limits>
 
 // ui/wellcomposite/trackops — 道级操作集（D1.5/D1.9/D1.7 数据注入）
 //
@@ -57,6 +59,26 @@ QVector<CurveData> combinedCurvePool(const QVector<CurveData> &continuous,
 // 以 ComprehensiveWellData 为源的便捷注入（面板装配用）
 int injectCurvesFromWellData(CurveTrack &track, const TrackSpec &spec,
                              const struct ComprehensiveWellData &data);
+
+// ResForm Vista 模板与通用道数据注入（实现见 vistatemplates.cpp）
+void injectTrackData(const std::shared_ptr<WellTrack> &track, const TrackSpec &spec,
+                     const ComprehensiveWellData &data,
+                     const VistaPetrophys::PetroParams &petro = {},
+                     double kbElevation = std::numeric_limits<double>::quiet_NaN());
+
+struct VistaTemplateInfo
+{
+  QString id;
+  QString title;
+  QString description;
+};
+
+QVector<VistaTemplateInfo> vistaTemplateCatalog();
+
+QList<std::shared_ptr<WellTrack>> vistaTemplateTracks(
+    const QString &templateId, const ComprehensiveWellData &data,
+    const QString &scaleRatio, const VistaPetrophys::PetroParams &petro = {},
+    double kbElevation = std::numeric_limits<double>::quiet_NaN());
 
 } // namespace TrackOps
 

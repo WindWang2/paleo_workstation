@@ -50,6 +50,11 @@ public:
     static unsigned char valueToIndex(float v, float absMax);
     // 切片 → 值纹理字节（w*h*2：R=索引 G=有效掩码），NaN → G=0
     static std::vector<unsigned char> buildIndexBytes(const SgySliceImage &image);
+    // 物理振幅窗口编码（与 Petrel 全局 ±P99 裁剪标尺统一）
+    static std::vector<unsigned char> buildIndexBytes(const SgySliceImage &image,
+                                                      float clipMin, float clipMax,
+                                                      float gain = 1.0f,
+                                                      bool flipPolarity = false);
 
 private:
     QVector<Seismic3DTfStop> stops_;

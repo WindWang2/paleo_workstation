@@ -27,6 +27,7 @@ QString trPreset(const char *text) {
 
 bool isBuiltinId(const QString &id) {
   return id == QLatin1String(CompositePresetIds::kWellSeismicJoint) ||
+         id == QLatin1String(CompositePresetIds::kSeismic3DTriple) ||
          id == QLatin1String(CompositePresetIds::kMapSeismicSplit) ||
          id == QLatin1String(CompositePresetIds::kPaleoMultiEvidence) ||
          id == QLatin1String(CompositePresetIds::kCrosswellStratigraphy);
@@ -144,6 +145,24 @@ QList<CompositePreset> WorkspaceSessionService::builtinPresets() {
         trPreset("左上平面图、左下地震剖面、右上三维地震、右下井柱状图（频道 A 联动）"),
         true,
         ViewLayoutNode::makeSplit(Qt::Horizontal, 0.5, leftCol, rightCol),
+    });
+  }
+
+  // 1a. Petrel 三维地震三联解释（左 3D + 右上 2D 剖面 + 右下平面底图）
+  {
+    const auto d3Leaf = ViewLayoutNode::makeLeaf(
+        QStringLiteral("triple-3d"), QString::fromLatin1(ViewTypeIds::kSeismic3D), {}, LinkageChannel::A);
+    const auto secLeaf = ViewLayoutNode::makeLeaf(
+        QStringLiteral("triple-section"), QString::fromLatin1(ViewTypeIds::kSeismicSection), {}, LinkageChannel::A);
+    const auto mapLeaf = ViewLayoutNode::makeLeaf(
+        QStringLiteral("triple-map"), QString::fromLatin1(ViewTypeIds::kMap2D), {}, LinkageChannel::A);
+    const auto rightStack = ViewLayoutNode::makeSplit(Qt::Vertical, 0.58, secLeaf, mapLeaf);
+    list.append({
+        QString::fromLatin1(CompositePresetIds::kSeismic3DTriple),
+        trPreset("三维地震三联解释"),
+        trPreset("左侧三维地震视口、右上二维地震剖面、右下主平面地图（频道 A 同步联动）"),
+        true,
+        ViewLayoutNode::makeSplit(Qt::Horizontal, 0.50, d3Leaf, rightStack),
     });
   }
 

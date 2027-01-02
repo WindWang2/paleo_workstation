@@ -34,6 +34,8 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectiondockwidget.cpp
   # ---- B extra-seismic.cmake ----
   src/ui/seismic3d/seismic3dcolormap.cpp
+  src/ui/seismic3d/seismic3dhudoverlay.cpp
+  src/ui/seismic3d/seismic3dinspectorwidget.cpp
   src/ui/seismic3d/seismic3dfallback.cpp
   src/ui/seismic3d/seismic3dtf.cpp
   src/ui/seismic3d/seismic3dtfeditor.cpp
@@ -80,6 +82,7 @@ target_sources(paleo_ui_seismic_obj PRIVATE
 # 显式挂常见 Q_OBJECT 头，避免 AUTOMOC 漏扫（与既有 agent 头挂法一致）。
 target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismic3d/seismic3dfallback.h
+  src/ui/seismic3d/seismic3dinspectorwidget.h
   src/ui/seismic3d/seismic3dtfeditor.h
   src/ui/seismic3d/seismic3dviewpanel.h
   src/ui/seismic3d/seismic3dview.h

@@ -475,19 +475,32 @@ void Seismic3DViewPanel::rebuildOverlayMenu() {
     if (!overlayMenu_)
         return;
     overlayMenu_->clear();
-    QAction *actWells = overlayMenu_->addAction(tr("井轨迹"));
-    actWells->setCheckable(true);
-    actWells->setChecked(wellsVisible_);
-    connect(actWells, &QAction::toggled, this, [this](bool on) {
+    const auto addCheck = [this](const QString &label, bool checked, auto slot) {
+        QAction *a = overlayMenu_->addAction(label);
+        a->setCheckable(true);
+        a->setChecked(checked);
+        connect(a, &QAction::toggled, this, slot);
+    };
+    addCheck(tr("工区包围盒"), isFrameVisibleFromHost(), [this](bool on) {
+        setFrameVisibleFromHost(on);
+    });
+    addCheck(tr("纵测线 (IL)"), isSliceVisibleFromHost(SeismicSliceSlot::Inline), [this](bool on) {
+        setSliceVisibleFromHost(SeismicSliceSlot::Inline, on);
+    });
+    addCheck(tr("横测线 (XL)"), isSliceVisibleFromHost(SeismicSliceSlot::Crossline), [this](bool on) {
+        setSliceVisibleFromHost(SeismicSliceSlot::Crossline, on);
+    });
+    addCheck(tr("时间切片 (Z)"), isSliceVisibleFromHost(SeismicSliceSlot::Time), [this](bool on) {
+        setSliceVisibleFromHost(SeismicSliceSlot::Time, on);
+    });
+    overlayMenu_->addSeparator();
+    addCheck(tr("井轨迹"), wellsVisible_, [this](bool on) {
         agentBridge().noteUserField(QStringLiteral("wells"));
         wellsVisible_ = on;
         viewport_->setWells(on ? lastWells_ : std::vector<Seismic3DWell>{});
         emit wellVisibilityChanged(on);
     });
-    QAction *actLabels = overlayMenu_->addAction(tr("井名标注"));
-    actLabels->setCheckable(true);
-    actLabels->setChecked(viewport_ && viewport_->wellLabelsVisible());
-    connect(actLabels, &QAction::toggled, this, [this](bool on) {
+    addCheck(tr("井名标注"), viewport_ && viewport_->wellLabelsVisible(), [this](bool on) {
         agentBridge().noteUserField(QStringLiteral("well_labels"));
         viewport_->setWellLabelsVisible(on);
     });
@@ -495,10 +508,7 @@ void Seismic3DViewPanel::rebuildOverlayMenu() {
         overlayMenu_->addSeparator();
         const QStringList names = overlayHorizonNames_;
         for (int i = 0; i < names.size(); ++i) {
-            QAction *act = overlayMenu_->addAction(names.at(i));
-            act->setCheckable(true);
-            act->setChecked(viewport_ && viewport_->isHorizonVisible(i));
-            connect(act, &QAction::toggled, this, [this, i](bool on) {
+            addCheck(names.at(i), viewport_ && viewport_->isHorizonVisible(i), [this, i](bool on) {
                 agentBridge().noteUserField(QStringLiteral("horizon:%1").arg(i));
                 if (i < overlayHorizonNames_.size())
                     viewport_->setHorizonVisible(i, on);

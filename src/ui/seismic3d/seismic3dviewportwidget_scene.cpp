@@ -2,6 +2,7 @@
 // Seismic3DViewportWidget 场景内容设置器：叠层/传递函数/井/断层/层位/次级体（file-budget 拆分）
 
 #include "seismic3dviewportwidget.h"
+#include "seismic3dcolormap.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include "../paleotheme_tokens.h"
@@ -165,6 +166,122 @@ void Seismic3DViewportWidget::setSecondaryVolume(std::shared_ptr<const SgyVolume
     } else {
         // 同 setWells：GL/体未就绪时暂存，就绪后补传（次级体轮廓不得静默丢失）
         secondaryPending_ = true;
+    }
+}
+
+void Seismic3DViewportWidget::setAmplitudeWindow(float clipMin, float clipMax, float gain,
+                                                 bool flipPolarity, bool useWindow) {
+    sliceRenderer_.SetAmplitudeWindow(clipMin, clipMax, gain, flipPolarity, useWindow);
+}
+
+void Seismic3DViewportWidget::setHudVisible(bool visible) {
+    if (hudVisible_ == visible)
+        return;
+    hudVisible_ = visible;
+    update();
+}
+
+void Seismic3DViewportWidget::setHudColorbarState(const std::vector<QRgb> &lut,
+                                                  float clipMin, float clipMax,
+                                                  const QString &clipBadge, bool bipolar) {
+    hudLut_ = lut;
+    hudClipMin_ = clipMin;
+    hudClipMax_ = clipMax;
+    hudClipBadge_ = clipBadge;
+    hudBipolar_ = bipolar;
+    update();
+}
+
+SgySliceImage Seismic3DViewportWidget::bakePropertyRgbaForViewport(
+    const SgySliceImage &image, const PropertyBrickAxes &axes) {
+    const std::size_t n = static_cast<std::size_t>(std::max(0, image.width) * std::max(0, image.height));
+    lastPropertyAxes_ = axes;
+    if (n > 0 && image.values.size() == n) {
+        hasPropertyContent_ = true;
+        propertyStats_ = SeismicAmplitudeStats::compute({&image.values}, /*bipolar=*/false);
+        const auto [lo, hi] = propertyStats_.rangeForMode(AmplitudeClipMode::P99);
+        const auto cmap = Seismic3DColorMap::preset(QStringLiteral("彩虹谱"));
+        if (!volume_ || !volume_->IsLoaded()) {
+            hudLut_ = cmap.buildLut();
+            hudClipMin_ = lo;
+            hudClipMax_ = hi;
+            hudClipBadge_ = QStringLiteral("P99");
+            hudBipolar_ = false;
+        }
+        if (image.rgba.size() != n * 4) {
+            SgySliceImage baked = image;
+            baked.valueMin = propertyStats_.minVal;
+            baked.valueMax = propertyStats_.maxVal;
+            cmap.colorizeSlicePhysical(baked, lo, hi, 1.0f, false, 0.0f, 1.0f);
+            for (std::size_t i = 0; i < n; ++i)
+                if (!std::isfinite(baked.values[i]))
+                    baked.rgba[i * 4 + 3] = 0;
+            return baked;
+        }
+    }
+    return image;
+}
+
+void Seismic3DViewportWidget::renderHudOverlay(QPainter *p, const glm::mat4 &view,
+                                               const glm::mat4 &proj) const {
+    Seismic3DHudState st;
+    st.hudVisible = hudVisible_;
+    st.hasSeismic = volume_ && volume_->IsLoaded();
+    st.hasProperty = hasPropertyContent_;
+    st.hasFault = !faultMesh_.positions.empty();
+    st.frameVisible = frameRenderer_.IsVisible();
+    if (st.hasSeismic) {
+        st.ilMin = volume_->InlineMin();
+        st.ilMax = volume_->InlineMax();
+        st.xlMin = volume_->XlineMin();
+        st.xlMax = volume_->XlineMax();
+        st.twtMaxMs = (volume_->SampleIntervalUs() / 1000.0) * std::max(0, volume_->SampleMax());
+    } else if (st.hasProperty) {
+        st.ilMin = lastPropertyAxes_.jMin;
+        st.ilMax = lastPropertyAxes_.jMax;
+        st.xlMin = lastPropertyAxes_.iMin;
+        st.xlMax = lastPropertyAxes_.iMax;
+        st.twtMaxMs = double(std::max(0, lastPropertyAxes_.kMax));
+    }
+    if (!hudLut_.empty()) {
+        st.lut = hudLut_;
+    } else if (st.hasSeismic || st.hasProperty) {
+        const auto cmap = Seismic3DColorMap::preset(st.hasSeismic ? QStringLiteral("红白蓝")
+                                                                  : QStringLiteral("彩虹谱"));
+        st.lut = cmap.buildLut();
+    }
+    st.clipMin = hudClipMin_;
+    st.clipMax = hudClipMax_;
+    st.clipBadge = hudClipBadge_;
+    st.bipolar = hudBipolar_;
+    st.colorbarHovered = colorbarHovered_;
+    drawSeismic3DHud(p, rect(), view, proj, st);
+}
+
+bool Seismic3DViewportWidget::tryHandleTriadClick(const QPointF &pos) {
+    if (!hudVisible_ || (!volume_ && !hasPropertyContent_ && faultMesh_.positions.empty()))
+        return false;
+    const auto preset = hitTestSeismic3DTriad(pos, rect(), camera_.BuildViewMatrix());
+    if (!preset)
+        return false;
+    setPresetView(*preset);
+    return true;
+}
+
+void Seismic3DViewportWidget::updateColorbarHover(const QPointF &pos) {
+    if (!hudVisible_ || width() >= 540 || (!volume_ && !hasPropertyContent_) ||
+        !faultMesh_.positions.empty()) {
+        if (colorbarHovered_) {
+            colorbarHovered_ = false;
+            update();
+        }
+        return;
+    }
+    const QRect hit = seismic3DColorbarHitRect(rect(), colorbarHovered_);
+    const bool nowHovered = hit.contains(pos.toPoint());
+    if (nowHovered != colorbarHovered_) {
+        colorbarHovered_ = nowHovered;
+        update();
     }
 }
 

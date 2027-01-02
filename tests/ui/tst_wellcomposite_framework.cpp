@@ -16,6 +16,7 @@
 #include <limits>
 
 #include "ui/wellcomposite/trackregistry.h"
+#include "ui/wellcomposite/trackvista.h"
 #include "ui/wellcomposite/curveconfigdialog.h"
 #include "ui/paleotheme.h"
 #include "ui/wellcomposite/trackops.h"
@@ -918,6 +919,130 @@ private slots:
     QCOMPARE(seq->intervals().size(), 1);
     QVERIFY2(qFuzzyCompare(seq->intervals().first().topDepth, 1020.0f),
              "层序道被分层区间覆盖（标题判据回潮）");
+  }
+
+  void testVistaRegistryTracksAndTemplates()
+  {
+    auto &reg = TrackRegistry::instance();
+    const QStringList expected = {
+        QStringLiteral("depth"), QStringLiteral("text"), QStringLiteral("formation"),
+        QStringLiteral("litho"), QStringLiteral("core"), QStringLiteral("image"),
+        QStringLiteral("curve"), QStringLiteral("symbol"), QStringLiteral("strat"),
+        QStringLiteral("facies"), QStringLiteral("gr"), QStringLiteral("discrete"),
+        QStringLiteral("elevation"), QStringLiteral("sequence"), QStringLiteral("volumetric"),
+        QStringLiteral("pay"), QStringLiteral("gas"), QStringLiteral("stick"),
+        QStringLiteral("welltest"), QStringLiteral("fmi"), QStringLiteral("tadpole"),
+        QStringLiteral("vdl"), QStringLiteral("sand_group"), QStringLiteral("curve_res"),
+        QStringLiteral("curve_por"), QStringLiteral("curve_petro")};
+    for (const QString &id : expected)
+    {
+      QVERIFY2(reg.contains(id), qPrintable(QStringLiteral("缺 Vista 类型 %1").arg(id)));
+      TrackSpec spec;
+      spec.typeId = id;
+      spec.title = reg.displayName(id);
+      spec.width = reg.entry(id)->defaultWidth;
+      auto track = reg.createTrack(spec);
+      QVERIFY2(track != nullptr, qPrintable(QStringLiteral("创建失败 %1").arg(id)));
+      const TrackSpec captured = reg.captureSpec(track);
+      QVERIFY(!captured.typeId.isEmpty());
+      auto dup = TrackOps::duplicateTrack(track);
+      QVERIFY2(dup != nullptr, qPrintable(QStringLiteral("复制失败 %1").arg(id)));
+      const QString csv = TrackOps::exportTrackCsv(*track);
+      QVERIFY(!csv.isEmpty());
+    }
+
+    // 对数 10^n 网格 vs 线性网格 + GR 砂泥岩基线充填差异
+    CurveTrack logTrack(QStringLiteral("RT"), 180.0);
+    CurveData rt;
+    rt.name = QStringLiteral("RT");
+    rt.minScale = 0.2f;
+    rt.maxScale = 2000.0f;
+    rt.isLogarithmic = true;
+    rt.depths = {1000.0f, 1020.0f};
+    rt.values = {10.0f, 100.0f};
+    logTrack.addCurve(rt);
+    const auto paper = PaleoTheme::tokens(PaleoTheme::Theme::Light).surface;
+    QImage logImg(180, 100, QImage::Format_RGB32);
+    logImg.fill(paper);
+    QPainter lp(&logImg);
+    logTrack.paintBody(lp, QRectF(0, 0, 180, 100), 1000.0, 1020.0, 5.0);
+    lp.end();
+    const int x10 = qRound(180.0 * (std::log10(10.0) - std::log10(0.2)) / (std::log10(2000.0) - std::log10(0.2)));
+    QVERIFY2(logImg.pixelColor(x10, 10) != paper, "log decade 10 gridline missing");
+
+    CurveTrack grTrack(QStringLiteral("GR"), 160.0);
+    CurveData gr;
+    gr.name = QStringLiteral("GR");
+    gr.minScale = 0.0f;
+    gr.maxScale = 150.0f;
+    gr.depths = {1000.0f, 1010.0f, 1020.0f};
+    gr.values = {30.0f, 40.0f, 120.0f};
+    grTrack.addCurve(gr);
+    QImage noFill(160, 100, QImage::Format_RGB32);
+    noFill.fill(paper);
+    QPainter nfp(&noFill);
+    grTrack.paintBody(nfp, QRectF(0, 0, 160, 100), 1000.0, 1020.0, 5.0);
+    nfp.end();
+    grTrack.setFillMode(CurveFillMode::GrSandShale);
+    grTrack.setBaselineValue(75.0f);
+    QImage withFill(160, 100, QImage::Format_RGB32);
+    withFill.fill(paper);
+    QPainter wfp(&withFill);
+    grTrack.paintBody(wfp, QRectF(0, 0, 160, 100), 1000.0, 1020.0, 5.0);
+    wfp.end();
+    QVERIFY(noFill != withFill);
+
+    // 矿物流体体积推演与缺数据专用道诚实渲染
+    ComprehensiveWellData well;
+    well.wellName = QStringLiteral("W-Vista");
+    well.minDepth = 1000.0;
+    well.maxDepth = 1050.0;
+    CurveData den, cnl;
+    den.name = QStringLiteral("DEN");
+    cnl.name = QStringLiteral("CNL");
+    for (int i = 0; i <= 50; ++i)
+    {
+      const float d = 1000.0f + i;
+      gr.depths << d; gr.values << (i < 25 ? 35.0f : 105.0f);
+      rt.depths << d; rt.values << (i < 25 ? 80.0f : 4.0f);
+      den.depths << d; den.values << (i < 25 ? 2.25f : 2.55f);
+      cnl.depths << d; cnl.values << (i < 25 ? 18.0f : 32.0f);
+    }
+    gr.depths = gr.depths.mid(3); gr.values = gr.values.mid(3);
+    rt.depths = rt.depths.mid(2); rt.values = rt.values.mid(2);
+    well.continuousCurves = {gr, rt, den, cnl};
+
+    VolumetricTrack vol;
+    vol.computeFromCurves(well.continuousCurves, {});
+    QVERIFY(!vol.samples().isEmpty());
+    const auto &s0 = vol.samples().first();
+    QVERIFY(s0.vsh >= 0.0f && s0.vsh <= 1.0f);
+    QVERIFY(s0.vMatrix >= 0.0f && s0.vHydrocarbon >= 0.0f && s0.vWater >= 0.0f);
+    QVERIFY(std::abs((s0.vsh + s0.vMatrix + s0.vHydrocarbon + s0.vWater) - 1.0f) < 1e-3f);
+
+    BoreholeImageTrack fmi;
+    fmi.populateFromCurves(well.continuousCurves);
+    QVERIFY(fmi.channels().isEmpty());
+    QImage fmiImg(145, 140, QImage::Format_RGB32);
+    QPainter fp(&fmiImg);
+    fmi.paintBody(fp, QRectF(0, 0, 145, 140), 1000.0, 1050.0, 2.8);
+    fp.end();
+    QVERIFY(!fmiImg.isNull());
+
+    WellCompositeStore::clearSessionTracks({}, well.wellName);
+    WellCompositePanel panel;
+    QVERIFY(panel.loadWellData(well));
+    QVERIFY(panel.isDefaultLayout());
+    panel.applyChartTemplate(QStringLiteral("vista_four_prop"));
+    QVERIFY(!panel.isDefaultLayout());
+    QCOMPARE(panel.currentChartTemplateId(), QStringLiteral("vista_four_prop"));
+    panel.applyChartTemplate(QStringLiteral("vista_all_tracks"));
+    QVERIFY(panel.canvas()->trackCount() >= 20);
+    const int beforeAdd = panel.canvas()->trackCount();
+    QVERIFY(panel.addTrackByTypeId(QStringLiteral("volumetric")) >= 0);
+    QCOMPARE(panel.canvas()->trackCount(), beforeAdd + 1);
+    panel.restoreDefaultLayout();
+    QVERIFY(panel.isDefaultLayout());
   }
 };
 

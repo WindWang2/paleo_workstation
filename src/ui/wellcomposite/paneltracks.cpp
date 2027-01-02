@@ -526,9 +526,17 @@ void WellCompositePanel::applySpecsIncrementally(const QList<TrackSpec> &specs)
           (track->title() == spec.title || legacyInterpretation))
       { match = track; break; }
     }
-    // 默认组合变更后，旧会话的自定义曲线道仍按原配置恢复。
+    // 默认组合变更后，旧会话的自定义曲线道或扩展 Vista 道仍按原配置恢复。
     if (!match && spec.typeId == QStringLiteral("curve") && !spec.curveNames().isEmpty())
       match = TrackRegistry::instance().createTrack(spec);
+    else if (!match && TrackRegistry::instance().contains(spec.typeId) &&
+             spec.typeId != QStringLiteral("curve") && spec.typeId != QStringLiteral("gr") &&
+             spec.typeId != QStringLiteral("discrete"))
+    {
+      match = TrackRegistry::instance().createTrack(spec);
+      if (match)
+        TrackOps::injectTrackData(match, spec, m_data, m_petroParams);
+    }
     if (!match) continue;
     match->setWidth(spec.width);
     match->setVisible(spec.visible);
@@ -637,6 +645,7 @@ void WellCompositePanel::updateDefaultLayoutButton()
 void WellCompositePanel::restoreDefaultLayout()
 {
   const ComprehensiveWellData doc = m_editSession ? m_editSession->document() : m_data;
+  m_chartTemplateId = QStringLiteral("default");
   auto tracks = TrackOps::defaultLayoutTracks(doc, m_scaleCombo->currentText());
   for (const auto &t : m_canvas->tracks())
     if (t && (!t->documentTrackId().isEmpty() ||
@@ -651,6 +660,8 @@ void WellCompositePanel::restoreDefaultLayout()
   m_canvas->updateAll();
   m_hiddenBar->setTracks(currentSpecs());
   onTrackOrderOrWidthChanged(); // 记忆落盘 + 按钮复位
+  refreshWellHeaderBanner();
+  emit chartTemplateChanged(m_chartTemplateId);
 }
 
 void WellCompositePanel::restoreSessionState()

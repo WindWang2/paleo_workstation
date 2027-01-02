@@ -191,6 +191,30 @@ void applyLineSpinRange(QSpinBox *no, const CatalogEntity &survey, bool isInline
   no->setRange(static_cast<int>(lo), static_cast<int>(qMax(hi, lo)));
 }
 
+void attach3dPopOutButton(QWidget *owner, seismic::Seismic3DViewPanel *panel3d,
+                          const QString &assetId)
+{
+  auto *shotBtn = panel3d->findChild<QToolButton *>(QStringLiteral("btn3dScreenshot"));
+  auto *topLay = shotBtn && shotBtn->parentWidget()
+      ? qobject_cast<QHBoxLayout *>(shotBtn->parentWidget()->layout())
+      : nullptr;
+  if (!topLay)
+    return;
+  auto *btnPopOut = new QToolButton(shotBtn->parentWidget());
+  btnPopOut->setObjectName(QStringLiteral("btn3dPopOutToWorkspace"));
+  btnPopOut->setText(QObject::tr("独立视口 ↗"));
+  btnPopOut->setToolTip(QObject::tr("在主工作区独立三维地震视口中打开，支持自由分屏与多视图联动"));
+  btnPopOut->setAutoRaise(true);
+  topLay->insertWidget(qMax(0, topLay->count() - 2), btnPopOut);
+  QObject::connect(btnPopOut, &QToolButton::clicked, panel3d, [owner, assetId] {
+    if (QWidget *win = owner->window()) {
+      QMetaObject::invokeMethod(win, "openAssetWithView", Qt::QueuedConnection,
+                                Q_ARG(QString, assetId),
+                                Q_ARG(QString, QStringLiteral("seismic_3d")));
+    }
+  });
+}
+
 // 转码进度条/取消按钮接线（.sf3c 与 .sf3p 共用同一组控件）。绑定前摘掉上一
 // 任务的连接——否则一次取消会同时 requestCancel 两个在途任务，先完成的
 // 任务还会把另一任务的进度条与取消入口一并隐藏。可见性按在途任务计数管理
@@ -372,8 +396,8 @@ QWidget *DataPreviewTabs::buildSeismicContent(
 
   // 2. 三维立体 (3D)
   auto *panel3d = new seismic::Seismic3DViewPanel(modeTabs);
-  panel3d->setProperty("fullPrecisionAfterIndex",true);
-  panel3d->setObjectName(QStringLiteral("seismic3DPanel"));
+  panel3d->setProperty("fullPrecisionAfterIndex", true); panel3d->setObjectName(QStringLiteral("seismic3DPanel"));
+  attach3dPopOutButton(this, panel3d, assetId);
   modeTabs->addTab(panel3d, tr("三维立体 (3D)"));
 
   // D3.2：三维切片拖动/剖面条联动 2D——只拨同页 2D 测线控件（控件自己的

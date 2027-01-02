@@ -184,8 +184,9 @@ QString Seismic3DView::title() const {
 }
 
 void Seismic3DView::setEmbeddedChromeVisible(bool visible) {
+  m_shellManagedChrome = !visible;
   if (m_panel)
-    m_panel->setEmbeddedToolbarVisible(visible);
+    m_panel->setEmbeddedToolbarVisible(m_floating ? true : visible);
 }
 
 bool Seismic3DView::isEmbeddedChromeVisible() const {
@@ -217,70 +218,63 @@ QWidget *Seismic3DView::createContextToolWidget(QWidget *parent) {
     return b;
   };
   QPointer<Seismic3DViewPanel> panel(m_panel);
-  using Preset = SeismicCameraController::PresetView;
-  connect(addBtn(QStringLiteral("s3dCtxIso"), tr("等轴"), tr("等轴测视角")),
-          &QToolButton::clicked, host, [panel] {
-            if (panel) panel->triggerPresetView(Preset::Isometric);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxTop"), tr("俯视"), tr("俯视平面视角")),
-          &QToolButton::clicked, host, [panel] {
-            if (panel) panel->triggerPresetView(Preset::Top);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxFront"), tr("正视"), tr("正视视角")),
-          &QToolButton::clicked, host, [panel] {
-            if (panel) panel->triggerPresetView(Preset::Front);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxSide"), tr("侧视"), tr("侧视视角")),
-          &QToolButton::clicked, host, [panel] {
-            if (panel) panel->triggerPresetView(Preset::Side);
-          });
+  const auto mirrorBtn = [this, &addBtn](const char *srcName, const char *ctxName) -> QToolButton * {
+    auto *src = m_panel->findChild<QToolButton *>(QLatin1String(srcName));
+    if (!src) return nullptr;
+    auto *b = addBtn(QLatin1String(ctxName), src->text(), src->toolTip(), src->isCheckable(), src->isChecked());
+    if (QMenu *menu = src->menu()) {
+      b->setMenu(menu);
+      b->setPopupMode(src->popupMode());
+      connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
+    } else if (src->isCheckable()) {
+      connect(b, &QToolButton::toggled, src, &QToolButton::setChecked);
+      connect(src, &QToolButton::toggled, b, &QToolButton::setChecked);
+    } else {
+      connect(b, &QToolButton::clicked, src, &QToolButton::click);
+    }
+    return b;
+  };
+
+  // 精简情境行（≤360px 零溢出）：[视角 ▾][复位] | [色标带▾][色彩/振幅] | [剖面 ▾][图层][切片栏][图饰][截图]
+  mirrorBtn("btn3dViewMenu", "s3dCtxViewMenu");
   connect(addBtn(QStringLiteral("s3dCtxFit"), tr("复位"), tr("居中并重置相机视角")),
           &QToolButton::clicked, host, [panel] {
             if (panel) panel->triggerFitToBounds();
-          });
-  connect(addBtn(QStringLiteral("s3dCtxFrame"), tr("包围盒"), tr("显示/隐藏包围线框"),
-                 true, m_panel->isFrameVisibleFromHost()),
-          &QToolButton::toggled, host, [panel](bool on) {
-            if (panel) panel->setFrameVisibleFromHost(on);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxIl"), QStringLiteral("IL"), tr("显示/隐藏纵测线切片"),
-                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Inline)),
-          &QToolButton::toggled, host, [panel](bool on) {
-            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Inline, on);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxXl"), QStringLiteral("XL"), tr("显示/隐藏横测线切片"),
-                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Crossline)),
-          &QToolButton::toggled, host, [panel](bool on) {
-            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Crossline, on);
-          });
-  connect(addBtn(QStringLiteral("s3dCtxZ"), QStringLiteral("Z"), tr("显示/隐藏时间切片"),
-                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Time)),
-          &QToolButton::toggled, host, [panel](bool on) {
-            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Time, on);
           });
   if (auto *src = m_panel->findChild<QComboBox *>(QStringLiteral("cbo3dColorMap"))) {
     auto *colorMap = new QComboBox(host);
     colorMap->setObjectName(QStringLiteral("s3dCtxColorMap"));
     colorMap->setToolTip(src->toolTip());
+    colorMap->setIconSize(src->iconSize());
     colorMap->setFixedHeight(24);
     new ColorMapFollow(src, colorMap);
     lay->addWidget(colorMap);
   }
-  const auto mirrorBtn = [this, &addBtn](const char *srcName, const char *ctxName) {
-    auto *src = m_panel->findChild<QToolButton *>(QLatin1String(srcName));
-    if (!src) return;
-    auto *b = addBtn(QLatin1String(ctxName), src->text(), src->toolTip());
-    if (QMenu *menu = src->menu()) {
-      b->setMenu(menu);
-      b->setPopupMode(src->popupMode());
-      connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
-    } else {
-      connect(b, &QToolButton::clicked, src, &QToolButton::click);
-    }
-  };
-  mirrorBtn("btn3dOverlayMenu", "s3dCtxOverlay");
-  mirrorBtn("btn3dScreenshot", "s3dCtxShot");
   mirrorBtn("btn3dToolsMenu", "s3dCtxTools");
+  mirrorBtn("btn3dSectionMenu", "s3dCtxSection");
+  mirrorBtn("btn3dOverlayMenu", "s3dCtxOverlay");
+  mirrorBtn("btn3dSliceBarToggle", "s3dCtxSliceBar");
+  mirrorBtn("btn3dHudToggle", "s3dCtxHud");
+  mirrorBtn("btn3dScreenshot", "s3dCtxShot");
+
+  // 保留隐藏的切片/包围盒同步按钮（供自动化与快捷调用查找）
+  auto addHiddenToggle = [host, panel](const QString &name, bool checked, auto slot) {
+    auto *b = new QToolButton(host);
+    b->setObjectName(name);
+    b->setCheckable(true);
+    b->setChecked(checked);
+    b->hide();
+    connect(b, &QToolButton::toggled, host, slot);
+  };
+  addHiddenToggle(QStringLiteral("s3dCtxFrame"), m_panel->isFrameVisibleFromHost(),
+                  [panel](bool on) { if (panel) panel->setFrameVisibleFromHost(on); });
+  addHiddenToggle(QStringLiteral("s3dCtxIl"), m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Inline),
+                  [panel](bool on) { if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Inline, on); });
+  addHiddenToggle(QStringLiteral("s3dCtxXl"), m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Crossline),
+                  [panel](bool on) { if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Crossline, on); });
+  addHiddenToggle(QStringLiteral("s3dCtxZ"), m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Time),
+                  [panel](bool on) { if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Time, on); });
+
   if (auto *src = m_panel->findChild<QLabel *>(QStringLiteral("seismic3DLodLabel"))) {
     auto *lod = new QLabel(host);
     lod->setObjectName(QStringLiteral("s3dCtxLod"));
@@ -559,7 +553,11 @@ void Seismic3DView::prepareForReparent(bool toFloating) {
 }
 
 void Seismic3DView::finishReparent(bool isFloating) {
-  Q_UNUSED(isFloating);
+  m_floating = isFloating;
+  if (m_shellManagedChrome && m_panel) {
+    // 拖出副屏浮窗时自动恢复精简本地顶栏，停回主窗后让位给全局情境行。
+    m_panel->setEmbeddedToolbarVisible(isFloating);
+  }
   if (m_panel && m_panel->viewport()) {
     m_panel->viewport()->finishReparent();
   }

@@ -206,19 +206,16 @@ QMenu *DataListPanel::buildSeismicSectionMenu(const QString &sectionId, QWidget 
 
   auto *menu = new QMenu(parent);
   menu->setObjectName(QStringLiteral("seismicSectionContextMenu"));
-  auto *openAct = menu->addAction(tr("打开剖面视图"));
-  connect(openAct, &QAction::triggered, this, [this, sectionId] {
+  QMenu *openWith = menu->addMenu(tr("打开方式"));
+  openWith->setObjectName(QStringLiteral("openWithViewMenu"));
+  auto *openTab = openWith->addAction(tr("%1（默认）").arg(tr("独立剖面标签")));
+  connect(openTab, &QAction::triggered, this, [this, sectionId] {
     emit seismicSectionActivated(sectionId);
   });
-  auto *openStrataAct = menu->addAction(tr("打开剖面并叠加地层"));
+  auto *openStrataAct = openWith->addAction(tr("打开剖面并叠加地层"));
   openStrataAct->setObjectName(QStringLiteral("openSeismicSectionWithStrataAction"));
   connect(openStrataAct, &QAction::triggered, this, [this, sectionId] {
     emit seismicSectionOpenModeRequested(sectionId, QStringLiteral("tab_strata"));
-  });
-  QMenu *openWith = menu->addMenu(tr("打开方式"));
-  auto *openTab = openWith->addAction(tr("独立剖面标签"));
-  connect(openTab, &QAction::triggered, this, [this, sectionId] {
-    emit seismicSectionOpenModeRequested(sectionId, QStringLiteral("tab"));
   });
   auto *openSplit = openWith->addAction(tr("左地图 + 右剖面分屏"));
   connect(openSplit, &QAction::triggered, this, [this, sectionId] {
@@ -228,6 +225,9 @@ QMenu *DataListPanel::buildSeismicSectionMenu(const QString &sectionId, QWidget 
   connect(open3d, &QAction::triggered, this, [this, sectionId] {
     emit seismicSectionOpenModeRequested(sectionId, QStringLiteral("3d"));
   });
+  appendOverlayToOpenViewsSubmenu(
+      menu, DataItemRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sectionId, {}, {}},
+      QString());
   auto *locateAct = menu->addAction(tr("在平面图定位"));
   connect(locateAct, &QAction::triggered, this, [this, sectionId] {
     emit seismicSectionLocateRequested(sectionId);
@@ -236,9 +236,6 @@ QMenu *DataListPanel::buildSeismicSectionMenu(const QString &sectionId, QWidget 
   connect(visAct, &QAction::triggered, this, [this, sectionId, currentlyVisible] {
     emit seismicSectionToggleMapVisibleRequested(sectionId, !currentlyVisible);
   });
-  appendOverlayToOpenViewsSubmenu(
-      menu, DataItemRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sectionId, {}, {}},
-      QString());
   menu->addSeparator();
   auto *renameAct = menu->addAction(tr("重命名…"));
   connect(renameAct, &QAction::triggered, this, [this, sectionId, currentName] {
@@ -281,14 +278,11 @@ QMenu *DataListPanel::buildWellSectionMenu(const QString &sectionId, QWidget *pa
   const bool currentlyVisible = secPtr->visibleOnMap;
   auto *menu = new QMenu(parent);
   menu->setObjectName(QStringLiteral("wellSectionContextMenu"));
-  auto *openAct = menu->addAction(tr("打开连井剖面"));
-  connect(openAct, &QAction::triggered, this, [this, sectionId] {
-    emit wellSectionActivated(sectionId);
-  });
   QMenu *openWith = menu->addMenu(tr("打开方式"));
-  auto *openTab = openWith->addAction(tr("独立标签"));
+  openWith->setObjectName(QStringLiteral("openWithViewMenu"));
+  auto *openTab = openWith->addAction(tr("%1（默认）").arg(tr("独立标签")));
   connect(openTab, &QAction::triggered, this, [this, sectionId] {
-    emit wellSectionOpenModeRequested(sectionId, QStringLiteral("tab"));
+    emit wellSectionActivated(sectionId);
   });
   auto *openSplit = openWith->addAction(tr("左地图 + 右剖面分屏"));
   connect(openSplit, &QAction::triggered, this, [this, sectionId] {
@@ -319,14 +313,11 @@ QMenu *DataListPanel::buildSeismicLineMenu(const QString &assetId,
     return nullptr;
   auto *menu = new QMenu(parent);
   menu->setObjectName(QStringLiteral("seismicLineContextMenu"));
-  auto *openAct = menu->addAction(tr("打开剖面视图"));
-  connect(openAct, &QAction::triggered, this, [this, assetId, sliceAxis] {
-    emit seismicLineActivated(assetId, sliceAxis);
-  });
   QMenu *openWith = menu->addMenu(tr("打开方式"));
-  auto *openTab = openWith->addAction(tr("独立剖面标签"));
+  openWith->setObjectName(QStringLiteral("openWithViewMenu"));
+  auto *openTab = openWith->addAction(tr("%1（默认）").arg(tr("独立剖面标签")));
   connect(openTab, &QAction::triggered, this, [this, assetId, sliceAxis] {
-    emit seismicLineOpenModeRequested(assetId, sliceAxis, QStringLiteral("tab"));
+    emit seismicLineActivated(assetId, sliceAxis);
   });
   auto *openSplit = openWith->addAction(tr("右侧同屏分屏"));
   connect(openSplit, &QAction::triggered, this, [this, assetId, sliceAxis] {
@@ -352,14 +343,11 @@ QMenu *DataListPanel::buildModelWellMenu(QTreeWidgetItem *item, QWidget *parent)
   const QString entityId = item->data(0, Qt::UserRole + 1).toString();
   auto *menu = new QMenu(parent);
   menu->setObjectName(QStringLiteral("modelWellContextMenu"));
-  auto *openAct = menu->addAction(tr("打开单井柱状图"));
-  connect(openAct, &QAction::triggered, this, [this, modelWellId, wellName] {
-    emit modelWellChartRequested(modelWellId, wellName);
-  });
   QMenu *openWith = menu->addMenu(tr("打开方式"));
-  auto *openChart = openWith->addAction(tr("单井柱状图"));
-  connect(openChart, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
-    emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("chart"));
+  openWith->setObjectName(QStringLiteral("openWithViewMenu"));
+  auto *openChart = openWith->addAction(tr("%1（默认）").arg(tr("单井柱状图")));
+  connect(openChart, &QAction::triggered, this, [this, modelWellId, wellName] {
+    emit modelWellChartRequested(modelWellId, wellName);
   });
   auto *openSection = openWith->addAction(tr("连井剖面"));
   connect(openSection, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
@@ -369,16 +357,16 @@ QMenu *DataListPanel::buildModelWellMenu(QTreeWidgetItem *item, QWidget *parent)
   connect(openCorr, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
     emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("correlation"));
   });
+  appendOverlayToOpenViewsSubmenu(
+      menu,
+      DataItemRef{QString::fromLatin1(DataItemKinds::kModelWell), QString::number(modelWellId), {}, {}},
+      QString());
   auto *locateAct = menu->addAction(tr("在平面图定位井位"));
   connect(locateAct, &QAction::triggered, this, [this, modelWellId, wellName, entityId] {
     if (!entityId.isEmpty())
       emit wellSelected(entityId);
     emit modelWellOpenModeRequested(modelWellId, wellName, entityId, QStringLiteral("map_locate"));
   });
-  appendOverlayToOpenViewsSubmenu(
-      menu,
-      DataItemRef{QString::fromLatin1(DataItemKinds::kModelWell), QString::number(modelWellId), {}, {}},
-      QString());
   if (m_vdbUpload && !entityId.isEmpty()) {
     menu->addSeparator();
     auto *vdbAct = menu->addAction(tr("添加到 VDB 上传清单"));

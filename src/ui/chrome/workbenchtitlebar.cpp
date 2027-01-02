@@ -132,12 +132,10 @@ WorkbenchTitleBar::WorkbenchTitleBar(QWidget *parent)
 
   h->addWidget(new ChromeDivider(Qt::Vertical, this));
 
-  auto *viewsBtn = makeTextToolBtn(tr("视图"), QStringLiteral("misc/items-list"), tr("已打开视图"), this);
-  viewsBtn->setObjectName(QStringLiteral("workbenchViewsButton"));
-  connect(viewsBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::viewsRequested);
-  h->addWidget(viewsBtn);
-
-  auto *inspBtn = makeTextToolBtn(tr("数据面板"), QStringLiteral("misc/task-soon"), tr("任务 / 属性 / 证据面板"), this);
+  auto *inspBtn = makeTextToolBtn(
+      QCoreApplication::translate("WorkbenchInspector", "检查器"),
+      QStringLiteral("misc/task-soon"),
+      tr("展开或收起右侧检查器（视图 / 任务 / 属性 / 证据）"), this);
   inspBtn->setObjectName(QStringLiteral("workbenchInspectorButton"));
   m_inspectorBtn = inspBtn;
   connect(inspBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::inspectorRequested);
@@ -312,9 +310,6 @@ void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBr
     }
   }
   menu->addSeparator();
-  QAction *expandAct = menu->addAction(tr("展开当前复合视图为自由分屏"));
-  expandAct->setObjectName(QStringLiteral("expandCompositeToNativeDockAction"));
-  connect(expandAct, &QAction::triggered, this, &WorkbenchTitleBar::expandCompositeRequested);
   connect(menu->addAction(tr("记住当前布局")), &QAction::triggered,
           this, &WorkbenchTitleBar::saveLayoutRequested);
   connect(menu->addAction(tr("还原上次布局")), &QAction::triggered,
@@ -353,19 +348,10 @@ void WorkbenchTitleBar::syncCommandStates(const WorkbenchCommandBridge &bridge) 
 }
 
 void WorkbenchTitleBar::setActiveModule(const QString &moduleId) {
+  Q_UNUSED(moduleId);
   if (!m_inspectorBtn)
     return;
-  const QString mod = (moduleId == QLatin1String("constraint")) ? QStringLiteral("predict")
-                      : (moduleId == QLatin1String("validate")) ? QStringLiteral("compose")
-                      : moduleId.isEmpty()                      ? QStringLiteral("data")
-                                                                  : moduleId;
-  QString label = tr("数据面板");
-  if (mod == QLatin1String("correlation")) label = tr("地层任务");
-  else if (mod == QLatin1String("predict")) label = tr("单井任务");
-  else if (mod == QLatin1String("seismic")) label = tr("地震任务");
-  else if (mod == QLatin1String("compose")) label = tr("编图任务");
-  m_inspectorBtn->setText(label);
-  m_inspectorBtn->setToolTip(tr("展开/收起「%1」任务与属性面板").arg(label));
+  m_inspectorBtn->setText(QCoreApplication::translate("WorkbenchInspector", "检查器"));
 }
 
 void WorkbenchTitleBar::setProjectTitle(const QString &projectName, bool modified, bool readOnly) {

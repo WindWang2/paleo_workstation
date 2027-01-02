@@ -607,30 +607,17 @@ bool PaleoMainWindow::openPaleogeographicMapForEditing(const QString &assetId)
 void PaleoMainWindow::openSplitMap2DView(const QString &title)
 {
   using namespace paleo::workspace;
-  if (!m_impl->m_workspaceDocuments || !viewRegistry())
-    return;
   static int s_seq = 0;
-  const QString docId = QStringLiteral("map2d:compare:%1").arg(++s_seq);
+  const int seq = ++s_seq;
   ViewOpenRequest req;
   req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
   req.linkageChannel = LinkageChannel::A;
-  const auto created = viewRegistry()->createView(req, this);
-  if (!created || !created.value() || !created.value()->widget())
-    return;
-  IPaleoView *view = created.value();
-  QWidget *vw = view->widget();
+  req.forceNewInstance = true;
+  const QString docId = QStringLiteral("map2d:compare:%1").arg(seq);
   const QString tabTitle = title.trimmed().isEmpty()
-      ? tr("2D 对比图 %1").arg(s_seq)
+      ? tr("2D 对比图 %1").arg(seq)
       : title.trimmed();
-  vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
-  const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
-  QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
-    if (!ownsSelf) delete view;
-  });
-  m_impl->m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
-  m_impl->m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kMap2D));
-  m_impl->m_workspaceDocuments->openDocument(docId);
-  (void)m_impl->m_workspaceDocuments->splitDocument(docId, paleo::docking::DockSide::Right);
+  (void)openWorkspaceView(req, docId, tabTitle, paleo::docking::DockSide::Right);
 }
 
 void PaleoMainWindow::openAssetSplitRight(const QString &assetId)

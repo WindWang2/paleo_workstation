@@ -153,13 +153,16 @@ private slots:
     QSignalSpy spyVis(&panel, &DataListPanel::seismicSectionToggleMapVisibleRequested);
     QSignalSpy spyOverlay(&panel, &DataListPanel::overlayItemOnViewRequested);
 
-    QAction *openAct = findActionRecursive(menu.get(), QStringLiteral("打开剖面视图"));
+    QVERIFY(!findActionRecursive(menu.get(), QStringLiteral("打开剖面视图")));
+    QMenu *openWith = findSubMenuByObjectName(menu.get(), QStringLiteral("openWithViewMenu"));
+    QVERIFY(openWith != nullptr);
+    QAction *openAct = findActionRecursive(openWith, QStringLiteral("独立剖面标签（默认）"));
     QVERIFY(openAct != nullptr);
     openAct->trigger();
     QCOMPARE(spyAct.count(), 1);
     QCOMPARE(spyAct.first().first().toString(), sec.id);
 
-    QAction *strataAct = findActionByObjectName(menu.get(), QStringLiteral("openSeismicSectionWithStrataAction"));
+    QAction *strataAct = findActionByObjectName(openWith, QStringLiteral("openSeismicSectionWithStrataAction"));
     QVERIFY(strataAct != nullptr);
     strataAct->trigger();
     QCOMPARE(spyMode.count(), 1);
@@ -223,11 +226,14 @@ private slots:
     QSignalSpy spyLoc(&panel, &DataListPanel::wellSectionLocateRequested);
     QSignalSpy spyVis(&panel, &DataListPanel::wellSectionToggleMapVisibleRequested);
 
-    findActionRecursive(menu.get(), QStringLiteral("打开连井剖面"))->trigger();
+    QVERIFY(!findActionRecursive(menu.get(), QStringLiteral("打开连井剖面")));
+    QMenu *openWith = findSubMenuByObjectName(menu.get(), QStringLiteral("openWithViewMenu"));
+    QVERIFY(openWith != nullptr);
+    findActionRecursive(openWith, QStringLiteral("独立标签（默认）"))->trigger();
     QCOMPARE(spyAct.count(), 1);
-    findActionRecursive(menu.get(), QStringLiteral("左地图 + 右剖面分屏"))->trigger();
+    findActionRecursive(openWith, QStringLiteral("左地图 + 右剖面分屏"))->trigger();
     QCOMPARE(spyMode.last().at(1).toString(), QStringLiteral("split"));
-    findActionRecursive(menu.get(), QStringLiteral("栅栏图"))->trigger();
+    findActionRecursive(openWith, QStringLiteral("栅栏图"))->trigger();
     QCOMPARE(spyMode.last().at(1).toString(), QStringLiteral("fence"));
     findActionRecursive(menu.get(), QStringLiteral("在平面图定位"))->trigger();
     QCOMPARE(spyLoc.count(), 1);
@@ -250,14 +256,17 @@ private slots:
     QSignalSpy spyAct(&panel, &DataListPanel::seismicLineActivated);
     QSignalSpy spyMode(&panel, &DataListPanel::seismicLineOpenModeRequested);
 
-    findActionRecursive(menu.get(), QStringLiteral("打开剖面视图"))->trigger();
+    QVERIFY(!findActionRecursive(menu.get(), QStringLiteral("打开剖面视图")));
+    QMenu *openWith = findSubMenuByObjectName(menu.get(), QStringLiteral("openWithViewMenu"));
+    QVERIFY(openWith != nullptr);
+    findActionRecursive(openWith, QStringLiteral("独立剖面标签（默认）"))->trigger();
     QCOMPARE(spyAct.count(), 1);
     QCOMPARE(spyAct.first().at(0).toString(), QStringLiteral("asset-vol-1"));
     QCOMPARE(spyAct.first().at(1).toString(), QStringLiteral("inline"));
 
-    findActionRecursive(menu.get(), QStringLiteral("右侧同屏分屏"))->trigger();
+    findActionRecursive(openWith, QStringLiteral("右侧同屏分屏"))->trigger();
     QCOMPARE(spyMode.last().at(2).toString(), QStringLiteral("split"));
-    findActionRecursive(menu.get(), QStringLiteral("三维地震视口"))->trigger();
+    findActionRecursive(openWith, QStringLiteral("三维地震视口"))->trigger();
     QCOMPARE(spyMode.last().at(2).toString(), QStringLiteral("3d"));
     findActionRecursive(menu.get(), QStringLiteral("在平面图定位工区"))->trigger();
     QCOMPARE(spyMode.last().at(2).toString(), QStringLiteral("locate_map"));
@@ -285,7 +294,10 @@ private slots:
     QSignalSpy spyWellSel(&panel, &DataListPanel::wellSelected);
     QSignalSpy spyOverlay(&panel, &DataListPanel::overlayItemOnViewRequested);
 
-    findActionRecursive(menu.get(), QStringLiteral("打开单井柱状图"))->trigger();
+    QVERIFY(!findActionRecursive(menu.get(), QStringLiteral("打开单井柱状图")));
+    QMenu *openWith = findSubMenuByObjectName(menu.get(), QStringLiteral("openWithViewMenu"));
+    QVERIFY(openWith != nullptr);
+    findActionRecursive(openWith, QStringLiteral("单井柱状图（默认）"))->trigger();
     QCOMPARE(spyChart.count(), 1);
     QCOMPARE(spyChart.first().at(0).toLongLong(), qlonglong(101));
 

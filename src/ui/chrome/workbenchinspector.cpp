@@ -197,6 +197,7 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   m_outlineLay->setSpacing(0);
   m_tabs->addTab(outlinePage, tr("大纲"));
   m_tabs->setTabVisible(OutlineTab, false);
+  m_tabs->setCurrentIndex(TaskTab);
 
   root->addWidget(m_tabs, 1);
 }

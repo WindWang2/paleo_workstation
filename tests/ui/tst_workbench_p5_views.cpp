@@ -141,14 +141,14 @@ private slots:
 
     win.openCompositePreset(QStringLiteral("preset.paleo_multi_evidence"));
     QCoreApplication::processEvents();
-    auto *docs = win.findChild<WorkspaceDockDocuments *>();
-    QVERIFY(docs != nullptr);
-    auto *comp = qobject_cast<CompositeViewTab *>(docs->currentDocumentContent());
-    QVERIFY(comp != nullptr);
+    auto *docs = win.workspaceDocuments();
+    QVERIFY(docs && docs->dockHost());
     bool foundMap = false;
-    for (auto *mv : comp->findChildren<Map2DView *>()) {
-      foundMap = true;
-      QVERIFY(!mv->isEmbeddedToolbarVisible());
+    for (const QString &docId : docs->documentNames()) {
+      if (auto *mv = qobject_cast<Map2DView *>(docs->documentContent(docId))) {
+        foundMap = true;
+        QVERIFY(!mv->isEmbeddedToolbarVisible());
+      }
     }
     QVERIFY(foundMap);
     QVERIFY(shell->contextToolbar()->isViewToolsVisible());
@@ -185,10 +185,10 @@ private slots:
     win.openCompositePreset(QStringLiteral("preset.well_seismic_joint"));
     QCoreApplication::processEvents();
 
-    auto *docs = win.findChild<WorkspaceDockDocuments *>();
-    auto *comp = docs ? qobject_cast<CompositeViewTab *>(docs->currentDocumentContent()) : nullptr;
-    QVERIFY(comp != nullptr);
-    auto *s3d = comp->findChild<seismic::Seismic3DView *>();
+    auto *docs = win.workspaceDocuments();
+    QVERIFY(docs && docs->dockHost());
+    auto *s3d = qobject_cast<seismic::Seismic3DView *>(
+        docs->documentContent(QStringLiteral("preset:preset.well_seismic_joint:joint-3d")));
     QVERIFY(s3d != nullptr);
     QVERIFY(!s3d->isEmbeddedChromeVisible());
     captureIfRequested(win, QStringLiteral("p5_light_batch2_seismic_joint.png"));
@@ -261,11 +261,12 @@ private slots:
     win.openCompositePreset(QStringLiteral("preset.crosswell_stratigraphy"));
     QCoreApplication::processEvents();
 
-    auto *docs = win.findChild<WorkspaceDockDocuments *>();
-    auto *comp = docs ? qobject_cast<CompositeViewTab *>(docs->currentDocumentContent()) : nullptr;
-    QVERIFY(comp != nullptr);
-    auto *wc = comp->findChild<WellComposite::WellCompositeView *>();
-    auto *ws = comp->findChild<WellSectionView *>();
+    auto *docs = win.workspaceDocuments();
+    QVERIFY(docs && docs->dockHost());
+    auto *wc = qobject_cast<WellComposite::WellCompositeView *>(
+        docs->documentContent(QStringLiteral("preset:preset.crosswell_stratigraphy:corr-well")));
+    auto *ws = qobject_cast<WellSectionView *>(
+        docs->documentContent(QStringLiteral("preset:preset.crosswell_stratigraphy:corr-section")));
     QVERIFY(wc && ws);
     QVERIFY(!wc->isEmbeddedChromeVisible());
     QVERIFY(wc->findChild<QWidget *>(QStringLiteral("wellCompositeTopBar")) != nullptr);

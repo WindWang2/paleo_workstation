@@ -66,6 +66,30 @@ bool isDataTableView(const QString &viewId, QWidget *content)
          low.contains(QLatin1String("grid"));
 }
 
+QString resolvePrimaryDataViewId(paleo::docking::DockHost *host)
+{
+  if (!host) return {};
+  if (host->hasView(QStringLiteral("surface:data")))
+    return QStringLiteral("surface:data");
+  if (host->hasView(QStringLiteral("preview:project_dashboard")))
+    return QStringLiteral("preview:project_dashboard");
+  QString firstPreview;
+  QString firstTable;
+  for (const QString &id : host->viewIds()) {
+    if (id == QLatin1String("surface:compose")) continue;
+    QWidget *w = host->viewContent(id);
+    if (auto *pv = dynamic_cast<IPaleoView *>(w);
+        pv && pv->viewTypeId() == QLatin1String(ViewTypeIds::kDashboard)) {
+      return id;
+    }
+    if (firstPreview.isEmpty() && id.startsWith(QLatin1String("preview:")))
+      firstPreview = id;
+    if (firstTable.isEmpty() && isDataTableView(id, w))
+      firstTable = id;
+  }
+  return !firstPreview.isEmpty() ? firstPreview : firstTable;
+}
+
 void applyShellVisibility(const WorkspaceLayoutPresets::ShellControls &shell,
                           bool sidebar, bool inspector, bool bottom)
 {
@@ -245,24 +269,26 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
 
   if (norm == QLatin1String(WorkspaceLayoutPresetIds::kMapDataSplit)) {
     if (shell.ensureComposeSurface && !host->hasView(composeId)) shell.ensureComposeSurface();
-    if (shell.ensureDataSurface && !host->hasView(dataId)) shell.ensureDataSurface();
+    if (shell.ensureDataSurface && resolvePrimaryDataViewId(host).isEmpty()) shell.ensureDataSurface();
+    const QString dataViewId = resolvePrimaryDataViewId(host);
     applyShellVisibility(shell, true, false, false);
-    if (host->hasView(composeId) && host->hasView(dataId)) {
-      docs->splitView(dataId, paleo::docking::DockSide::Right, composeId);
-      host->setSplitRatio(composeId, dataId, 0.56);
+    if (host->hasView(composeId) && !dataViewId.isEmpty() && dataViewId != composeId) {
+      docs->splitView(dataViewId, paleo::docking::DockSide::Right, composeId);
+      host->setSplitRatio(composeId, dataViewId, 0.56);
       syncFocusToHost(docs, composeId);
       return true;
     }
     const QString fallback = host->hasView(composeId)
                                  ? composeId
-                                 : (host->hasView(dataId) ? dataId : host->viewIds().value(0));
+                                 : (!dataViewId.isEmpty() ? dataViewId : host->viewIds().value(0));
     syncFocusToHost(docs, fallback);
     return !fallback.isEmpty();
   }
 
   if (norm == QLatin1String(WorkspaceLayoutPresetIds::kGeologyInterpret)) {
     if (shell.ensureComposeSurface && !host->hasView(composeId)) shell.ensureComposeSurface();
-    if (shell.ensureDataSurface && !host->hasView(dataId)) shell.ensureDataSurface();
+    if (shell.ensureDataSurface && resolvePrimaryDataViewId(host).isEmpty()) shell.ensureDataSurface();
+    const QString dataViewId = resolvePrimaryDataViewId(host);
     applyShellVisibility(shell, true, true, false);
 
     QStringList interpretIds;
@@ -284,10 +310,10 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
         docs->splitView(interpretIds.at(i), paleo::docking::DockSide::Center, primaryInterp);
 
       QString bottomAnchor;
-      if (host->hasView(dataId) && dataId != leftAnchor && dataId != primaryInterp) {
-        docs->splitView(dataId, paleo::docking::DockSide::Bottom, primaryInterp);
-        host->setSplitRatio(primaryInterp, dataId, 0.64);
-        bottomAnchor = dataId;
+      if (!dataViewId.isEmpty() && dataViewId != leftAnchor && dataViewId != primaryInterp) {
+        docs->splitView(dataViewId, paleo::docking::DockSide::Bottom, primaryInterp);
+        host->setSplitRatio(primaryInterp, dataViewId, 0.64);
+        bottomAnchor = dataViewId;
       } else if (!tableIds.isEmpty()) {
         docs->splitView(tableIds.first(), paleo::docking::DockSide::Bottom, primaryInterp);
         host->setSplitRatio(primaryInterp, tableIds.first(), 0.64);
@@ -304,11 +330,12 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
     }
 
     // 无已开解释视图时优雅降级为「地图 + 数据分屏」，不报错。
-    if (host->hasView(composeId) && host->hasView(dataId)) {
-      docs->splitView(dataId, paleo::docking::DockSide::Right, composeId);
-      host->setSplitRatio(composeId, dataId, 0.55);
+    if (host->hasView(composeId) && !dataViewId.isEmpty() && dataViewId != composeId) {
+      docs->splitView(dataViewId, paleo::docking::DockSide::Right, composeId);
+      host->setSplitRatio(composeId, dataViewId, 0.55);
       for (const QString &tid : std::as_const(tableIds))
-        docs->splitView(tid, paleo::docking::DockSide::Center, dataId);
+        if (tid != dataViewId)
+          docs->splitView(tid, paleo::docking::DockSide::Center, dataViewId);
       syncFocusToHost(docs, composeId);
       return true;
     }
@@ -317,7 +344,8 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
   }
 
   if (norm == QLatin1String(WorkspaceLayoutPresetIds::kDataAnalysis)) {
-    if (shell.ensureDataSurface && !host->hasView(dataId)) shell.ensureDataSurface();
+    if (shell.ensureDataSurface && resolvePrimaryDataViewId(host).isEmpty()) shell.ensureDataSurface();
+    const QString dataViewId = resolvePrimaryDataViewId(host);
     applyShellVisibility(shell, true, true, false);
 
     QStringList tableIds;
@@ -325,8 +353,8 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
       if (isDataTableView(id, host->viewContent(id))) tableIds.append(id);
     }
 
-    const QString primaryData = host->hasView(dataId)
-                                    ? dataId
+    const QString primaryData = !dataViewId.isEmpty()
+                                    ? dataViewId
                                     : (!tableIds.isEmpty() ? tableIds.first() : host->viewIds().value(0));
     if (primaryData.isEmpty()) return false;
 
@@ -412,6 +440,21 @@ QStringList WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
   const QString focusId = leafToDoc.value(firstId, migratedIds.first());
   syncFocusToHost(docs, focusId);
   return migratedIds;
+}
+
+bool WorkspaceLayoutPresets::applyLayoutTreeForDocs(WorkspaceDockDocuments *docs,
+                                                    const ViewLayoutNode &root,
+                                                    const QHash<QString, QString> &leafToDoc)
+{
+  if (!docs || !docs->dockHost() || !docs->isNativeDockMode() || leafToDoc.isEmpty())
+    return false;
+  auto *host = docs->dockHost();
+  applyLayoutTreeSplits(host, root, leafToDoc);
+  const QString firstId = firstLeafIdOf(root);
+  const QString fallback = leafToDoc.constBegin().value();
+  const QString focusId = leafToDoc.value(firstId, fallback);
+  syncFocusToHost(docs, focusId);
+  return true;
 }
 
 } // namespace paleo::workspace

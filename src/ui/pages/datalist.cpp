@@ -305,10 +305,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   if (m_tree->viewport())
     m_tree->viewport()->installEventFilter(this);
 
-  connect(btnGroup, &QButtonGroup::idClicked, this, [this](int id) {
-    if (m_viewStack)
-      m_viewStack->setCurrentIndex(id);
-  });
+  connect(btnGroup, &QButtonGroup::idClicked, this, &DataListPanel::setViewMode);
 
   auto *table = new QTableWidget(0, 3, m_viewStack);
   table->setObjectName(QStringLiteral("assetTable"));

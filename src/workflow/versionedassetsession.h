@@ -39,7 +39,7 @@ struct WorkingCopyDescriptor
   QString assetRole;
   QString frameworkUnitId;
   QString workingPath;   // GPKG / JSON 工作副本绝对路径
-  int baseVersion = 0;   // 打开时 catalog 中该资产的当前版本号（无版本为 0）
+  int baseVersion = 0;   // 打开时 catalog 中该资产的当前版本号（无版本为 0；-1 = 既有工作副本基线标记缺失/损坏，提交按冲突拒绝）
   bool dirty = false;
   // 绑定信息：openOrCreate 记录工程根与调用方 catalog（不拥有）。静态骨架接口
   // 不额外传 catalog，提交/发布经此绑定落到调用方已打开的同一实例，避免第二个

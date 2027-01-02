@@ -25,6 +25,7 @@ int targetCode(const QVariantMap &leaf, const QVariantList &schema) {
 bool readSeismicWellInterval(QVariantMap &source, const QVariantList &schema, const std::function<bool()> &cancel, QString *error) {
   QFile file(source.value("path").toString());
   if (!file.open(QIODevice::ReadOnly)) { *error=QObject::tr("无法读取单井分段预测"); return false; }
+  if (file.size() > 64LL * 1024 * 1024) { *error=QObject::tr("单井分段预测格式无效"); return false; }
   const auto bytes=file.readAll();
   if (QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()!=source.value("sha256").toByteArray()) {
     *error=QObject::tr("单井分段预测文件已改变"); return false;

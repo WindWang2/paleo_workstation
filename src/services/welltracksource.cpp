@@ -192,7 +192,7 @@ CurveReadResult readCurve(const document::SourceRecord &source, qlonglong wellId
   float minimum = std::numeric_limits<float>::infinity();
   float maximum = -minimum;
   for (float &value : curve.values) {
-    if (std::isfinite(value)) {
+    if (!wellnumeric::isNullCurveValue(value)) {
       minimum = std::min(minimum, value);
       maximum = std::max(maximum, value);
     } else {

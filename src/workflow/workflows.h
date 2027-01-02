@@ -468,9 +468,11 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
 
     // 从制图工作场提线。图层 cartographic.<层位>.<因素>.contours，名称「解释性等值线」。
     // 严格模式有未解决穿线时不发布工作场，也不发布线。
+    // constraintHorizon = 约束层/快照编辑键（父单元上界面）；空时回落 horizon（legacy）。
     bool generateInterpretiveContours(const QString &horizon, const QString &factorLayerId,
                                       const QVector<double> &levels, QString *error = nullptr,
-                                      bool strict = true);
+                                      bool strict = true,
+                                      const QString &constraintHorizon = QString());
 
     // 本地方向：准备在界面线程，计算可在任务线程，发布回到 catalog 所属线程。
     // engineId 区分共享三段式的单因素引擎（paleo_local_direction_idw /
@@ -527,9 +529,11 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
     // 解释性等值线：工作场与提线可在任务线程写临时文件，登记仍回调用线程。
     // 约束线在准备阶段解析。计算线程只读 constraintLines，不再打开图层。
     // strict 默认与 generateInterpretiveContours 相同，不改拒绝穿线的缺省。
+    // constraintHorizon = 约束层/快照编辑键；空时回落 horizon（legacy 键）。
     bool prepareInterpretiveContourJob(const QString &horizon, const QString &factorLayerId,
                                        const QVector<double> &levels, bool strict,
-                                       InterpretiveContourJob *job, QString *error = nullptr);
+                                       InterpretiveContourJob *job, QString *error = nullptr,
+                                       const QString &constraintHorizon = QString());
     static bool
     computeInterpretiveContourJob(InterpretiveContourJob *job,
                                   const std::function<bool()> &cancelled = {});

@@ -127,6 +127,37 @@ void SeismicSectionDockWidget::setCandidateWells(const std::vector<SectionWellIn
     computeSyntheticOverlays();
 }
 
+std::vector<SectionWellInfo> SeismicSectionDockWidget::projectedCandidateWells() const {
+    if (!m_canvas || m_candidateWells.empty())
+        return {};
+    const double buffer = m_canvas->bufferDistanceM();
+    if (m_route.size() >= 2) {
+        std::vector<double> distances(m_distances.begin(), m_distances.end());
+        return SectionWellProjector::ProjectWells(
+            m_route, {}, distances, m_candidateWells, buffer,
+            m_canvas->timeDepthModel(), m_selectedWellIds);
+    }
+    // IL/XL 切片：画布列坐标即当前剖面线（时间切片/无坐标拟合时为空）。
+    const auto &coords = m_canvas->mapCoords();
+    if (coords.size() < 2)
+        return {};
+    std::vector<double> traceDistances;
+    traceDistances.reserve(coords.size());
+    double distance = 0.0;
+    for (std::size_t i = 0; i < coords.size(); ++i) {
+        if (!std::isfinite(coords[i].x) || !std::isfinite(coords[i].y))
+            return {};
+        if (i > 0)
+            distance += glm::length(coords[i] - coords[i - 1]);
+        traceDistances.push_back(distance);
+    }
+    if (!(distance > 0.0))
+        return {};
+    return SectionWellProjector::ProjectWells(
+        coords, {}, traceDistances, m_candidateWells, buffer,
+        m_canvas->timeDepthModel(), {});
+}
+
 void SeismicSectionDockWidget::updateWellTrajectories(const std::vector<SectionWellInfo> &projected,
                                                       const std::vector<double> &distances) {
     std::vector<SeismicSectionCanvas::WellTrajectory> trajectories;
@@ -251,11 +282,23 @@ void SeismicSectionDockWidget::showWellSideTrace() {
         PaleoNotify::information(this, tr("井旁道"), tr("无可用的候选井。"));
         return;
     }
-    // 最近井（离当前剖面最近）
-    const SectionWellInfo *best = &m_candidateWells.front();
-    for (const SectionWellInfo &w : m_candidateWells)
-        if (std::abs(w.offsetDistanceM) < std::abs(best->offsetDistanceM))
+    // 最近井（离当前剖面最近）：候选井是未投影口径（offsetDistanceM 恒 0），
+    // 须按当前剖面几何重投影后按画布缓冲半径过滤。
+    const double buffer = m_canvas ? m_canvas->bufferDistanceM() : 500.0;
+    const auto projected = projectedCandidateWells();
+    const SectionWellInfo *best = nullptr;
+    for (const SectionWellInfo &w : projected)
+        if (std::isfinite(w.offsetDistanceM) && std::abs(w.offsetDistanceM) <= buffer &&
+            (!best || std::abs(w.offsetDistanceM) < std::abs(best->offsetDistanceM)))
             best = &w;
+    if (!best) {
+        if (!projected.empty()) {
+            PaleoNotify::information(this, tr("井旁道"), tr("剖面缓冲带内无候选井"));
+            return;
+        }
+        // 当前无可用剖面几何（时间切片/无坐标）：沿用首井由下游报具体几何原因
+        best = &m_candidateWells.front();
+    }
     // 井口 XY → 测网 (IL, XL)（#129：FindNearest* 的参数是测线号，不能直接喂米制坐标；
     // 先经道头拟合的测网仿射换算，再吸附到体的实际线号）。
     if (!m_volume->Index()) {

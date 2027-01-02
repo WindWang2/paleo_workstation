@@ -94,7 +94,6 @@ bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,QThreadPool
  if(!source.coordinatesMatchProject()||source.coordinateSystem()!=job->spatialEvidence.value(QStringLiteral("coordinateSystem")).toString()||
     volume.sampling.timeType!="TWT"||volume.sampling.timeReference!=job->req.timeReference.toStdString())
   return fail(QStringLiteral("地震体坐标或时间声明在准备后发生变化，未发布"));
- const double unit=volume.sampling.timeUnit=="s"?1000.:1.;
  auto scratch=paleo::managedpath::temporaryDirectory(job->req.projectDirectory,QStringLiteral("paleo-inv"));
  if(!scratch){job->error=QStringLiteral("反演暂存目录创建失败");return false;}
  const auto outputPath=scratch->filePath(QStringLiteral("impedance.iimp"));
@@ -109,7 +108,9 @@ bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,QThreadPool
      file.lastModified().toMSecsSinceEpoch()!=job->spatialEvidence.value(QStringLiteral("sourceModifiedMs")).toLongLong())
    return fail(QStringLiteral("地震来源在反演期间变化，未发布"));
   data::SectionReadOptions options;options.fullResolution=true;options.maxValues=64000000;
-  options.firstTime=job->t0Ms/unit;options.lastTime=(job->t0Ms+(job->nS-1)*job->dtMs)/unit;
+  // readSeismicLine 契约固定按毫秒轴解释窗口并返回 timeUnit="ms"；job 的
+  // t0Ms/dtMs 已在 prepare 阶段统一换算为 ms，不能再按体声明单位除 1000。
+  options.firstTime=job->t0Ms;options.lastTime=job->t0Ms+(job->nS-1)*job->dtMs;
   data::SeismicSectionResult line;
   if(!source.line(true,job->inlineMin+il*job->inlineStep,options,line,error,cancelled))return fail(QString::fromStdString(error));
   const double returnedUnit=line.timeUnit=="s"?1000.:line.timeUnit=="ms"?1.:NAN;

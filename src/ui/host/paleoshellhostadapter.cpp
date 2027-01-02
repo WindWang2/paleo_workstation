@@ -16,6 +16,7 @@
 
 #include <QAction>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDockWidget>
 
 #include <algorithm>
@@ -372,8 +373,13 @@ void PaleoShellHostAdapter::bindCommand(
     std::function<paleo::command::CommandState(const paleo::command::CommandContext &)> queryState) {
   if (!m_window || commandId.isEmpty()) return;
   if (auto *dispatcher = m_window->commandDispatcher()) {
-    if (dispatcher->bind(commandId, std::move(execute), std::move(queryState)) &&
-        !m_activePluginId.isEmpty()) {
+    QString error;
+    const bool bound = dispatcher->bind(commandId, std::move(execute), std::move(queryState), &error);
+    if (!bound) {
+      qWarning().noquote() << "PaleoShellHostAdapter::bindCommand:" << commandId << error;
+      return;
+    }
+    if (!m_activePluginId.isEmpty()) {
       auto it = m_appliedPlugins.find(m_activePluginId);
       if (it != m_appliedPlugins.end() && !it.value().boundCommandIds.contains(commandId))
         it.value().boundCommandIds.append(commandId);

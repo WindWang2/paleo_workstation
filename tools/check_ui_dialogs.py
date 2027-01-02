@@ -35,13 +35,19 @@ def count_calls(text: str) -> int:
 def scan_repo(root: Path):
     counts = {}
     src_dir = root / "src"
-    if src_dir.is_dir():
-        for p in sorted(src_dir.rglob("*")):
-            if p.suffix not in SUFFIXES or not p.is_file():
-                continue
-            n = count_calls(p.read_text(encoding="utf-8", errors="replace"))
-            if n > 0:
-                counts[p.relative_to(root).as_posix()] = n
+    if not src_dir.is_dir():
+        # 扫描根缺失 = 定位错误，不是「零违规」（同 check_ui_invariants）。
+        raise FileNotFoundError(f"scan root not found: {src_dir}")
+    sources = 0
+    for p in sorted(src_dir.rglob("*")):
+        if p.suffix not in SUFFIXES or not p.is_file():
+            continue
+        sources += 1
+        n = count_calls(p.read_text(encoding="utf-8", errors="replace"))
+        if n > 0:
+            counts[p.relative_to(root).as_posix()] = n
+    if sources == 0:
+        raise FileNotFoundError(f"scan root has no sources: {src_dir}")
     return counts
 
 
@@ -70,6 +76,21 @@ def write_baseline(path: Path, counts: dict):
     for rel in sorted(counts):
         lines.append(f"{rel} {counts[rel]}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def write_baseline_checked(path: Path, counts: dict) -> int:
+    """只减不增地刷新基线：存在旧基线时拒绝新增文件或计数上涨。返回 0=已写，1=拒绝。"""
+    old = load_baseline(path) if path.is_file() else None
+    if old is not None:
+        grown = [f"{rel}: {n} > baseline {old.get(rel, 0)}"
+                 for rel, n in sorted(counts.items())
+                 if n > old.get(rel, 0)]
+        if grown:
+            print("check_ui_dialogs：--write-baseline 拒绝上涨：" + ", ".join(grown),
+                  file=sys.stderr)
+            return 1
+    write_baseline(path, counts)
+    return 0
 
 
 def evaluate(root: Path, baseline_path: Path, strict: bool):
@@ -129,6 +150,22 @@ def run_selftest() -> int:
         assert not r and len(s) == 1, (r, s)
         _, r, s = evaluate(tmp, bl, False)
         assert not r and not s, (r, s)
+
+        # --write-baseline 只减不增：存在旧基线时拒绝新增/上涨，允许缩小
+        bl2 = tmp / "tools" / "ratchet-baseline.txt"
+        assert write_baseline_checked(bl2, {"src/ui/a.cpp": 2}) == 0
+        assert write_baseline_checked(bl2, {"src/ui/a.cpp": 3}) == 1
+        assert write_baseline_checked(bl2, {"src/ui/a.cpp": 2, "src/ui/b.cpp": 1}) == 1
+        assert load_baseline(bl2) == {"src/ui/a.cpp": 2}
+        assert write_baseline_checked(bl2, {"src/ui/a.cpp": 1}) == 0
+        assert load_baseline(bl2) == {"src/ui/a.cpp": 1}
+
+        # 扫描根缺失/为空必须报错（不得静默 0 违规假绿）
+        empty_root = tmp / "empty_root"
+        empty_root.mkdir()
+        assert main(["--root", str(empty_root)]) == 2
+        (empty_root / "src").mkdir()
+        assert main(["--root", str(empty_root)]) == 2
         print("check_ui_dialogs selftest: OK")
         return 0
     finally:
@@ -169,12 +206,25 @@ def main(argv) -> int:
         baseline_path = root / "tools" / "ui-dialogs-baseline.txt"
 
     if do_write:
-        counts = scan_repo(root)
-        write_baseline(baseline_path, counts)
+        try:
+            counts = scan_repo(root)
+        except FileNotFoundError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        try:
+            if write_baseline_checked(baseline_path, counts):
+                return 1
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
         print(f"Wrote {baseline_path} ({len(counts)} files, total {sum(counts.values())} calls)")
         return 0
 
-    counts, regressed, shrinkable = evaluate(root, baseline_path, strict)
+    try:
+        counts, regressed, shrinkable = evaluate(root, baseline_path, strict)
+    except FileNotFoundError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     total = sum(counts.values())
     for msg in regressed:
         print(f"REGRESSION: {msg}", file=sys.stderr)

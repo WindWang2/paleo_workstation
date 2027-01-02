@@ -470,6 +470,18 @@ bool ConstraintWorkflow::publishAnalysisContourJob( const AnalysisContourJob &jo
   return true;
 }
 
+namespace {
+QString cartographicLevelCountError( const QVector<double> &levels )
+{
+  if ( static_cast<qulonglong>( levels.size() ) <=
+       static_cast<qulonglong>( paleo::singlefactor::kMaxContourLevels ) )
+    return {};
+  return QObject::tr( "等值级别数超过上限 %1（本次 %2 条）；请减少级别" )
+      .arg( static_cast<qulonglong>( paleo::singlefactor::kMaxContourLevels ) )
+      .arg( levels.size() );
+}
+}
+
 bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const QString &factorLayerId,
                                                    const QVector<double> &levels, QString *error,
                                                    bool refuseUnresolved, int *unresolvedOut )
@@ -498,13 +510,14 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
     return false;
   }
   for ( double level : levels )
-  {
     if ( !std::isfinite( level ) )
     {
       paleo::workflow_detail::setError( error, tr( "等值级别必须为有限数值" ) );
       return false;
     }
-  }
+  // #149 对偶缺口：制图工作场 FIXED_LEVELS 路径须在进 GDAL 前拒绝超限级别数。
+  const QString levelCountError = cartographicLevelCountError( levels );
+  if ( !levelCountError.isEmpty() ) { paleo::workflow_detail::setError( error, levelCountError ); return false; }
 
   QVector<LayerDeclaration> declared;
   QString readErr;
@@ -527,8 +540,7 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
     paleo::workflow_detail::setError( error, tr( "图层 %1 未在清单声明" ).arg( factorLayerId ) );
     return false;
   }
-  if ( paleo::singlefactor::isCartographicProductLayer( factorLayerId, factorDecl->group ) )
-  {
+  if ( paleo::singlefactor::isCartographicProductLayer( factorLayerId, factorDecl->group ) ) {
     paleo::workflow_detail::setError( error, tr( "解释性制图工作场不能当作分析场" ) );
     return false;
   }

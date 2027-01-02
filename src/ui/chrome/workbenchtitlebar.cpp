@@ -31,6 +31,9 @@ QToolButton *makeIconToolBtn(const QString &iconName, const QString &tip, QWidge
   b->setIcon(PaleoIcons::shellIcon(iconName, kIconPx));
   b->setToolTip(tip);
   b->setAccessibleName(tip);
+  // Qlementine 的 polish 会把 QToolButton 一律降为 NoFocus；先 polish 再声明
+  // TabFocus，保证标题栏按钮可经键盘到达（TE-D2-F07）。
+  b->ensurePolished();
   b->setFocusPolicy(Qt::TabFocus);
   return b;
 }
@@ -50,6 +53,7 @@ QToolButton *makeTextToolBtn(const QString &text,
   b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   b->setIcon(PaleoIcons::shellIcon(iconName, kIconPx));
   b->setIconSize(QSize(kIconPx, kIconPx));
+  b->ensurePolished();
   b->setFocusPolicy(Qt::TabFocus);
   return b;
 }

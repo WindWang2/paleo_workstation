@@ -3,6 +3,7 @@
 
 #include "qgis/mapselectionlink.h"
 #include "selectioncontext.h"
+#include "viewlinkagehub.h"
 
 // §31 well–map linkage.
 // All QgsVectorLayer / ID->FID index / QSignalBlocker plumbing lives in
@@ -36,15 +37,10 @@ WellMapLink::~WellMapLink() = default;
 namespace
 {
 // 只有井域来源才应驱动地图井层选中；地震/标注点等外域选择不得清空井层。
+// 词表唯一来源：ViewLinkageHub::isWellSelectionDomain。
 bool isWellSelectionOrigin(const QString &origin)
 {
-  static const QStringList origins{
-      QStringLiteral("well"), QStringLiteral("well_map"), QStringLiteral("wellpanel"),
-      QStringLiteral("wellsection"), QStringLiteral("wellcomposite"), QStringLiteral("well_log"),
-      QStringLiteral("stratigraphy"), QStringLiteral("datatree"), QStringLiteral("datapreview"),
-      QStringLiteral("agent_navigation"), QStringLiteral("rebind"),
-      QStringLiteral("evidence_well"), QStringLiteral("crossplot"), QStringLiteral("tree")};
-  return origins.contains(origin);
+  return paleo::workspace::ViewLinkageHub::isWellSelectionDomain(origin);
 }
 } // namespace
 

@@ -51,7 +51,8 @@ public:
   void applyConfiguration();
 
   // 面板提供完整源曲线池，已被用户从当前布局移除的曲线也能恢复默认组合。
-  void setCurvePool(const QVector<CurveData> &curves) { m_allCurves = curves; }
+  // 注入后立即刷新按钮态（构造期按画布现有曲线判定的禁用需随之解除）。
+  void setCurvePool(const QVector<CurveData> &curves);
 
   // 获取当前配置列表（供测试验证）
   const QList<WellTrackConfigItem> &trackItems() const { return m_tracks; }

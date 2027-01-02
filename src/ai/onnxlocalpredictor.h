@@ -2,6 +2,7 @@
 #pragma once
 #include "remotepredictrouter.h"
 #include <QString>
+#include <atomic>
 
 class PaleoOnnxService;
 
@@ -23,8 +24,12 @@ public:
   QString engineId() const override;
   bool predict(const RemotePredictionRequest &request, QVector<int> &cells,
                QString *error) override;
+  void cancel() override;
 
 private:
   PaleoOnnxService *m_onnx = nullptr;
   QString m_model;
+  // 协作取消：cancel() 递增代际；predict 在加载/推理阶段边界比快照，旧轮次
+  // 尽快退出以腾出单线程降级池（新一轮 predict 取新代际，不受影响）。
+  std::atomic<quint64> m_cancelGeneration{0};
 };

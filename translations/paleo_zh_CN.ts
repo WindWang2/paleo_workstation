@@ -33406,6 +33406,10 @@ PDF：%3
         <source>选择顶底面与曲线</source>
         <translation>选择顶底面与曲线</translation>
     </message>
+    <message>
+        <source>种子无效：请输入 0–18446744073709551615 的整数</source>
+        <translation>种子无效：请输入 0–18446744073709551615 的整数</translation>
+    </message>
 </context>
 <context>
     <name>PropertyModelWorkflow</name>
@@ -65634,6 +65638,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>地震任务服务未注入</source>
         <translation>地震任务服务未注入</translation>
     </message>
+    <message>
+        <source>属性结果来源与当前地震体不一致，请重新计算</source>
+        <translation>属性结果来源与当前地震体不一致，请重新计算</translation>
+    </message>
 </context>
 <context>
     <name>seismic::SeismicTaskService</name>
@@ -77100,6 +77108,38 @@ net_gross=0.62</translation>
         <source>从工程地震剖面标注点批量引入源点并保留溯源</source>
         <translation>从工程地震剖面标注点批量引入源点并保留溯源</translation>
     </message>
+    <message>
+        <source>相图合成</source>
+        <translation>相图合成</translation>
+    </message>
+    <message>
+        <source>打开相图合成面板，按层位生成草稿相图并查看 QA 报告</source>
+        <translation>打开相图合成面板，按层位生成草稿相图并查看 QA 报告</translation>
+    </message>
+    <message>
+        <source>属性建模</source>
+        <translation>属性建模</translation>
+    </message>
+    <message>
+        <source>打开属性建模面板，按层位与曲线建立三维属性体</source>
+        <translation>打开属性建模面板，按层位与曲线建立三维属性体</translation>
+    </message>
+    <message>
+        <source>刷新层位选择</source>
+        <translation>刷新层位选择</translation>
+    </message>
+    <message>
+        <source>应用地层分类后刷新层位选择器与层段列表</source>
+        <translation>应用地层分类后刷新层位选择器与层段列表</translation>
+    </message>
+    <message>
+        <source>AI 助手配置</source>
+        <translation>AI 助手配置</translation>
+    </message>
+    <message>
+        <source>打开 AI 助手模型与接口配置对话框</source>
+        <translation>打开 AI 助手模型与接口配置对话框</translation>
+    </message>
 </context>
 <context>
     <name>PaleoMainWindow</name>
@@ -77359,6 +77399,10 @@ net_gross=0.62</translation>
         <source>视图编辑保存失败：%1</source>
         <translation>视图编辑保存失败：%1</translation>
     </message>
+        <message>
+            <source>无法打开 AI 配置对话框</source>
+            <translation>无法打开 AI 配置对话框</translation>
+        </message>
 </context>
 <context>
     <name>Map2DViewHost</name>

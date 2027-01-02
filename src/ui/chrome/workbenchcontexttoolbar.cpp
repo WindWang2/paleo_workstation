@@ -32,8 +32,7 @@ constexpr int kIconPx = 16;
 QToolButton *makeToolBtn(QAction *act, QWidget *parent, bool textBeside = false) {
   auto *b = new QToolButton(parent);
   b->setDefaultAction(act);
-  b->setAutoRaise(true);
-  b->setFocusPolicy(Qt::TabFocus);
+  b->setAutoRaise(true); b->ensurePolished(); b->setFocusPolicy(Qt::TabFocus);
   b->setIconSize(QSize(kIconPx, kIconPx));
   if (textBeside || act->icon().isNull()) {
     b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -281,7 +280,7 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
 
   m_outputBtn = new QToolButton(this);
   m_outputBtn->setObjectName(QStringLiteral("workbenchOutputButton"));
-  m_outputBtn->setAutoRaise(true);
+  m_outputBtn->setAutoRaise(true); m_outputBtn->ensurePolished(); m_outputBtn->setFocusPolicy(Qt::TabFocus);
   m_outputBtn->setText(tr("输出"));
   m_outputBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionSharingExport.svg")));
   m_outputBtn->setIconSize(QSize(kIconPx, kIconPx));

@@ -45,12 +45,14 @@ ChartSelection chartSelection(const paleo::document::DocumentSession *session,co
 }
 }
 void XmlPreviewSession::setDocumentSession(paleo::document::DocumentSession *session,const QString &wellId) {
+  if (m_documentConn)QObject::disconnect(m_documentConn);
   m_document=session;m_wellId=wellId;
-  if(session)connect(session,&paleo::document::DocumentSession::interpretationChanged,this,[this](const QString &changedWell) {
+  if(session)m_documentConn=connect(session,&paleo::document::DocumentSession::interpretationChanged,this,[this](const QString &changedWell) {
     if(!changedWell.isEmpty() && changedWell!=m_wellId)return;
     ++m_generation;
     if(m_verificationCancelled)m_verificationCancelled->store(true);
   });
+  else m_documentConn=QMetaObject::Connection();
 }
 
 void XmlPreviewSession::open(const QString &path, const QString &expectedSha,
@@ -60,6 +62,7 @@ void XmlPreviewSession::open(const QString &path, const QString &expectedSha,
   m_verificationCancelled = std::make_shared<std::atomic_bool>(false);
   const auto cancelled = m_verificationCancelled;
   const auto generation = ++m_generation;
+  m_activeRequest = generation;
   const auto interpretation=chartSelection(m_document,m_wellId);
   // 会话独占副本：摘要和解析都只看这份，不回读调用方路径。
   m_directory = paleo::managedpath::temporaryPreviewDirectory(readOnly ? QString() : modelProject, QStringLiteral("paleo-xml"));
@@ -69,8 +72,16 @@ void XmlPreviewSession::open(const QString &path, const QString &expectedSha,
           [this, watcher, generation, cancelled] {
             if (cancelled->load() || watcher->future().isCanceled() ||
                 !watcher->future().resultCount()) {
+              const bool terminal = generation == m_activeRequest;
               watcher->deleteLater();
-              return; // 取消不发空 ready（任务终态由 track 落 Cancelled）
+              // 取消也要有终态：未被新 open 顶替时发空数据+原因，消费方据此清掉
+              // 加载态并提示，不再永久停在空白（任务终态另由 track 落 Cancelled）。
+              if (terminal) {
+                XmlPreviewData data;
+                data.chartError = QStringLiteral("读取已取消");
+                emit ready(data);
+              }
+              return;
             }
             const auto data = watcher->result();
             watcher->deleteLater();
@@ -142,6 +153,7 @@ void XmlPreviewSession::openModelWell(const QString &modelProject, qlonglong mod
   m_verificationCancelled = std::make_shared<std::atomic_bool>(false);
   const auto cancelled = m_verificationCancelled;
   const auto generation = ++m_generation;
+  m_activeRequest = generation;
   auto interpretation=chartSelection(m_document,m_wellId);
   if (m_document && !m_wellId.isEmpty()) {
     interpretation.query.allowSourceTrackFallback = true;
@@ -152,8 +164,14 @@ void XmlPreviewSession::openModelWell(const QString &modelProject, qlonglong mod
           [this, watcher, generation, cancelled] {
             if (cancelled->load() || watcher->future().isCanceled() ||
                 !watcher->future().resultCount()) {
+              const bool terminal = generation == m_activeRequest;
               watcher->deleteLater();
-              return; // 取消不发空 ready（任务终态由 track 落 Cancelled）
+              if (terminal) {
+                XmlPreviewData data;
+                data.chartError = QStringLiteral("读取已取消");
+                emit ready(data);
+              }
+              return;
             }
             const auto data = watcher->result();
             watcher->deleteLater();

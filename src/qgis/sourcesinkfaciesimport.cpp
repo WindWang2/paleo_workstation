@@ -567,8 +567,13 @@ paleo::Result<QVector<SelectedFaciesSinkSeed>> extractSinksFromSelectedFacies(
       localGridCrsWkt.trimmed().isEmpty()
           ? paleo::constraintcrs::storeCrs()
           : QgsCoordinateReferenceSystem::fromWkt( localGridCrsWkt );
-  const bool needXform = srcCrs.isValid() && dstCrs.isValid() &&
-                         !( srcCrs == dstCrs || srcCrs.toWkt() == dstCrs.toWkt() );
+  // 与 constraintcrs::transformGeometryToStoreCrs 同口径：来源/目标 CRS 无效
+  // 时坐标含义无法核实，必须拒绝写入，不能把原始坐标当局部网格米制值落盘。
+  if ( !srcCrs.isValid() || !dstCrs.isValid() )
+    return paleo::Result<QVector<SelectedFaciesSinkSeed>>::error(
+        QStringLiteral( "sourcesink.crs_transform_failed" ),
+        QObject::tr( "无法将相面图层坐标转换到工程网格" ) );
+  const bool needXform = !( srcCrs == dstCrs || srcCrs.toWkt() == dstCrs.toWkt() );
   QgsCoordinateTransform xform;
   if ( needXform )
   {

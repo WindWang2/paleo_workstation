@@ -451,6 +451,17 @@ QString PropertyModelWorkflow::paramHash(const PropertyModelRequest &request,
         hash.addData(num(ring.ys[i]).toUtf8());
         hash.addData(";");
       }
+      for (const paleo::stratgrid::ZoneHole &hole : ring.holes)
+      {
+        hash.addData("|");
+        for (std::size_t i = 0; i < hole.xs.size() && i < hole.ys.size(); ++i)
+        {
+          hash.addData(num(hole.xs[i]).toUtf8());
+          hash.addData(",");
+          hash.addData(num(hole.ys[i]).toUtf8());
+          hash.addData(";");
+        }
+      }
     }
   }
   return QString::fromLatin1(hash.result().toHex());

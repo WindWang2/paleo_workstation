@@ -139,25 +139,28 @@ private:
                      const seismic::SeismicTaskService::SeismicAttrParams &params,
                      seismic::SgySliceType type, int index)
   {
-    RunOutcome out;
+    auto out = std::make_shared<RunOutcome>();
     PaleoTask *task = svc.startAttributeSlice(
         volume, kind, params, type, index,
-        [&out](bool ok, const seismic::SeismicTaskService::SeismicAttrResult &r)
+        [out](bool ok, const seismic::SeismicTaskService::SeismicAttrResult &r)
         {
-          out.finished = true;
-          out.ok = ok;
-          out.result = r;
+          out->finished = true;
+          out->ok = ok;
+          out->result = r;
         });
     if (!task)
-      return out;
+      return *out;
     QSignalSpy changedSpy(task, &PaleoTask::changed);
-    QObject::connect(task, &PaleoTask::changed, [&out, task]()
-                     { out.percents.append(task->percent()); });
+    QObject::connect(task, &PaleoTask::changed, [out, task]()
+                     { out->percents.append(task->percent()); });
     QSignalSpy finishedSpy(task, &PaleoTask::finished);
     if (!finishedSpy.wait(60000))
-      return out; // 超时：finished=false，调用方断言失败
+    {
+      task->requestCancel();
+      return *out; // 超时：finished=false，调用方断言失败
+    }
     QCoreApplication::processEvents(); // 排队的 onFinished 投递
-    return out;
+    return *out;
   }
 
 private slots:

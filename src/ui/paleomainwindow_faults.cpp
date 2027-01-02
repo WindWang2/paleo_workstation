@@ -24,7 +24,7 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
         m_impl->m_seismicSectionDock->setFaultController(controller); // 剖面拾取 → FaultSet
 
     if (!m_impl->m_faultPanel) {
-        m_impl->m_faultPanel = new paleo::fault::FaultManagerPanel(controller, m_impl->m_canvasCtl, this);
+        m_impl->m_faultPanel = new paleo::fault::FaultManagerPanel(controller, m_impl->m_canvasCtl, this, m_impl->m_selection);
         m_impl->m_faultPanel->setObjectName(QStringLiteral("faultManagerPanel"));
         m_impl->m_faultPanel->hide(); // 按需唤出：未打开时隐藏挂在主窗下，关闭文档后归位
         m_impl->m_faultPanel->setUndoReadOnly(m_impl->m_isProjectReadOnly);

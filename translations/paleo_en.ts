@@ -33367,6 +33367,10 @@ PDF：%3
             <source>选择顶底面与曲线</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <source>种子无效：请输入 0–18446744073709551615 的整数</source>
+            <translation>Invalid seed: enter an integer in 0–18446744073709551615</translation>
+        </message>
     </context>
     <context>
         <name>PropertyModelWorkflow</name>
@@ -65609,6 +65613,10 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>地震任务服务未注入</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <source>属性结果来源与当前地震体不一致，请重新计算</source>
+            <translation>The attribute result source does not match the current seismic volume; recalculate</translation>
+        </message>
     </context>
     <context>
         <name>seismic::SeismicTaskService</name>
@@ -77656,6 +77664,38 @@ net_gross=0.62</translation>
         <source>把已登记的编图版本存回古地理图库，并同步登记到数据底座</source>
         <translation>Store a registered edited map version back into the paleogeographic map library and sync with the area model</translation>
     </message>
+    <message>
+        <source>相图合成</source>
+        <translation>Facies mapping</translation>
+    </message>
+    <message>
+        <source>打开相图合成面板，按层位生成草稿相图并查看 QA 报告</source>
+        <translation>Open the facies mapping panel to draft a facies map for the horizon and review the QA report</translation>
+    </message>
+    <message>
+        <source>属性建模</source>
+        <translation>Property modeling</translation>
+    </message>
+    <message>
+        <source>打开属性建模面板，按层位与曲线建立三维属性体</source>
+        <translation>Open the property modeling panel to build a 3D property volume from horizons and curves</translation>
+    </message>
+    <message>
+        <source>刷新层位选择</source>
+        <translation>Refresh horizon selection</translation>
+    </message>
+    <message>
+        <source>应用地层分类后刷新层位选择器与层段列表</source>
+        <translation>Refresh horizon selectors and the interval list after applying a stratigraphic classification</translation>
+    </message>
+    <message>
+        <source>AI 助手配置</source>
+        <translation>AI assistant settings</translation>
+    </message>
+    <message>
+        <source>打开 AI 助手模型与接口配置对话框</source>
+        <translation>Open the AI assistant model and endpoint configuration dialog</translation>
+    </message>
 </context>
 <context>
     <name>PaleoMainWindow</name>
@@ -77914,6 +77954,10 @@ net_gross=0.62</translation>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="116" />
             <source>视图编辑保存失败：%1</source>
             <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无法打开 AI 配置对话框</source>
+            <translation>Unable to open the AI configuration dialog</translation>
         </message>
 </context>
 <context>

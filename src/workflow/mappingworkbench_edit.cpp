@@ -863,7 +863,8 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
   stem = stem.left(48);
   LayerDeclaration decl;
   decl.layerId = QStringLiteral("boundary.%1-%2").arg(stem, pathHash);
-  const QString previousSource = declaration(decl.layerId).source;
+  const LayerDeclaration previous = declaration(decl.layerId);
+  const QString previousSource = previous.source;
   decl.horizon.clear();          // 共享层——不随层位切换释放
   decl.type = QStringLiteral("vector");
   decl.source = copy;
@@ -876,7 +877,10 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
     return false;
   }
   if (const auto r = paleo::qgis::styleAndRepaintBoundaryLayer(m_layers, decl.layerId); !r) {
-    m_layers->removeDeclaration(decl.layerId);
+    if (previousSource.isEmpty())
+      m_layers->removeDeclaration(decl.layerId);
+    else if (!m_layers->declare(previous))
+      m_layers->removeDeclaration(decl.layerId);
     QFile::remove(copy);
     fail(error, r.message());
     return false;

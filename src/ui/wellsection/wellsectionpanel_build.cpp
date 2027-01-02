@@ -489,7 +489,8 @@ void WellSectionPanel::syncToolbarState()
             : (m_faultStatus.isEmpty() || !m_faultsOn
                    ? tr("断层投绘（断面与剖面井径求交）")
                    : m_faultStatus));
-    const QSignalBlocker b(m_faultBtn);
+    // setChecked 不发 clicked（用户路径不重入）；不阻塞 toggled，留给
+    // 情境栏镜像跟随（ToolButtonFollow）。
     m_faultBtn->setChecked(m_faultsOn);
   }
   if (m_flattenBtn)

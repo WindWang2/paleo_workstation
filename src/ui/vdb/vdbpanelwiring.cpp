@@ -26,6 +26,7 @@ namespace {
 VdbLastSelection buildLastSelection(const VdbDownloadPage *page, const QVector<VdbResourceQuery> &queries) {
   VdbLastSelection last;
   last.package = page->currentPackageId();
+  last.object = page->objectFilter();
   if (!queries.isEmpty()) {
     last.source = queries.first().source;
     last.workArea = queries.first().projectId;
@@ -111,9 +112,27 @@ public:
   }
 
   void pushBusy(bool busy, const QString &stage) {
+    const bool downloadBusy = busy && activeDownloadJob > 0;
+    const bool uploadBusy = busy && activeUploadJob > 0;
     forEachDialog([&](VdbExchangeDialog *dlg) { dlg->setBusy(busy, stage); });
-    if (download) download->setBusy(busy);
-    if (upload) upload->setBusy(busy);
+    if (download) download->setBusy(downloadBusy);
+    if (upload) upload->setBusy(uploadBusy);
+  }
+
+  bool isStaleJob(qint64 jobId) const {
+    return jobId > 0 && jobEpochs.contains(jobId) && jobEpochs.value(jobId) != projectEpoch;
+  }
+
+  void dropStaleJob(qint64 jobId) {
+    jobEpochs.remove(jobId);
+    const bool hadActive = jobId == activeDownloadJob || jobId == activeUploadJob;
+    if (jobId == activeDownloadJob) activeDownloadJob = 0;
+    if (jobId == activeUploadJob) activeUploadJob = 0;
+    if (hadActive) {
+      const bool any = activeDownloadJob > 0 || activeUploadJob > 0;
+      pushBusy(any, activeDownloadJob > 0 ? QObject::tr("下载并导入中")
+                                          : (activeUploadJob > 0 ? QObject::tr("上传中") : QString()));
+    }
   }
 
   void pushTransferCount(int count) {
@@ -184,7 +203,14 @@ public:
 
   void refreshProject() {
     if (!aliveUi() || !workflow) return;
-    pushProjectOpen(workflow->hasProject(), workflow->projectHasGeoreference(), workflow->projectCrs());
+    // 每次工程生命周期变化都开新代次：在途作业的迟到回包不得写入新工程的页面。
+    ++projectEpoch;
+    const bool hadInFlight = activeDownloadJob > 0 || activeUploadJob > 0 || !jobEpochs.isEmpty();
+    activeDownloadJob = 0;
+    activeUploadJob = 0;
+    if (hadInFlight) pushBusy(false, QString());
+    const bool hasProject = workflow->hasProject();
+    pushProjectOpen(hasProject, workflow->projectHasGeoreference(), workflow->projectCrs());
     if (!workflow->hasProject() && openPicker) {
       openPicker->close();
       openPicker.clear();
@@ -322,7 +348,7 @@ public:
   }
 
   void showBatchProgress(const VdbBatchProgressSnapshot &snap) {
-    if (!aliveUi() || snap.total <= 1) return;
+    if (!aliveUi() || snap.total <= 1 || isStaleJob(snap.jobId)) return;
     QPointer<VdbBatchProgressDialog> &slot =
         snap.direction == VdbDirection::Download ? batchDownloadDialog : batchUploadDialog;
     qint64 &openedJob =
@@ -369,6 +395,8 @@ public:
   int queryEpoch = 0;
   qint64 activeDownloadJob = 0;
   qint64 activeUploadJob = 0;
+  int projectEpoch = 0;
+  QHash<qint64, int> jobEpochs; // 发起作业时的工程代次；代次不符的迟到回包丢弃
   qint64 openedBatchDownloadJob = 0;
   qint64 openedBatchUploadJob = 0;
 };
@@ -392,6 +420,7 @@ void connectWorkflowSignals(WiringState *state) {
   QObject::connect(state->workflow, &VdbExchangeWorkflow::downloadProgress, state,
                    [alive](qint64 jobId, int completed, int total, int succeeded, int failed, const QString &detail) {
                      if (!alive || !alive->download) return;
+                     if (alive->isStaleJob(jobId)) return;
                      if (alive->activeDownloadJob == 0 || jobId == alive->activeDownloadJob)
                        alive->download->setDownloadProgress(completed, total, succeeded, failed, detail);
                    });
@@ -406,6 +435,11 @@ void connectWorkflowSignals(WiringState *state) {
   QObject::connect(state->workflow, &VdbExchangeWorkflow::downloadFinished, state,
                    [alive](qint64 jobId, const QVector<VdbDownloadResult> &results) {
                      if (!alive) return;
+                     if (alive->isStaleJob(jobId)) {
+                       alive->dropStaleJob(jobId);
+                       return;
+                     }
+                     alive->jobEpochs.remove(jobId);
                      if (jobId == alive->activeDownloadJob || alive->activeDownloadJob == 0) {
                        alive->activeDownloadJob = 0;
                        alive->pushBusy(alive->activeUploadJob > 0,
@@ -419,6 +453,11 @@ void connectWorkflowSignals(WiringState *state) {
   QObject::connect(state->workflow, &VdbExchangeWorkflow::uploadFinished, state,
                    [alive](qint64 jobId, const QVector<VdbUploadResult> &results) {
                      if (!alive) return;
+                     if (alive->isStaleJob(jobId)) {
+                       alive->dropStaleJob(jobId);
+                       return;
+                     }
+                     alive->jobEpochs.remove(jobId);
                      if (jobId == alive->activeUploadJob || alive->activeUploadJob == 0) {
                        alive->activeUploadJob = 0;
                        alive->pushBusy(alive->activeDownloadJob > 0,
@@ -523,6 +562,7 @@ void connectDownloadPage(WiringState *state) {
     const qint64 id = alive->workflow->downloadAndImport(req);
     if (id > 0) {
       alive->activeDownloadJob = id;
+      alive->jobEpochs.insert(id, alive->projectEpoch);
       alive->pushBusy(true, QObject::tr("下载并导入中"));
       alive->refreshTransfers();
     }
@@ -610,6 +650,7 @@ void connectUploadPage(WiringState *state) {
                      const qint64 id = alive->workflow->upload(items, sw, recs, true);
                      if (id > 0) {
                        alive->activeUploadJob = id;
+                       alive->jobEpochs.insert(id, alive->projectEpoch);
                        alive->pushBusy(true, QObject::tr("上传中"));
                        alive->refreshTransfers();
                      }
@@ -630,10 +671,16 @@ void connectRecordsPage(WiringState *state) {
     if (job > 0) alive->workflow->cancel(job);
   });
   QObject::connect(rec, &VdbTransferRecordsPage::retryRequested, state, [alive](const QString &id) {
-    if (alive && alive->workflow) alive->workflow->retryUpload({id});
+    if (alive && alive->workflow) {
+      const qint64 job = alive->workflow->retryUpload({id});
+      if (job > 0) alive->jobEpochs.insert(job, alive->projectEpoch);
+    }
   });
   QObject::connect(rec, &VdbTransferRecordsPage::reviewRequested, state, [alive](const QString &id, bool received) {
-    if (alive && alive->workflow) alive->workflow->resolveNeedsReview(id, received);
+    if (alive && alive->workflow) {
+      const qint64 job = alive->workflow->resolveNeedsReview(id, received);
+      if (job > 0) alive->jobEpochs.insert(job, alive->projectEpoch);
+    }
   });
 }
 

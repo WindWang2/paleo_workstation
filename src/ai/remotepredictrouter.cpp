@@ -316,6 +316,8 @@ RemotePredictionRouter::~RemotePredictionRouter()
   m_cancelled = true;
   if (m_transport)
     m_transport->abort();
+  if (m_fallbackCancel)
+    m_fallbackCancel->store(true);
   if (m_local)
     m_local->cancel();
   if (m_ownedLocal)
@@ -370,6 +372,16 @@ void RemotePredictionRouter::cancel()
   m_cancelled = true;
   if (m_transport)
     m_transport->abort();
+  // 取消须传播到在飞本地降级并腾空单线程降级池：通知引擎协作取消、作废本轮
+  // 降级令牌、清掉尚未开跑的排队任务，避免下一轮降级排在陈旧推理之后。
+  if (m_local)
+    m_local->cancel();
+  if (m_ownedLocal)
+    m_ownedLocal->cancel();
+  if (m_fallbackCancel)
+    m_fallbackCancel->store(true);
+  if (m_fallbackPool)
+    m_fallbackPool->clear();
   // 轮次号置 0（= 无有效在飞轮次）+ m_running=false：在飞回包一律判过期，
   // 取消之后不会再补一个 completed（幽灵结果）。
   m_runId = 0;
@@ -447,12 +459,15 @@ void RemotePredictionRouter::runLocalFallback(quint64 runId,
                                    // m_ownedLocal 持有到 router 析构，指针稳定。
   if (!m_fallbackPool)
     return;
+  // 本轮降级取消令牌：cancel() 置真；新一轮提交时换新令牌，旧轮次不受影响。
+  auto cancelFlag = std::make_shared<std::atomic_bool>(false);
+  m_fallbackCancel = cancelFlag;
   QPointer<RemotePredictionRouter> self(this);
-  m_fallbackPool->start([this, self, runId, request, stageError, local] {
+  m_fallbackPool->start([this, self, runId, request, stageError, local, cancelFlag] {
     // C-15（full-audit-20261020）：关停窗口守卫——池线程执行中 router 可能恰在
     // 析构（quit 场景池等待超时/未等），invokeMethod 的上下文对象不得用裸 this；
-    // self 失效即静默放弃本次本地降级结算。
-    if (!self)
+    // self 失效或本轮已取消即静默放弃本次本地降级结算（不占单线程降级池）。
+    if (!self || cancelFlag->load())
       return;
     QVector<int> cells;
     QString localError;

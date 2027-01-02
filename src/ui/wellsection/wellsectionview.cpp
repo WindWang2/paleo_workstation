@@ -166,22 +166,39 @@ paleo::VoidResult WellSectionView::addOverlayItem(const DataItemRef &item) {
   if (!item.isValid()) {
     return paleo::VoidResult::error(QStringLiteral("view.invalid_overlay"), tr("无效的叠加对象"));
   }
-  if (!m_overlayItems.contains(item)) {
-    m_overlayItems.append(item);
-  }
-  if (m_panel) {
-    if (item.kind == QLatin1String(DataItemKinds::kModelWell) && !item.id.trimmed().isEmpty()) {
+  if (item.kind == QLatin1String(DataItemKinds::kModelWell)) {
+    // 模型井 id 是数据模型数值井号，剖面井列表只认 catalog 实体井 id：
+    // 经壳层注入的解析钩子换算，解析不到明确报错而不是把井号当实体 id。
+    bool ok = false;
+    const qlonglong modelWellId = item.id.trimmed().toLongLong(&ok);
+    const QString wellId =
+        (ok && modelWellId > 0 && m_hooks.resolveModelWellId)
+            ? m_hooks.resolveModelWellId(modelWellId)
+            : QString();
+    if (wellId.isEmpty()) {
+      return paleo::VoidResult::error(QStringLiteral("view.overlay_unresolved"),
+                                      tr("未找到井 %1").arg(item.id.trimmed()));
+    }
+    if (!m_overlayItems.contains(item)) {
+      m_overlayItems.append(item);
+    }
+    if (m_panel) {
       QStringList ids = m_panel->wellIds();
-      if (!ids.contains(item.id.trimmed())) {
-        ids.append(item.id.trimmed());
+      if (!ids.contains(wellId)) {
+        ids.append(wellId);
         m_panel->setWellIds(ids);
       }
       refreshMetricsReadout();
       publishCompanionFootprint();
       emit titleChanged(title());
-    } else if (item.kind == QLatin1String(DataItemKinds::kCatalogAsset)) {
-      m_panel->setSeismicEnabled(true);
     }
+    return paleo::VoidResult::ok({});
+  }
+  if (!m_overlayItems.contains(item)) {
+    m_overlayItems.append(item);
+  }
+  if (m_panel && item.kind == QLatin1String(DataItemKinds::kCatalogAsset)) {
+    m_panel->setSeismicEnabled(true);
   }
   return paleo::VoidResult::ok({});
 }
@@ -253,10 +270,10 @@ QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
       connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
       if (src->isCheckable() && src->popupMode() != QToolButton::InstantPopup)
         connect(b, &QToolButton::clicked, src, &QToolButton::click);
-    } else if (src->isCheckable()) {
-      connect(b, &QToolButton::toggled, src, &QToolButton::setChecked);
-      connect(src, &QToolButton::toggled, b, &QToolButton::setChecked);
     } else {
+      // 无菜单：非勾选钮与可勾选钮（断层投绘）都转发 click——click() 会
+      // 自行翻转并发出 clicked，真实开关逻辑接在源按钮 clicked 上；勾选
+      // 态回写由 ToolButtonFollow 跟随源 toggled（源端不阻塞信号）。
       connect(b, &QToolButton::clicked, src, &QToolButton::click);
     }
     lay->addWidget(b);

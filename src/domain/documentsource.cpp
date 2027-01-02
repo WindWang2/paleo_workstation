@@ -89,9 +89,13 @@ bool sourceBindingFromJson(const QJsonObject &json,SourceBinding &binding,QStrin
     binding={};
     if(json["schema"].toInt()!=1 || !sourceRefFromJson(json["source"].toObject(),binding.source))
         return fail(error,QStringLiteral("不支持的来源关联格式"));
+    bool revisionOk=false;
+    const auto revision=json["revision"].toString().toULongLong(&revisionOk);
+    if(!revisionOk)
+        return fail(error,QStringLiteral("来源关联版本号缺失或无效"));
     binding.id=json["id"].toString();binding.resourceKind=json["resourceKind"].toString();binding.resourceId=json["resourceId"].toString();
     binding.role=json["role"].toString();binding.scope=json["scope"].toString();binding.evidence=json["evidence"].toString();
-    binding.resolution=json["resolution"].toString();binding.primary=json["primary"].toBool();binding.revision=json["revision"].toString().toULongLong();
+    binding.resolution=json["resolution"].toString();binding.primary=json["primary"].toBool();binding.revision=revision;
     binding.decision=BindingDecision(json["decision"].toInt(-1));binding.locator.kind=LocatorKind(json["locatorKind"].toInt(-1));
     binding.locator.fields=json["locator"].toObject().toVariantMap();
     for(const auto &entry:json["claims"].toArray()) {const auto claim=entry.toObject();binding.identityClaims.append({claim["origin"].toString(),claim["value"].toString()});}

@@ -264,6 +264,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
                                  const QVector<QPair<QString, QString>> &wells, bool auxOnly,
                                  const QVector<EntityAssetLink> &links,
                                  QWidget *host, QVBoxLayout *lay);
+    // 模型 RAW well_log 支路（areaModelSourceId>0）：落定本标签井身份；单井直入
+    // 模型正文，多井给井下拉框（buildContent 分支析出，防函数体超预算）。
+    QWidget *buildModelWellLogContent(CatalogQuery cat, const QString &assetId,
+                                      const QString &abs,
+                                      const QVector<QPair<QString, QString>> &wells,
+                                      QWidget *host, QVBoxLayout *lay);
     // 方向20 轮4：buildContent 的「horizon」分支析出到 datapreviewtabhorizon.cpp。
     QWidget *buildRawHorizonContent(const CatalogVersion &version, const QString &assetId,
                                    QWidget *host, QVBoxLayout *layout);

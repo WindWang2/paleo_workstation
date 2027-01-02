@@ -2,6 +2,7 @@
 // Processing 包装：读图层、调用数值核、写栅格。插值公式在 localidw.cpp。
 #include "localdirectionalgorithm.h"
 #include "singlefactor_internal.h"
+#include "../geostat/kriging.h"
 #include "../paleoalgorithms.h"
 #include "../rasterout.h"
 #include "cartographicworkfile.h"
@@ -97,9 +98,7 @@ QVariantMap parametersForHash( const sf::PreparedInput &input, const sf::GridSpe
   parameters.insert( QStringLiteral( "duplicate_policy" ), utf8( resolved.duplicatePolicy ) );
   parameters.insert( QStringLiteral( "power" ), resolved.power );
   parameters.insert( QStringLiteral( "coverage" ),
-                     resolved.coverage == sf::CoverageMode::DomainExtrapolation
-                         ? QStringLiteral( "domain_extrapolation" )
-                         : QStringLiteral( "well_supported" ) );
+      resolved.coverage == sf::CoverageMode::DomainExtrapolation ? QStringLiteral( "domain_extrapolation" ) : QStringLiteral( "well_supported" ) );
   parameters.insert( QStringLiteral( "well_cluster_locality" ), resolved.wellClusterLocality );
   parameters.insert( QStringLiteral( "require_full_coverage" ), resolved.requireFullCoverage );
   parameters.insert( QStringLiteral( "spacing_subsampled" ), resolved.spacingSubsampled );
@@ -107,8 +106,7 @@ QVariantMap parametersForHash( const sf::PreparedInput &input, const sf::GridSpe
   parameters.insert( QStringLiteral( "step" ), resolved.step );
   parameters.insert( QStringLiteral( "span" ), resolved.span );
   parameters.insert( QStringLiteral( "tolerance" ), resolved.tolerance );
-  parameters.insert( QStringLiteral( "search_radius" ),
-                     resolved.searchRadius ? QVariant( *resolved.searchRadius ) : QVariant() );
+  parameters.insert( QStringLiteral( "search_radius" ), resolved.searchRadius ? QVariant( *resolved.searchRadius ) : QVariant() );
   parameters.insert( QStringLiteral( "supported_radius" ), resolved.supportedRadius );
   parameters.insert( QStringLiteral( "supported_min_points" ), resolved.supportedMinPoints );
   parameters.insert( QStringLiteral( "min_points" ), resolved.minPoints );
@@ -122,10 +120,12 @@ QVariantMap parametersForHash( const sf::PreparedInput &input, const sf::GridSpe
   parameters.insert( QStringLiteral( "variogram_azimuth" ), resolved.variogramAzimuthDeg );
   parameters.insert( QStringLiteral( "variogram_anisotropy_ratio" ), resolved.variogramAnisotropyRatio );
   parameters.insert( QStringLiteral( "kriging_max_points" ), resolved.krigingMaxPoints );
-  // P2 钳制诚实面：K 超 64 时引擎内钳到 [1,64]（localidw.cpp clampKrigingParams）。
-  // kriging_max_points 仍记请求值（既有指纹可比性不变）；仅发生钳制时补生效值。
-  const int krigingMaxEffective =
-      resolved.krigingMaxPoints > 0 ? std::clamp( resolved.krigingMaxPoints, 1, 64 ) : 0;
+  // P2 钳制诚实面：K 超 64 时引擎内钳到 [1,64]（localidw.cpp clampKrigingParams）；K=0（全样本）
+  // + 半径且样本超矩阵预算上限 2895 时每格邻域同样封顶 2895。kriging_max_points 仍记请求值。
+  const bool krigingAllCapped = resolved.krigingMaxPoints <= 0 && resolved.searchRadius &&
+      *resolved.searchRadius > 0.0 && input.samples.size() > static_cast<std::size_t>( paleo::geostat::kMaxGlobalFactorSamples );
+  const int krigingMaxEffective = resolved.krigingMaxPoints > 0 ? std::clamp( resolved.krigingMaxPoints, 1, 64 )
+      : ( krigingAllCapped ? paleo::geostat::kMaxGlobalFactorSamples : 0 );
   if ( krigingMaxEffective != resolved.krigingMaxPoints )
     parameters.insert( QStringLiteral( "kriging_max_points_effective" ), krigingMaxEffective );
   // D6：百分数→比例会把全部样本值 ×0.01（samples.cpp），栅格数值相差 100 倍。

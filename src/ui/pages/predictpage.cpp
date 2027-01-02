@@ -709,7 +709,13 @@ bool PredictPage::collectSchemaParams(QVariantMap *out)
   // 预测类型随参数下发（英文 stable id；QgsProcessing 忽略未定义键，无副作用）。
   if (auto *types = child<QComboBox>(this, "predictTypeCombo"))
     params.insert(QStringLiteral("predictType"), types->currentData());
-  collectSeismicMaskParams(&params);
+  const paleo::VoidResult maskResult = collectSeismicMaskParams(&params);
+  if (!maskResult)
+  {
+    if (status)
+      status->setText(maskResult.message());
+    return false;
+  }
   *out = params;
   // 校验通过即下发：清掉上一轮的失败文案（陈旧错误不残留）。
   if (status)

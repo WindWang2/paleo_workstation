@@ -566,12 +566,21 @@ void MappingWorkbenchPage::refreshEvidenceCommandGates() {
       && !m_evidenceReason->text().trimmed().isEmpty();
   const bool singleEditable = editableEvidence && evidenceSelection.size() == 1
       && !m_evidenceSnapshot.contains("error");
-  gate("updateEvidence", singleEditable && accountable && m_evidence && m_evidence->currentItem(),
+  const auto *evidenceItem = m_evidence ? m_evidence->currentItem() : nullptr;
+  // 损坏证据行（id=corrupt:<fid>，quality_error=true）的移除/修订/核验一律禁用。
+  const bool evidenceUsable = evidenceItem &&
+      !evidenceItem->data(Qt::UserRole + 1).toMap().value("quality_error").toBool();
+  gate("removeEvidence", editableEvidence && evidenceUsable,
+       tr("请选择当前详情对应的地图要素及证据"));
+  gate("updateEvidence", singleEditable && accountable && evidenceUsable,
        tr("选择一个要素及证据，并填写操作人和修订理由"));
-  gate("verifyEvidence", singleEditable && accountable && m_evidence && m_evidence->currentItem(),
+  gate("verifyEvidence", singleEditable && accountable && evidenceUsable,
        tr("选择一个要素及证据，并填写数据核验理由"));
   gate("reviewInterpretation", singleEditable && accountable,
        tr("选择一个要素，并填写解释审核理由；确认解释不等于核验数据"));
+  gate("locateEvidence",
+       evidenceItem || (m_generationEvidence && m_generationEvidence->currentItem()),
+       tr("选择带空间来源的证据；双击来源也可定位"));
 }
 void MappingWorkbenchPage::updateState() {
   const bool horizon = !m_horizon.isEmpty();
@@ -768,25 +777,10 @@ void MappingWorkbenchPage::updateState() {
       detailSnapshot.insert("records", m_workbench->evidence(selectedLayer(), evidenceSelection));
   }
   renderEvidenceSnapshot(detailSnapshot);
-  const bool editableEvidence = row.value("draft").toBool() &&
-      !evidenceSelection.isEmpty() && nativeSelectionMatchesEvidence();
   gate("selectHierarchy",
        !selectedSchema.isEmpty() && !evidenceSelection.isEmpty(),
        tr("请先在画布选择相要素，再按编辑层级扩展选区"));
-  gate("addEvidence",
-       editableEvidence && !m_evidenceText->toPlainText().trimmed().isEmpty(),
-       tr("请先在编辑副本的画布中选中要素，再填写证据"));
-  gate("removeEvidence", editableEvidence && m_evidence->currentItem(),
-       tr("请选择当前详情对应的地图要素及证据"));
-  const auto actorText = m_evidenceActor->text().trimmed();
-  const bool localActorOk = actorText.startsWith(QStringLiteral("local:"))
-      && !actorText.mid(6).trimmed().isEmpty();
-  const bool accountable = localActorOk && !m_evidenceReason->text().trimmed().isEmpty();
-  const bool singleEditable = editableEvidence && evidenceSelection.size() == 1 && !m_evidenceSnapshot.contains("error");
-  gate("updateEvidence", singleEditable && accountable && m_evidence->currentItem(), tr("选择一个要素及证据，并填写操作人和修订理由"));
-  gate("verifyEvidence", singleEditable && accountable && m_evidence->currentItem(), tr("选择一个要素及证据，并填写数据核验理由"));
-  gate("reviewInterpretation", singleEditable && accountable, tr("选择一个要素，并填写解释审核理由；确认解释不等于核验数据"));
-  gate("locateEvidence", m_evidence->currentItem() || m_generationEvidence->currentItem(), tr("选择带空间来源的证据；双击来源也可定位"));
+  refreshEvidenceCommandGates();
   gate("evidenceGraph", selected, tr("选择已保存的图件或地图图斑"));
   gate("welltracks",
        wellResult,

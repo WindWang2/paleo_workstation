@@ -319,12 +319,21 @@ CandidateBoundaryResult extractCandidateRegions( const CandidateBoundaryRequest 
       if ( !line )
         continue;
       if ( hasDomain )
+      {
         line = makeGeom( ctx.handle,
                          GEOSIntersection_r( ctx.handle, line.get(), domainUnion.get() ) );
-      if ( !line || GEOSisEmpty_r( ctx.handle, line.get() ) == 1 )
+        if ( !line )
+        {
+          // PW-088 同口径：求交失败（拓扑异常）≠ 裁剪后为空（正常裁掉）。
+          result.status = Status::NumericalFailure;
+          result.message = "等值线裁剪编图域失败（几何拓扑异常）";
+          result.diagnostics.insert( QStringLiteral( "contour_clip_failed" ), true );
+          return result;
+        }
+      }
+      if ( GEOSisEmpty_r( ctx.handle, line.get() ) == 1 )
       {
-        // 求交失败（拓扑异常）与裁剪后为空都记账：前者是失败、后者是正常
-        // 裁掉——诊断字段让调用方能区分，不静默丢线。
+        // 裁剪后为空 = 正常裁掉，仅计入 dropped_contour_lines。
         ++droppedContourLines;
         continue;
       }

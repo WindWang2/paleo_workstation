@@ -288,6 +288,7 @@ void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64
 void VdbDownloadPage::setResources(const Page &pageData) {
   m_errorText.clear();
   m_rows = pageData.rows;
+  if (!m_rows.isEmpty()) m_permissionDenied = false;
   m_pageCount = pageData.pageCount;
   m_fullPage = pageData.mayHaveMore;
   m_resourceTotal = pageData.total >= 0 ? pageData.total : m_rows.size();

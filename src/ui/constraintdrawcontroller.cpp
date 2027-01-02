@@ -152,6 +152,7 @@ void ConstraintDrawController::teardown()
   m_horizon.clear();
   m_shape.clear();
   m_faciesCode = -1;
+  disconnect( m_toolWatch );
   // 只在画布当前工具仍是本控制器的工具时才走正式 unset（deactivate）路径——
   // 工具已被外部换走时，画布上那个工具是别人的，unset 它会踢掉用户正在用的
   // 工具（外部换走后的陈旧 m_tool 经 mapToolSet 哨子已同步清零，见

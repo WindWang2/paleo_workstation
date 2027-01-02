@@ -460,6 +460,9 @@ void VdbUploadPage::updateActions() {
     if (!b.isEmpty()) blockers.append(tr("%1 %2：%3").arg(entry.wellName, entry.dataset, b));
     if (!m_authorized.isEmpty() && !m_authorized.contains(entry.dataset)) hasUnauthorized = true;
   }
+  // 直发必须同时给出接收软件与接收用户：只选人不选软件时后端提交必败。
+  if (!selected.isEmpty() && !m_receivers.isEmpty() && receiverSoftware().isEmpty())
+    blockers.append(tr("接收软件") + QStringLiteral(": ") + tr("未选择"));
   const QStringList allMessages = blockers + m_notes;
   const bool hasBlockers = !blockers.isEmpty();
   m_blocker->setVisible(!allMessages.isEmpty());
@@ -520,6 +523,7 @@ void VdbUploadPage::confirmAndSubmit() {
   if (selected.isEmpty()) return;
   const QString software = receiverSoftware();
   const QStringList recs = m_receivers;
+  if (!recs.isEmpty() && software.isEmpty()) return; // 直发缺接收软件：提交按钮已禁用，这里兜底
   const QString effectiveSoftware = recs.isEmpty() ? QString() : software;
   const QString msg = effectiveSoftware.isEmpty()
                           ? tr("确认向 VDB 平台上传选中的 %1 条数据吗？").arg(selected.size())

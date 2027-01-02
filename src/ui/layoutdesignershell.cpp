@@ -974,10 +974,9 @@ void PaleoLayoutDesignerShell::openPageProperties()
       m_statusBar->showMessage( tr( "版面还没有页面。" ) );
     return;
   }
-
   const int current = m_view ? qBound( 0, m_view->currentPage(), pages->pageCount() - 1 ) : 0;
   QgsLayoutItem *pageItem = pages->page( current );
-
+  if ( !pageItem ) return;
   // Non-modal: page setup is a side panel concept in the QGIS designer, and a
   // modal dialog would block the palette/status flows that share this shell.
   auto *dialog = new QDialog( this );
@@ -986,6 +985,7 @@ void PaleoLayoutDesignerShell::openPageProperties()
   auto *lay = new QVBoxLayout( dialog );
   lay->setContentsMargins( 0, 0, 0, 0 );
   lay->addWidget( new QgsLayoutPagePropertiesWidget( dialog, pageItem ) );
+  connect( pageItem, &QObject::destroyed, dialog, &QDialog::close ); // 页面销毁即关，防悬垂 mPage
   dialog->setAttribute( Qt::WA_DeleteOnClose );
   dialog->show();
 }

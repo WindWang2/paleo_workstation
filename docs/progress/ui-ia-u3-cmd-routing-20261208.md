@@ -57,6 +57,8 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `文档:连井剖面` | 停靠文档 `wellSectionDock`（默认底栏），经 `WorkspaceDockDocuments::open` 打开 |
 | `文档:地震剖面` | 停靠文档 `seismicSectionDock`（默认底栏，与 `bottomDock` tabify） |
 | `文档:三维地震` | 三维地震主视图文档 `seismic3dDock`（`Seismic3DView`，`IPaleoView`），经 `openDocument("seismic3dDock")` 打开进原生 `DockHost`，支持分屏与独立浮动窗口 |
+| `文档:相图合成` | 工作台文档 `faciesMappingDock`（隐藏面板由宿主 opener 按需 adopt） |
+| `文档:属性建模` | 工作台文档 `propertyModelDock`（隐藏面板由宿主 opener 按需 adopt） |
 | `文档:VDB 数据交换` | 停靠文档 `vdbPanelDock`（默认右区），经 `WorkspaceDockDocuments::open` 打开；功能区入口默认隐藏，经命令（Ctrl+K / 命令壳）打开 |
 | `预览文档` | `DataPreviewTabs` 登记的中央文档，标识 `preview:<页键>`（资产预览、`preview:graph` 资料图谱、`preview:project_dashboard` 工区看板等） |
 | `文档:栅状图` | 无原宿主文档，工厂登记 `document=fence`，经 `openDocument("fence")` 打开 |
@@ -286,6 +288,10 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.addFromSeismicMarker` | 源汇 | 地震剖面标注右键 / Ctrl+K | `面:QGIS视图` | `showPage→showSurface` | 从地震标注点添加源点，成功后 `shellPtr->showPage("compose")` 切回地图面 | `src/app/plugins/mappingfeatureplugin.cpp::shell.bindCommand(QStringLiteral("compose.sourcesink.addFromSeismicMarker"),` `src/app/plugins/mappingfeatureplugin.cpp::if (res) shellPtr->showPage(QStringLiteral("compose"));` |
 | `compose.sourcesink.jumpToOrigin` | 源汇 | 源汇检查器 / Ctrl+K | `不切换中央` | `命令处理器` | 跳转到源汇要素对应的来源对象位置 | `src/app/plugins/mappingfeatureplugin.cpp::shell.bindCommand(QStringLiteral("compose.sourcesink.jumpToOrigin"),` |
 | `compose.sourcesink.realignOrigin` | 源汇 | 源汇检查器 / Ctrl+K | `不切换中央` | `命令处理器` | 将源汇要素位置重新对齐到来源对象 | `src/app/plugins/mappingfeatureplugin.cpp::shell.bindCommand(QStringLiteral("compose.sourcesink.realignOrigin"),` |
+| `view.open.faciesMapping` | 窗格 / 面板 | 布局面板菜单 / 编图任务列表 / Ctrl+K | `文档:相图合成` | `openDocument` | `showPage("compose")` 后 `openDocument("faciesMappingDock")` 打开相图合成面板文档（PR-0.4 退场 dock 后补真实入口） | `src/ui/chrome/contexttoolbaractions.cpp::m_impl->m_workspaceDocuments->openDocument(QStringLiteral("faciesMappingDock"));` |
+| `view.open.propertyModel` | 窗格 / 面板 | 布局面板菜单 / 地震任务列表 / Ctrl+K | `文档:属性建模` | `openDocument` | `showPage("compose")` 后 `openDocument("propertyModelDock")` 打开属性建模面板文档（PR-0.4 退场 dock 后补真实入口） | `src/ui/chrome/contexttoolbaractions.cpp::m_impl->m_workspaceDocuments->openDocument(QStringLiteral("propertyModelDock"));` |
+| `shell.onClassificationChanged` | 内部编排 | 无命令面入口（地层分类应用后由插件触发） | `不切换中央` | `命令处理器` | 刷新层位 chip / 层段选择器 / horizonCombo / ConstraintPage 层位列表 | `src/ui/paleomainwindow_docks.cpp::bindCommand(QStringLiteral("shell.onClassificationChanged"),` |
+| `ai.openConfiguration` | AI 助手 | AI 助手 dock「配置…」 | `对话框` | `命令处理器` | 打开 AI 助手模型与接口配置对话框 | `src/app/plugins/aiagentfeatureplugin.cpp::QStringLiteral("ai.openConfiguration"),` `src/ui/paleomainwindow_attach_shell.cpp::triggerCommand(QStringLiteral("ai.openConfiguration"))` |
 | `python.generated_compute` | Agent / 批处理能力 | 无 Ribbon 入口（Agent / 批处理） | `无 UI 路由` | `无（能力宿主）` | 能力宿主执行计算，成果经任务 / 目录登记；不经 `showPage` / 文档类 | — |
 <!-- u3-routing-registry:end -->
 

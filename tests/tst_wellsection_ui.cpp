@@ -2401,8 +2401,20 @@ class TestWellSectionUi : public QObject
       // WellSectionMapBand companionLayerMode suppresses static rubberband safely.
       QgsMapCanvas canvas;
       WellSectionMapBand band(&canvas);
-      band.setCompanionLayerMode(true);
       band.setSectionPath({{0, 0}, {100, 100}});
+      QgsRubberBand *rubberBand = nullptr;
+      for (auto *item : canvas.scene()->items()) {
+        if (auto *rb = dynamic_cast<QgsRubberBand *>(item)) {
+          rubberBand = rb;
+        }
+      }
+      QVERIFY(rubberBand != nullptr);
+      QVERIFY(rubberBand->isVisible());
+      band.setCompanionLayerMode(true);
+      QVERIFY(!rubberBand->isVisible());
+      // companion 模式下再次 setSectionPath 也不得把静态橡皮筋重新显示出来。
+      band.setSectionPath({{0, 0}, {200, 200}});
+      QVERIFY(!rubberBand->isVisible());
       for (auto *item : canvas.scene()->items()) {
         if (auto *rb = dynamic_cast<QgsRubberBand *>(item)) {
           QVERIFY(!rb->isVisible());

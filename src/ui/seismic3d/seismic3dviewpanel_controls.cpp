@@ -180,6 +180,16 @@ void Seismic3DViewPanel::buildUi() {
         if (!viewport_->isSlotReady(SeismicSliceSlot::Time)) {
             requestSliceUpdate(SeismicSliceSlot::Time, SgySliceType::Time, currentTimeSample());
         }
+        // 上下文重建后渲染器 stackReady_ 已清空：用面板 values 缓存重喂堆叠层，
+        // 否则 stackMode_ 仍为真却一层不显示。
+        if (stackMode_) {
+            for (int layer = 0; layer < SeismicSliceRenderer::kMaxStackLayers; ++layer) {
+                if (!cachedStackReady_[static_cast<std::size_t>(layer)])
+                    continue;
+                viewport_->updateStackLayer(layer, cachedStackSamples_[static_cast<std::size_t>(layer)],
+                                            cachedStackImages_[static_cast<std::size_t>(layer)]);
+            }
+        }
     });
 
     // D3.x 显示控制行（colormap/透明度/值域/体渲染/截图/帧率/相机书签）

@@ -77,7 +77,7 @@ public:
   VdbError multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,
                           const QString &existingFileId, VdbMultipartState *out);
   VdbError uploadPart(const QString &fileId, int partNumber, const QString &localPath,
-                      qint64 offset, qint64 length);
+                      qint64 offset, qint64 length, qint64 totalBytes = -1);
   VdbError mergeChunks(const QString &fileId);
   VdbError generateVdbTicket(const QString &bearerToken, const QString &software,
                              const QString &softwareVersion, QString *outTicket);

@@ -21,6 +21,7 @@
 #include <QLineEdit>
 #include <QSignalSpy>
 #include <QLabel>
+#include <QScopeGuard>
 
 class TestDataServiceImportWizard : public QObject {
   Q_OBJECT
@@ -156,6 +157,10 @@ private slots:
   void threadsComboOffersParallelSelectionAndWritesEnv() {
     const QByteArray prev = qgetenv("PALEO_IMPORT_PARSER_THREADS");
     const bool hadPrev = qEnvironmentVariableIsSet("PALEO_IMPORT_PARSER_THREADS");
+    const auto restoreThreads = qScopeGuard([prev, hadPrev] {
+      if (hadPrev) qputenv("PALEO_IMPORT_PARSER_THREADS", prev);
+      else qunsetenv("PALEO_IMPORT_PARSER_THREADS");
+    });
     QTemporaryDir temp; const QString input = temp.filePath("input"); QVERIFY(QDir().mkpath(input));
     DataServiceImportWizard wizard(nullptr);
     wizard.findChild<QLineEdit *>("dataServiceProjectNameEdit")->setText("parallel-wizard");
@@ -174,8 +179,6 @@ private slots:
     wizard.accept();
     QCOMPARE(wizard.result(), int(QDialog::Accepted));
     QCOMPARE(qEnvironmentVariableIntValue("PALEO_IMPORT_PARSER_THREADS"), 2);
-    if (hadPrev) qputenv("PALEO_IMPORT_PARSER_THREADS", prev);
-    else qunsetenv("PALEO_IMPORT_PARSER_THREADS");
   }
   void newWorkspaceAfterWebMercatorProjectEmitsNoTransformErrors() {
     QStringList projErrors;
@@ -276,6 +279,10 @@ private slots:
         });
     const QByteArray prev = qgetenv("PALEO_IMPORT_PARSER_THREADS");
     const bool hadPrev = qEnvironmentVariableIsSet("PALEO_IMPORT_PARSER_THREADS");
+    const auto restoreThreads = qScopeGuard([prev, hadPrev] {
+      if (hadPrev) qputenv("PALEO_IMPORT_PARSER_THREADS", prev);
+      else qunsetenv("PALEO_IMPORT_PARSER_THREADS");
+    });
     qputenv("PALEO_IMPORT_PARSER_THREADS", "4");
 
     QTemporaryDir temp;
@@ -284,8 +291,6 @@ private slots:
     const QString projDir = temp.filePath("hy_parallel");
     QVERIFY(QDir().mkpath(projDir));
     const bool ok = paleo::area_model::importDirectory(projDir, root, report, &error);
-    if (hadPrev) qputenv("PALEO_IMPORT_PARSER_THREADS", prev);
-    else qunsetenv("PALEO_IMPORT_PARSER_THREADS");
     QObject::disconnect(conn);
 
     QVERIFY2(ok || report.imported > 0 || report.review > 0, qPrintable(error));

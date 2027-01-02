@@ -64,6 +64,7 @@ public:
   QVector<VdbResource> selectedResources() const;
   QString targetCrs() const;
   QString currentPackageId() const;
+  QString objectFilter() const;
   int page() const;
   int pageCount() const;
   QString resourceName(const QString &resourceId) const;

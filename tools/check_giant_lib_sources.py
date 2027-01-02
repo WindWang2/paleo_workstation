@@ -64,6 +64,8 @@ def load_baseline(path: Path) -> dict:
     for t in GIANT_TARGETS:
         if t not in targets or not isinstance(targets[t], list):
             raise ValueError(f"基线缺少列表 {t}：{path}")
+        if len(targets[t]) != len(set(targets[t])):
+            raise ValueError(f"基线列表 {t} 含重复项：{path}")
     return data
 
 
@@ -172,6 +174,17 @@ def selftest() -> int:
         assert cur["paleo_ui_shell"] == ["src/ui/a.cpp", "src/ui/b.cpp"], cur
         base_path = root / BASELINE_REL
         write_baseline(root, base_path, cur)
+
+        # 基线列表不得含重复项（set 比较会掩盖重复，--write-baseline 也应拒绝坏基线）
+        dup = load_baseline(base_path)
+        dup["targets"]["paleo_ui_shell"].append("src/ui/a.cpp")
+        dup_path = root / "tools/dup-baseline.json"
+        dup_path.write_text(json.dumps(dup), encoding="utf-8")
+        try:
+            load_baseline(dup_path)
+            raise AssertionError("expected load_baseline to reject duplicate entries")
+        except ValueError:
+            pass
 
         # 正向：与基线一致 → 0
         added, removed = compare(cur, load_baseline(base_path)["targets"])

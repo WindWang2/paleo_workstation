@@ -222,6 +222,10 @@ const Row kRows[] = {
      "constraint", kConstraintMorePanel, "ribbonConstraintMoreAction", "mActionOptions.svg", RM::Large,
      "", false, false, false, true, "", "更多",
      "连井剖面、井震剖面、地图导航、相图显示、捕捉与撤销"},
+    {"view.open.faciesMapping", "compose", ShellPanelToggle | ShellSidebarTask, "task.compose", 70,
+     "", "", "", "mActionNewMap.svg"},
+    {"view.open.propertyModel", "seismic", ShellPanelToggle | ShellSidebarTask, "seismic.tasks", 20,
+     "", "", "", "3d.svg"},
 
     // ---- 地图导航与绘制（6 条原 SurfaceRibbon）----
     {"map.pan", "compose", ShellContextToolbar, "map.nav", 10,

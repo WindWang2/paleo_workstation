@@ -410,9 +410,7 @@ void DataGraphPage::openFocused(const QString &asset, const QString &version,
   if (bareReopen) {
     QSettings s;
     const int saved = s.value(QStringLiteral("datagraph/lastMode"), int(Mode::Knowledge)).toInt();
-    effectiveMode = (saved >= int(Mode::Knowledge) && saved <= int(Mode::Impact))
-                        ? Mode(saved)
-                        : Mode::Knowledge;
+    effectiveMode = m_mode->findData(saved) >= 0 ? Mode(saved) : Mode::Knowledge;
     if (m_focus.isEmpty() && (effectiveMode == Mode::Relations || effectiveMode == Mode::Lineage || effectiveMode == Mode::Impact))
       effectiveMode = Mode::Knowledge;
   }

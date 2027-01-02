@@ -442,7 +442,7 @@ DataImportService::importOneFile(ImportSession &s, const QString &sourcePath,
     QString relPath, sha;
     if (!storeManagedRaw(s, validatedLogPath, assetId, versionId, &relPath, &sha, error))
       return fail(*error);
-    if ((textWellInput || wellLogInput || !gridSource.isEmpty()) && sha != sourceSha)
+    if ((textWellInput || wellLogInput || !gridSource.isEmpty() || cls.type == QLatin1String("horizon")) && sha != sourceSha)
     {
       // 本行尚无资产/版本/关联；移除自身暂存 RAW，不能提交不匹配的解析报告。
       version.managed = true;

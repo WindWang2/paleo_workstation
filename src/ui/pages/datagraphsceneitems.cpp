@@ -56,13 +56,8 @@ void DataGraphNodeItem::paintNetworkNode(QPainter *p) const {
 QGraphicsPathItem *addDataGraphEdge(QGraphicsScene *scene, QGraphicsItem *source,
     QGraphicsItem *target, const paleo::datagraph::Edge &edge, double bend) {
   const auto rectFor = [](QGraphicsItem *item) {
-    if (const auto *node = dynamic_cast<DataGraphNodeItem *>(item)) {
-      const auto rect = item->mapRectToScene(node->connectionRect());
-      if (!node->compact || !item->scene() || item->scene()->views().isEmpty()) return rect;
-      const qreal scale = item->scene()->views().first()->transform().m11();
-      const auto size = rect.size() / qMax(.01, scale);
-      return QRectF(item->scenePos() - QPointF(size.width() / 2, size.height() / 2), size);
-    }
+    if (const auto *node = dynamic_cast<DataGraphNodeItem *>(item))
+      return item->mapRectToScene(node->connectionRect());
     return item->sceneBoundingRect();
   };
   const auto a = rectFor(source), b = rectFor(target);

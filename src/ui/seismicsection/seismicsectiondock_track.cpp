@@ -189,10 +189,14 @@ SeismicSectionDockWidget::propagationReadiness(QString *reason) const {
             *reason = tr("3D 传播需以 inline 剖面为种子剖面（当前非 inline 切片/任意线）");
         return PropagationReadiness::NotInlineSection;
     }
-    const QString horizon = m_pickPanel ? m_pickPanel->currentHorizon() : QString();
+    // 空层位与执行侧同口径回落 H1（addPickFromCanvas 同样把空层位归一为 H1），
+    // 否则就绪判定通配任意层位、执行却只找 H1，入口 Ready 后必然失败。
+    const QString horizon = m_pickPanel && !m_pickPanel->currentHorizon().isEmpty()
+                                ? m_pickPanel->currentHorizon()
+                                : QStringLiteral("H1");
     const auto hasSeed = [ref, horizon](const SeismicPick &p) {
         return p.inlineNo == ref.index &&
-               (horizon.isEmpty() || p.horizonName == horizon) &&
+               p.horizonName == horizon &&
                p.confidence == 1.0f; // 手动拾取为种子（机器拾取不自带起点权威）
     };
     for (const SeismicPick &p : m_session.picks)

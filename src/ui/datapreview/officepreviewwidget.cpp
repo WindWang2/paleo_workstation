@@ -4,11 +4,13 @@
 #include "../paleoicons.h"
 #include "../common/layouthelpers.h"
 #include "../paleotheme.h"
+#include "../../services/futuretask.h"
 
 #include <QDesktopServices>
 #include <QFile>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -16,7 +18,6 @@
 #include <QLocale>
 #include <QPdfDocument>
 #include <QPdfView>
-#include <QPointer>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QStackedWidget>
@@ -78,9 +79,10 @@ bool OfficePreviewWidget::supports(const QString &path) {
 OfficePreviewWidget::OfficePreviewWidget(const QString &path,
                                          const QString &expectedSha,
                                          QWidget *parent,
-                                         PaleoTaskService *,
+                                         PaleoTaskService *tasks,
                                          const QString &projectDir)
-    : QWidget(parent), m_path(path), m_sha(expectedSha), m_projectDir(projectDir) {
+    : QWidget(parent), m_path(path), m_sha(expectedSha), m_projectDir(projectDir),
+      m_tasks(tasks) {
   setObjectName(QStringLiteral("officePreview"));
   setAccessibleName(tr("文档原生预览"));
   PaleoTheme::applyThemedStyleSheet(this, [this] {
@@ -241,6 +243,8 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
 }
 
 OfficePreviewWidget::~OfficePreviewWidget() {
+  if (m_readCancelled)
+    m_readCancelled->store(true);
   ++m_generation;
   emit previewClosed();
 }
@@ -253,6 +257,10 @@ void OfficePreviewWidget::showMessage(const QString &text, bool error) {
 
 void OfficePreviewWidget::open() {
   const quint64 gen = ++m_generation;
+  if (m_readCancelled)
+    m_readCancelled->store(true);
+  m_readCancelled = std::make_shared<std::atomic_bool>(false);
+  const auto cancelled = m_readCancelled;
   m_loaded = false;
   showMessage(QString());
   m_footerNote->hide();
@@ -261,15 +269,33 @@ void OfficePreviewWidget::open() {
 
   const QString path = m_path;
   const QString sha = m_sha;
-  QPointer<OfficePreviewWidget> self(this);
-  (void)QtConcurrent::run([self, gen, path, sha] {
-    const auto res = paleo::office::readDocument(path, sha);
-    if (!self) return;
-    QMetaObject::invokeMethod(self, [self, gen, res] {
-      if (!self || self->m_generation != gen) return;
-      self->applyResult(res);
-    }, Qt::QueuedConnection);
-  });
+  auto *watcher = new QFutureWatcher<paleo::office::ReadResult>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, gen, cancelled] {
+            const QFuture<paleo::office::ReadResult> future = watcher->future();
+            watcher->deleteLater();
+            if (m_generation != gen)
+              return; // 已被更新的打开/关闭顶替
+            if (!future.resultCount()) {
+              if (cancelled->load() || future.isCanceled()) {
+                paleo::office::ReadResult res;
+                res.error = tr("已取消");
+                applyResult(res);
+              }
+              return;
+            }
+            applyResult(future.result());
+          });
+  const QFuture<paleo::office::ReadResult> future = QtConcurrent::run(
+      paleo::tasks::pool(m_tasks), [path, sha, cancelled] {
+        return paleo::office::readDocument(path, sha,
+                                           [cancelled] { return cancelled->load(); });
+      });
+  auto *task = paleo::tasks::track(m_tasks, watcher, future, tr("文档原生预览"), true);
+  if (task)
+    connect(task, &PaleoTask::cancelAsked, watcher,
+            [cancelled] { cancelled->store(true); });
+  watcher->setFuture(future);
 }
 
 void OfficePreviewWidget::applyResult(const paleo::office::ReadResult &res) {
@@ -330,6 +356,10 @@ void OfficePreviewWidget::applyResult(const paleo::office::ReadResult &res) {
 }
 
 void OfficePreviewWidget::renderSpreadsheet(const paleo::office::ReadResult &res) {
+  // QTabWidget::clear() 只摘页不删页——旧表（含全部单元格项）须先显式销毁。
+  for (int i = 0; i < m_sheetTabs->count(); ++i)
+    if (QWidget *page = m_sheetTabs->widget(i))
+      page->deleteLater();
   m_sheetTabs->clear();
   m_tables.clear();
   for (const auto &sheet : res.sheets) {

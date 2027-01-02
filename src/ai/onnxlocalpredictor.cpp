@@ -19,12 +19,20 @@ bool OnnxLocalPredictor::isConfigured() const {
   return m_onnx != nullptr && !m_model.isEmpty();
 }
 
+void OnnxLocalPredictor::cancel() {
+  m_cancelGeneration.fetch_add(1, std::memory_order_relaxed);
+}
+
 bool OnnxLocalPredictor::predict(const RemotePredictionRequest &request,
                                  QVector<int> &cells, QString *error) {
   const auto fail = [error](const QString &msg) {
     if (error)
       *error = msg;
     return false;
+  };
+  const quint64 cancelGeneration = m_cancelGeneration.load(std::memory_order_relaxed);
+  const auto cancelled = [this, cancelGeneration]() {
+    return m_cancelGeneration.load(std::memory_order_relaxed) != cancelGeneration;
   };
   if (!m_onnx || m_model.isEmpty())
     return fail(QObject::tr("无本地 ORT 降级（未绑定模型）"));
@@ -37,6 +45,8 @@ bool OnnxLocalPredictor::predict(const RemotePredictionRequest &request,
   if (m_onnx->loadModelMeta(m_model, &meta, error) != OnnxLoadStatus::Ok)
     return fail(error && !error->isEmpty() ? *error
                                            : QObject::tr("本地模型加载失败"));
+  if (cancelled())
+    return fail(QObject::tr("已取消"));
 
   if (meta.inputShape.size() != 4 || meta.inputShape[0] > 1 ||
       meta.inputShape[1] > 1)
@@ -53,6 +63,8 @@ bool OnnxLocalPredictor::predict(const RemotePredictionRequest &request,
                         {1, 1, request.rows, request.columns}, &runErr);
   if (!runErr.isEmpty())
     return fail(runErr);
+  if (cancelled())
+    return fail(QObject::tr("已取消"));
   if (out.shape.size() != 4 || out.shape[0] != 1 ||
       out.shape[2] != request.rows || out.shape[3] != request.columns)
     return fail(QObject::tr("本地模型输出形状与请求网格不符"));

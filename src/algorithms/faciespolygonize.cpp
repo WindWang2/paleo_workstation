@@ -767,15 +767,15 @@ QVariantMap FaciesPolygonizeAlgorithm::processAlgorithm( const QVariantMap &para
           if ( xform )
           {
             QgsGeometry g = feat.geometry();
-            try
-            {
-              g.transform( *xform );
-            }
+            Qgis::GeometryOperationResult tr = Qgis::GeometryOperationResult::Success;
+            try { tr = g.transform( *xform ); }
             catch ( const QgsCsException &e )
             {
               throw QgsProcessingException(
                   QStringLiteral( "Cannot transform a constraint feature: %1" ).arg( e.what() ) );
             }
+            if ( tr != Qgis::GeometryOperationResult::Success )
+              throw QgsProcessingException( QStringLiteral( "Constraint geometry failed to transform into the raster CRS" ) );
             collectConstraints( g, lines, points );
           }
           else

@@ -16,12 +16,6 @@ import stat
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
-import openpyxl
-import pyproj
-import segyio
-import xlsxwriter
-
 
 CRS = "EPSG:32649"
 FIELDS = ["well_name", "horizon", "top_md", "base_md", "log_layer_thickness_md",
@@ -89,6 +83,8 @@ def interval_factors(top, base, segments):
 
 
 def well_positions(root):
+    import openpyxl
+
     wb = openpyxl.load_workbook(root / "井坐标.xlsx", data_only=True, read_only=True)
     rows = list(wb.worksheets[0].values)
     result = {str(r[0]): r[1:] for r in rows[1:] if r[0]}
@@ -100,6 +96,8 @@ def well_positions(root):
 
 
 def normalize_las(path, well, position):
+    import pyproj
+
     raw = path.read_bytes()
     # Preserve the complete curve section byte-for-byte, including precision.
     split = re.search(br"(?im)^~(?:C|CURVE)\b", raw)
@@ -160,6 +158,8 @@ def normalize_horizon(path):
 
 
 def normalize_gpkg(path):
+    import pyproj
+
     path.chmod(path.stat().st_mode | stat.S_IWRITE)
     with sqlite3.connect(path) as db:
         row = db.execute("select table_name,column_name,srs_id from gpkg_geometry_columns").fetchone()
@@ -184,6 +184,9 @@ def normalize_gpkg(path):
 
 
 def collect_factors(root):
+    import numpy as np
+    import openpyxl
+
     rows = []
     for folder in sorted((root / "井").glob("A*"), key=lambda p: int(p.name[1:])):
         well = folder.name
@@ -221,6 +224,8 @@ def collect_factors(root):
 
 
 def write_factors(root, rows):
+    import xlsxwriter
+
     all_rows = [(root / "单因素/全部井分层单因素.csv", rows)]
     for well in sorted({r["well_name"] for r in rows}):
         all_rows.append((root / f"井/{well}/{well}_单因素.csv", [r for r in rows if r["well_name"] == well]))
@@ -263,6 +268,10 @@ def write_factors(root, rows):
 
 
 def apply(root, backup, resume=False):
+    import openpyxl
+    import pyproj
+    import segyio
+
     files = [p for p in root.rglob("*") if p.is_file() and
              not any(x.startswith("_") for x in p.relative_to(root).parts)]
     if backup.exists() and not resume:

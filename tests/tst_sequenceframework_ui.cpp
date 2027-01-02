@@ -421,11 +421,21 @@ private slots:
     bool legacy = false;
     QString objectName;
     QString accept;
+    QString baseFirstText;
     int fieldCount = 0;
     QTimer::singleShot( 0, &panel, [&] {
       auto *modal = QApplication::activeModalWidget();
       if ( !modal )
         return;
+      auto *dialog = qobject_cast<QDialog *>( modal );
+      if ( dialog )
+      {
+        // 兜底看门狗：驱动未能关窗时如实拒绝，不把失败拖成 ctest 超时。
+        QTimer::singleShot( 15000, dialog, [dialog] {
+          if ( dialog->isVisible() )
+            dialog->done( QDialog::Rejected );
+        } );
+      }
       legacy = modal->inherits( "QInputDialog" );
       objectName = modal->objectName();
       for ( const char *id : { "paleoPromptField.name", "paleoPromptField.top", "paleoPromptField.base" } )
@@ -434,20 +444,21 @@ private slots:
       if ( auto *name = modal->findChild<QLineEdit *>( QStringLiteral( "paleoPromptField.name" ) ) )
         name->setText( QStringLiteral( "SQ9" ) );
       if ( auto *base = modal->findChild<QComboBox *>( QStringLiteral( "paleoPromptField.base" ) ) )
-        QCOMPARE( base->itemText( 0 ), QStringLiteral( "（最深层）" ) );
+        baseFirstText = base->itemText( 0 );
       if ( auto *btn = modal->findChild<QPushButton *>( QStringLiteral( "paleoDialogAccept" ) ) )
       {
         accept = btn->text();
         btn->click();
         return;
       }
-      if ( auto *d = qobject_cast<QDialog *>( modal ) )
-        d->reject();
+      if ( dialog )
+        dialog->reject();
     } );
     addSeq->click();
     QVERIFY( !legacy );
     QCOMPARE( objectName, QStringLiteral( "paleoPromptForm" ) );
     QCOMPARE( accept, QStringLiteral( "创建" ) );
+    QCOMPARE( baseFirstText, QStringLiteral( "（最深层）" ) );
     QVERIFY( fieldCount >= 1 );
     QCOMPARE( tree->topLevelItemCount(), before + 1 );
   }

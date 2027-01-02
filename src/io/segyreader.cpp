@@ -525,6 +525,10 @@ bool SegyReader::open(const QString &path, QString *error,
     return false;
   }
 
+  // 顺序扫描取消时 openCached() 要靠 snapshot() 落 checkpoint（D2.8），而
+  // snapshot() 要求 m_path 非空——必须在扫描前记录路径（IO-02-F02）。
+  m_path = path;
+
   // ---- 头解析：二进制头 + 扩展文本头 → 首道偏移 ----
   int binNs = 0;
   int binEnsTraces = 0;
@@ -566,7 +570,6 @@ bool SegyReader::open(const QString &path, QString *error,
   // 行/道索引（排序，供测线级读取）。
   rebuildLineHashes();
 
-  m_path = path;
   return true;
 }
 

@@ -26,6 +26,8 @@ PropertyModelPanel::PropertyModelPanel(QWidget *parent)
   : QWidget(parent)
 {
   buildUi();
+  connect(m_seed, &QLineEdit::textChanged, this, [this](const QString &) { syncEnabledState(); });
+  connect(m_objectSeed, &QLineEdit::textChanged, this, [this](const QString &) { syncEnabledState(); });
   syncEnabledState();
 }
 
@@ -301,7 +303,12 @@ double PropertyModelPanel::azimuthDeg() const { return m_azimuth->value(); }
 double PropertyModelPanel::anisotropyRatio() const { return m_anisotropy->value(); }
 double PropertyModelPanel::verticalRangeRatio() const { return m_verticalRatio->value(); }
 int PropertyModelPanel::realizations() const { return m_realizations->value(); }
-unsigned long long PropertyModelPanel::seed() const { return m_seed->text().toULongLong(); }
+unsigned long long PropertyModelPanel::seed() const
+{
+  bool ok = false;
+  const unsigned long long value = m_seed->text().toULongLong(&ok);
+  return ok ? value : 42ULL;
+}
 bool PropertyModelPanel::faciesEnabled() const { return m_facies->isChecked(); }
 bool PropertyModelPanel::objectEnabled() const { return m_objectGroup->isChecked(); }
 int PropertyModelPanel::objectType() const { return m_objectType->currentData().toInt(); }
@@ -314,7 +321,9 @@ double PropertyModelPanel::objectValue() const { return m_objectValue->value(); 
 int PropertyModelPanel::objectCount() const { return m_objectCount->value(); }
 unsigned long long PropertyModelPanel::objectSeed() const
 {
-  return m_objectSeed->text().toULongLong();
+  bool ok = false;
+  const unsigned long long value = m_objectSeed->text().toULongLong(&ok);
+  return ok ? value : 43ULL;
 }
 
 void PropertyModelPanel::setCaliberNote(const QString &note)
@@ -355,7 +364,19 @@ void PropertyModelPanel::syncEnabledState()
   const bool curveEmpty = curveMnemonic().isEmpty();
   const bool sameName = !topEmpty && !botEmpty && topHorizon() == bottomHorizon();
   const bool named = !topEmpty && !botEmpty && !curveEmpty && !sameName;
-  m_build->setEnabled(!m_busy && named);
+  bool seedOk = true;
+  if (method() == 1) {
+    bool ok = false;
+    m_seed->text().toULongLong(&ok);
+    seedOk = ok;
+  }
+  bool objectSeedOk = true;
+  if (m_objectGroup->isChecked()) {
+    bool ok = false;
+    m_objectSeed->text().toULongLong(&ok);
+    objectSeedOk = ok;
+  }
+  m_build->setEnabled(!m_busy && named && seedOk && objectSeedOk);
   m_cancel->setEnabled(m_busy);
   m_top->setEnabled(!m_busy);
   m_bot->setEnabled(!m_busy);
@@ -377,8 +398,11 @@ void PropertyModelPanel::syncEnabledState()
 
   const QString incomplete = tr("还没填写顶面、底面或曲线");
   const QString same = tr("顶面与底面同名，不能建立");
+  const QString badSeed = tr("种子无效：请输入 0–18446744073709551615 的整数");
   if (m_busy)
     m_build->setToolTip(tr("正在计算中，请稍候…"));
+  else if (!seedOk || !objectSeedOk)
+    m_build->setToolTip(badSeed);
   else if (named)
     m_build->setToolTip(tr("按当前参数发建模意图。计算在功能层，面板不改网格。"));
   else if (topEmpty || botEmpty || curveEmpty)
@@ -390,9 +414,11 @@ void PropertyModelPanel::syncEnabledState()
   const QString idle = tr("选择顶底面与曲线");
   const QString current = m_status->text();
   const bool guidance = current.isEmpty() || current == idle || current == incomplete ||
-                        current == same;
+                        current == same || current == badSeed;
   if (!named)
     m_status->setText(topEmpty || botEmpty || curveEmpty ? incomplete : same);
+  else if (!seedOk || !objectSeedOk)
+    m_status->setText(badSeed);
   else if (guidance)
     m_status->setText(idle);
 }

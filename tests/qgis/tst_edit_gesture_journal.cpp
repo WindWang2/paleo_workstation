@@ -6,6 +6,8 @@
 #include "../support/paleo_qtest_qgsapp_main.h"
 #include "nativeeditingtestharness.h"
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QSignalSpy>
 #include <QUndoStack>
 
@@ -238,28 +240,42 @@ private slots:
   {
     TopoFixture fx;
     fx.setup();
-    const bool ok = true;
-    {
-      std::unique_ptr<QgsMapTool> tool(createTool(Tool::VertexActiveLayer, &fx.canvas));
-      fx.canvas.setMapTool(tool.get());
-      vertexDragTo(tool.get(), fx.canvas, pxAt(fx.canvas, 20, 20), pxAt(fx.canvas, 24, 24));
-    }
-    // remove layer 2 before the gesture closes
+    QSignalSpy committedSpy(&fx.journal, &QgisEditGestureJournal::gestureCommitted);
+    const QString before1 = wktOf(fx.l1, fx.id1);
+    const int count1Before = fx.l1->undoStack()->count();
+    std::unique_ptr<QgsMapTool> tool(createTool(Tool::VertexActiveLayer, &fx.canvas));
+    fx.canvas.setMapTool(tool.get());
+    vertexDragTo(tool.get(), fx.canvas, pxAt(fx.canvas, 20, 20), pxAt(fx.canvas, 24, 24));
+    // remove layer 2 before the gesture closes (flush any deferred layer deletion)
     QgsProject::instance()->removeMapLayer(fx.l2);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     pumpEvents();
     fx.journal.flush();
-    QVERIFY(ok); // reaching here without a crash is the assertion
+    // layer 2's pending entry is dropped; layer 1's gesture commits alone
+    QCOMPARE(committedSpy.count(), 1);
+    QCOMPARE(committedSpy.first().at(0).toStringList(), QStringList{fx.l1->id()});
+    QVERIFY2(wktOf(fx.l1, fx.id1) != before1, "layer 1 must have moved");
     // layer 1's part of the gesture is still a valid single command
-    QVERIFY(fx.l1->undoStack()->count() >= 1);
+    QCOMPARE(fx.l1->undoStack()->count(), count1Before + 1);
+    QCOMPARE(fx.l1->undoStack()->index(), fx.l1->undoStack()->count());
+    // and it undoes cleanly without touching the removed layer
+    fx.l1->undoStack()->undo();
+    QCOMPARE(wktOf(fx.l1, fx.id1), before1);
   }
 
   void describeFlushesImplicitly()
   {
     TopoFixture fx;
     fx.setup();
-    fx.dragSharedNode();
-    // no processEvents after the drag's own flush — describe must flush first
+    QSignalSpy committedSpy(&fx.journal, &QgisEditGestureJournal::gestureCommitted);
+    std::unique_ptr<QgsMapTool> tool(createTool(Tool::VertexActiveLayer, &fx.canvas));
+    fx.canvas.setMapTool(tool.get());
+    vertexDragTo(tool.get(), fx.canvas, pxAt(fx.canvas, 20, 20), pxAt(fx.canvas, 24, 24));
+    // No pumpEvents after the drag: the journal's deferred closeGesture()
+    // (QTimer::singleShot(0)) is still queued, so the gesture is open here.
+    QCOMPARE(committedSpy.count(), 0);
     const auto desc = fx.journal.describe(fx.l1, true);
+    QCOMPARE(committedSpy.count(), 1);
     QVERIFY(desc.has_value());
     QVERIFY(desc->available);
   }

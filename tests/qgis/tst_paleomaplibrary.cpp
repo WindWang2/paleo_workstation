@@ -1128,12 +1128,9 @@ private slots:
     Fixture f;
     QVERIFY(f.init());
     QTemporaryDir local;
-    const QString realD61 = QStringLiteral("C:/Users/wangj.KEVIN/Downloads/paleo_comp_data/古地理图/D61_historical_facies_map.shp");
-    QString source = realD61;
-    if (!QFileInfo::exists(source)) {
-      source = local.filePath(QStringLiteral("D61_hole.shp"));
-      QVERIFY(microShape(source, {QVariantMap{{"microfacies", QStringLiteral("分流河道")}}}));
-    }
+    // 合成 D61 夹具（不依赖开发者本机路径）：单要素洞文件足以驱动编辑/重导入链路。
+    const QString source = local.filePath(QStringLiteral("D61_hole.shp"));
+    QVERIFY(microShape(source, {QVariantMap{{"microfacies", QStringLiteral("分流河道")}}}));
 
     PaleoMapLibrary::Request req;
     req.files = {source};
@@ -1150,7 +1147,7 @@ private slots:
     const QString derivedLayerId = origCurrent.extra.value(QStringLiteral("layer_id")).toString();
     QVERIFY(!derivedLayerId.isEmpty());
 
-    // 建编辑副本并修改一个要素的相码属性（保持真实 D61 分区拓扑合法）
+    // 建编辑副本并修改一个要素的相码属性（单要素合成夹具，改码或平移均保持拓扑合法）
     QString error;
     const QString draft = f.work.copyForEditing(derivedLayerId, {}, &error);
     QVERIFY2(!draft.isEmpty(), qPrintable(error));

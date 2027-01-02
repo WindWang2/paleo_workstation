@@ -236,13 +236,30 @@ paleo::Result<QStringList> SourceSinkWorkflow::importSinksFromSelectedFacies()
     const paleo::VoidResult compat = checkFaciesSinkUnitCompatibility( m_doc, seed );
     if ( !compat )
       return paleo::Result<QStringList>::error( compat.code(), compat.message() );
+    // 落盘前先对整批 seed 做几何/属性预校验：任一要素不合格就整批拒绝，不留半批已写入的汇。
+    SinkFeature probe;
+    probe.id = nextSinkId( m_doc );
+    setSinkParts( &probe, seed.parts );
+    const paleo::VoidResult valid = validateSink( probe );
+    if ( !valid )
+    {
+      const QString label = seed.origin.featureUid.isEmpty()
+                                ? seed.name
+                                : QStringLiteral( "%1（要素 %2）" ).arg( seed.name, seed.origin.featureUid );
+      return paleo::Result<QStringList>::error(
+          valid.code(), QStringLiteral( "汇预校验失败：%1：%2" ).arg( label, valid.message() ) );
+    }
   }
   QStringList ids;
   for ( const SelectedFaciesSinkSeed &seed : seedsRes.value() )
   {
     const auto addRes = addSinkParts( seed.parts, seed.name, seed.origin );
     if ( !addRes )
+    {
+      for ( const QString &addedId : ids )
+        (void)removeFeature( addedId );
       return paleo::Result<QStringList>::error( addRes.code(), addRes.message() );
+    }
     ids.append( addRes.value() );
   }
   emit statusMessage( QStringLiteral( "已从古地理图生成 %1 个汇" ).arg( ids.size() ) );

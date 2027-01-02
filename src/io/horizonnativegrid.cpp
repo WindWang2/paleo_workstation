@@ -29,7 +29,9 @@ bool nativeHorizonGrid(const QByteArray &text, const HorizonHeader &h, BinnedHor
   // Legacy local-grid files keep their declared header contract. Explicit
   // native projection files may have stale copied P1/P2/P3 coordinates.
   const auto header = text.left(8192).toUpper();
-  if (!header.contains("# PROJECTION: UTM") && !header.contains("# PROJECTION: EPSG:")) return true;
+  if (!header.contains("# PROJECTION: UTM") && !header.contains("# PROJECTION: EPSG:") &&
+      !header.contains("# NATIVEGRID: AFFINE"))
+    return true;
   QVector<Point> points;
   QTextStream stream(text);
   double normal[3][3]{}, bx[3]{}, by[3]{};

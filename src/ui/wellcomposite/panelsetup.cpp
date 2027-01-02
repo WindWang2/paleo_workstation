@@ -472,6 +472,9 @@ void WellCompositePanel::connectDefaultLayoutButton()
   connect(m_canvas, &WellCompositeCanvas::trackRemoved, this, [this, tip](int) {
     updateDefaultLayoutButton();
     tip->sync();
+    // 隐藏道条按画布道绝对下标恢复：删道后必须重建索引，否则旧 chip 指向错道。
+    if (m_hiddenBar)
+      m_hiddenBar->setTracks(currentSpecs());
   });
   // 这些信号的原连接已先调用 updateDefaultLayoutButton，这里只补 tooltip。
   connect(m_canvas, &WellCompositeCanvas::trackVisibilityChanged, this, [tip](int) { tip->sync(); });

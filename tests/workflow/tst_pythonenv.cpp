@@ -141,6 +141,7 @@ class TestPythonEnv : public QObject
         QVERIFY(!tool.isBusy());
       }
       qputenv("PALEO_MAMCL_ZIP_SHA256", QByteArray(64, '0'));
+      const auto restoreSha = qScopeGuard([] { qunsetenv("PALEO_MAMCL_ZIP_SHA256"); });
       {
         QSignalSpy spy(&tool, &MamclTool::launchFinished);
         tool.open();
@@ -148,7 +149,6 @@ class TestPythonEnv : public QObject
         QCOMPARE(spy.first().at(0).toBool(), false);
         QVERIFY(spy.first().at(1).toString().contains(QStringLiteral("不符")));
       }
-      qunsetenv("PALEO_MAMCL_ZIP_SHA256");
       QCOMPARE(MamclTool::sha256OfFile(zip),
                QString::fromLatin1(QCryptographicHash::hash("not really a zip",
                                                             QCryptographicHash::Sha256).toHex()));
@@ -175,6 +175,7 @@ class TestPythonEnv : public QObject
                                        QStringLiteral("#!/bin/sh\nexec sleep 300\n"));
       const QString quick = writeStub(tmp.path(), QStringLiteral("quick"),
                                       QStringLiteral("#!/bin/sh\nexit 0\n"));
+      const auto restorePython = qScopeGuard([] { qunsetenv("PALEO_PYTHON"); });
       qputenv("PALEO_PYTHON", hanger.toUtf8());
       PythonEnvService env(tmp.path());
       env.setTimeoutMs(1500);
@@ -198,7 +199,6 @@ class TestPythonEnv : public QObject
       QVERIFY2(stepSpy.wait(15000), "service stayed busy after timeout");
       const QList<QVariant> next = stepSpy.takeFirst();
       QCOMPARE(next.at(1).toBool(), true);
-      qunsetenv("PALEO_PYTHON");
 #else
       QSKIP("hanging stub interpreter is Unix-specific");
 #endif
@@ -212,6 +212,7 @@ class TestPythonEnv : public QObject
                                        QStringLiteral("#!/bin/sh\nexec sleep 300\n"));
       const QString quick = writeStub(tmp.path(), QStringLiteral("quick"),
                                       QStringLiteral("#!/bin/sh\nexit 0\n"));
+      const auto restorePython = qScopeGuard([] { qunsetenv("PALEO_PYTHON"); });
       qputenv("PALEO_PYTHON", hanger.toUtf8());
       PythonEnvService env(tmp.path());
       QSignalSpy stepSpy(&env, &PythonEnvService::stepFinished);
@@ -233,7 +234,6 @@ class TestPythonEnv : public QObject
       env.createVenv(QStringLiteral("t2"));
       QVERIFY2(stepSpy.wait(15000), "service stayed busy after cancel");
       QCOMPARE(stepSpy.takeFirst().at(1).toBool(), true);
-      qunsetenv("PALEO_PYTHON");
 #else
       QSKIP("hanging stub interpreter is Unix-specific");
 #endif

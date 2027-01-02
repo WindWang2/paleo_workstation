@@ -936,11 +936,6 @@ set_property(SOURCE tests/ai/tst_k2_well_display_model.cpp APPEND PROPERTY COMPI
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 set_property(SOURCE tests/ai/tst_k2_well_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
-  set_property(TEST tst_k2_well_display_pi APPEND PROPERTY ENVIRONMENT
-    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
-    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
-endif()
 
 # ==== merged from cmake/extra-m2-agent-wellsection-display-atoms.cmake ====
 # 并行方向挂点：codex/paleo-m2-agent-wellsection-display-atoms-20261201（M2 已加载连井图件显示与结构化检查原子）
@@ -959,11 +954,6 @@ target_sources(paleo_app_obj PRIVATE
 
 set_property(SOURCE tests/ai/tst_m2_wellsection_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
-  set_property(TEST tst_m2_wellsection_display_pi APPEND PROPERTY ENVIRONMENT
-    "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
-    "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
-endif()
 
 # PR-2.4：wellsectionpanel.cpp 拆出的构造 / 工具栏同步 TU。
 target_sources(paleo_ui_wellsection_obj PRIVATE src/ui/wellsection/wellsectionpanel_build.cpp)

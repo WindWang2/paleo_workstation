@@ -5,6 +5,7 @@
 #include "../catalog/datacatalog.h"
 #include "../domain/arearules.h"
 #include "../io/atomicwrite.h"
+#include "../io/lasparser.h" // LasParser::fileSizeLimit（大文件防护共用口径）
 #include "../io/wellfileparsers.h"
 #include "../io/wellfileread.h"
 #include "derivedassets.h"
@@ -35,6 +36,14 @@ bool readAllBytes(const QString &path, QByteArray *out, QString *error)
     setError(error, QCoreApplication::translate("WellTopsEditorWorkflow",
                                                "无法读取版本文件：%1（%2）")
                        .arg(path, f.errorString()));
+    return false;
+  }
+  // 与 io/wellfileread 同口径：整读前检查字节上限，超限不分配。
+  if (f.size() > LasParser::fileSizeLimit())
+  {
+    setError(error, QStringLiteral("file too large (%1 MB limit): %2")
+                         .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                         .arg(path));
     return false;
   }
   *out = f.readAll(); // 空文件合法：解析结果为空行集

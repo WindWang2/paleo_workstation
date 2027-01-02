@@ -328,7 +328,8 @@ void Seismic3DView::onLinkageEvent(const ViewLinkageEvent &event) {
       }
       if (event.hasTwtMs && std::isfinite(event.twtMs) && idx->sampleIntervalUs > 0) {
         const double dtMs = double(idx->sampleIntervalUs) / 1000.0;
-        const int sample = std::clamp(qRound(event.twtMs / dtMs), 0, std::max(0, idx->sampleCount - 1));
+        const int sample = std::clamp(qRound((event.twtMs - m_panel->timeOriginMs()) / dtMs), 0,
+                                      std::max(0, idx->sampleCount - 1));
         m_panel->setTimeSample(sample);
       }
     }
@@ -525,7 +526,8 @@ void Seismic3DView::publishSliceFocus() {
     }
   }
   if (idx->sampleIntervalUs > 0) {
-    ev.twtMs = double(m_panel->currentTimeSample()) * (double(idx->sampleIntervalUs) / 1000.0);
+    ev.twtMs = m_panel->timeOriginMs() +
+               double(m_panel->currentTimeSample()) * (double(idx->sampleIntervalUs) / 1000.0);
     ev.hasTwtMs = true;
   }
   m_hooks.linkageHub->publishThrottled(ev, 16);

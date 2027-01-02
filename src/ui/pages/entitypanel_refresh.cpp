@@ -190,8 +190,8 @@ void EntityPanel::refresh()
       propDetailsText->setText(details.join(QStringLiteral("\n")));
     }
 
-    clearCellWidgets(roleTable);
-    roleTable->setRowCount(0);
+    clearCellWidgets(roleTable); roleTable->setRowCount(0);
+    roleTable->setHorizontalHeaderLabels({tr("角色"), tr("主关联"), tr("其他成员"), tr("未决")});
     derived->setRowCount(0);
     missing->hide();
     return;
@@ -366,8 +366,8 @@ void EntityPanel::refresh()
       else
         propRoleSummary->setText(tr("已挂接 %1 条业务关联").arg(links.size()));
     }
-    clearCellWidgets(roleTable);
-    roleTable->setRowCount(0);
+    clearCellWidgets(roleTable); roleTable->setRowCount(0);
+    roleTable->setHorizontalHeaderLabels({tr("角色"), QStringLiteral("关联实体"), QStringLiteral("主/成员"), tr("状态")});
     for (const EntityAssetLink &l : links)
     {
       const int r = roleTable->rowCount();
@@ -616,8 +616,8 @@ void EntityPanel::refresh()
     if (propRoleSummary)
       propRoleSummary->setText(tr("关联资产槽位（全 9 槽词表枚举）"));
 
-    clearCellWidgets(roleTable);
-    roleTable->setRowCount(0);
+    clearCellWidgets(roleTable); roleTable->setRowCount(0);
+    roleTable->setHorizontalHeaderLabels({tr("角色"), tr("主关联"), tr("其他成员"), tr("未决")});
     for (const RoleSlot &slot : view.roleSlots)
     {
       const bool slotEmpty = slot.primary.assetId.isEmpty() && slot.members.isEmpty() &&

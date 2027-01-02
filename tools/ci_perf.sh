@@ -42,7 +42,11 @@ if [ "${#tests[@]}" -eq 0 ]; then
 fi
 echo "perf tests (${#tests[@]}): ${tests[*]}"
 
-# 2) 只编这些目标（同名可执行文件；非目标的 ctest 项跳过）
+# 2) 只编这些目标。ctest 逻辑测试名 != 可执行目标名：#980 batch 化后
+#    tst_cache_las 等逻辑测试由 runner 可执行（如 tst_cache_io_batch）执行，
+#    按同名去 target 表匹配会漏编 runner，ctest -L perf 随后因找不到可执行
+#    文件必红。这里从 ctest --show-only=json-v1 取每个 perf 测试的真实
+#    COMMAND 可执行名（非目标的 ctest 项跳过）。
 targets=()
 # Ninja 的 `--target help` 不列可执行目标，优先用 `ninja -t targets all`
 if [ -f "$build_dir/build.ninja" ] && command -v ninja >/dev/null; then
@@ -50,7 +54,33 @@ if [ -f "$build_dir/build.ninja" ] && command -v ninja >/dev/null; then
 else
   all_targets="$(cmake --build "$build_dir" --target help 2>/dev/null)"
 fi
-for t in "${tests[@]}"; do
+build_names=()
+if command -v python3 >/dev/null 2>&1; then
+  mapfile -t build_names < <(
+    ctest --test-dir "$build_dir" -L perf --show-only=json-v1 2>/dev/null |
+      python3 -c '
+import json, os, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+seen = set()
+for test in data.get("tests", []):
+    cmd = test.get("command") or []
+    if not cmd:
+        continue
+    name = os.path.splitext(os.path.basename(cmd[0]))[0]
+    if name and name not in seen:
+        seen.add(name)
+        print(name)
+' || true
+  )
+fi
+if [ "${#build_names[@]}" -eq 0 ]; then
+  # python3/JSON 不可用时回落按 ctest 逻辑名匹配（旧口径）。
+  build_names=("${tests[@]}")
+fi
+for t in "${build_names[@]}"; do
   if grep -qE "(^|[[:space:]])${t}(:|[[:space:]]|$)" <<<"$all_targets"; then
     targets+=("$t")
   fi

@@ -57,10 +57,13 @@ struct WellFaciesPlan {
 double depthUnitToMeters(const QString &unit);
 // 把 LAS 读出的（深度,值）对规范化成预测输入口径：按单位换算成米，丢弃非有限
 // 深度（中间空深度），按深度稳定升序（兼容负 STEP 的递减 LAS），同深度保留
-// 首个样点。单位无法识别或长度不一致时返回 false 并给出 reason。
+// 首个样点；曲线空值哨兵（wellnumeric::isNullCurveValue）统一映射为 NaN。
+// declaredValues=true 时调用方已按声明质量标缺，只把非有限值视为缺测，
+// 不再按遗留哨兵词表重分类（如声明的手工值 -999.25 保持原值）。
+// 单位无法识别或长度不一致时返回 false 并给出 reason。
 bool normalizeDepthCurve(const QVector<double> &depths, const QVector<double> &values,
                          const QString &depthUnit, WellComposite::CurveData *curve,
-                         QString *reason);
+                         QString *reason, bool declaredValues = false);
 
 enum class WellFaciesSourcePolicy { Legacy, DeclaredSdkValues };
 WellFaciesInput

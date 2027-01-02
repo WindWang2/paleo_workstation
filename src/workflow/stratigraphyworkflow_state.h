@@ -23,6 +23,7 @@ struct StratigraphyWorkflow::State {
   paleo::data::InterpretationDocument document;
   paleo::data::CorrelationInputRequest preferred;
   QStringList lastCaptureFailures;
+  bool previewRunning = false; // 聚类预览同步捕获循环的重入闸
   struct Geometry {
     struct Well {
       long long id;

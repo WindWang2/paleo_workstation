@@ -387,47 +387,47 @@ using paleo::io_detail::addIssue;
       bool first = true;
       while (true)
       {
-        // 杂数跳过：双字节前瞻（0x00/0x20 均匀区）；先做 PRH 先验——当前 4
-        // 字节能构成合法记录头（len 达到 attrs 决定的最小长度且不越文件尾）
-        // 时按记录处理，否则 len∈{0x0020,0x2000,0x2020} 的合法 PR 头被吞。
-        if (m_pos + 4 <= m_size)
-        {
-          uchar h[4];
-          if (readAt(m_pos, h, 4))
-          {
-            const quint16 hlen = quint16(h[0]) << 8 | quint16(h[1]);
-            const quint16 hattrs = quint16(h[2]) << 8 | quint16(h[3]);
-            int hMin = (hattrs & 0x0002) ? 4 : 6; if (hattrs & 0x0400) hMin += 2; if (hattrs & 0x0200) hMin += 2;
-            bool takePrh = hlen >= hMin && m_pos + hlen <= m_size;
-            // IO-03-F01：纯 0x00/0x20 四字节也可能是填充——仅当 attrs=0 且紧随
-            // 的 LRH 类型合法才抢占填充跳过（F25 的合法 attrs=0 PR 仍支持）。
-            const auto padByte = [](uchar b) { return b == 0x00 || b == 0x20; };
-            if (takePrh && padByte(h[0]) && padByte(h[1]) && padByte(h[2]) && padByte(h[3])) {
-              uchar lrh = 0;
-              takePrh = hattrs == 0x0000 && m_pos + 4 < m_size && readAt(m_pos + 4, &lrh, 1) && validRecordType(lrh);
-            }
-            if (takePrh) goto prh_found; // NOLINT：直接进入记录解析，不做填充跳过
-          }
-        }
+        // 杂数跳过：双字节前瞻（0x00/0x20 均匀区）。每个 2 字节对齐候选位置都做
+        // PRH 先验——当前 4 字节能构成合法记录头（len 达到 attrs 决定的最小长度且
+        // 不越文件尾）时按记录处理，否则 len∈{0x0020,0x2000,0x2020} 的合法 PR 头
+        // 被成对填充扫描吞掉（IO-03-F01 / IO-01-F03）。
+        const auto padByte = [](uchar b) { return b == 0x00 || b == 0x20; };
+        const auto looksLikePrh = [&](const uchar *h, qint64 pos, const uchar *lrhAhead) {
+          const quint16 hlen = quint16(h[0]) << 8 | quint16(h[1]);
+          const quint16 hattrs = quint16(h[2]) << 8 | quint16(h[3]);
+          int hMin = (hattrs & 0x0002) ? 4 : 6; if (hattrs & 0x0400) hMin += 2; if (hattrs & 0x0200) hMin += 2;
+          if (hlen < hMin || pos + hlen > m_size) return false;
+          if (!(padByte(h[0]) && padByte(h[1]) && padByte(h[2]) && padByte(h[3]))) return true;
+          // 纯 0x00/0x20 四字节也可能是填充——仅当 attrs=0 且紧随的 LRH 类型合法
+          // 才按记录头处理（F25 的合法 attrs=0 PR 仍支持）。
+          if (hattrs != 0x0000) return false;
+          if (lrhAhead) return validRecordType(*lrhAhead);
+          uchar lrh = 0;
+          return pos + 4 < m_size && readAt(pos + 4, &lrh, 1) && validRecordType(lrh);
+        };
         // PW-140：按块（≤4KB）读入后逐对扫描，不再每 2 字节一次 seek+read。
         while (m_pos + 4 <= m_size)
         {
           const qint64 pairs = (m_size - 4 - m_pos) / 2 + 1;
           const int n = int(std::min<qint64>(4096, pairs * 2));
-          uchar probe[4096];
-          if (!readAt(m_pos, probe, n))
+          uchar probe[4096 + 4];
+          const int want = int(std::min<qint64>(qint64(n) + 4, m_size - m_pos));
+          if (!readAt(m_pos, probe, want))
             return fail(error, QStringLiteral("读取失败于 %1").arg(m_pos),
                         Status::Invalid);
           int i = 0;
+          bool hit = false;
           for (; i + 1 < n; i += 2)
           {
-            const bool padA = probe[i] == 0x00 || probe[i] == 0x20;
-            const bool padB = probe[i + 1] == 0x00 || probe[i + 1] == 0x20;
-            if (!(padA && padB))
+            if (!(padByte(probe[i]) && padByte(probe[i + 1])))
               break;
+            // IO-01-F03：每推进到新对齐位置复用 PRH 先验，防成对扫描吞掉 pad 形合法 PRH。
+            const uchar *lrh = m_pos + i + 4 < m_size ? probe + i + 4 : nullptr;
+            if (looksLikePrh(probe + i, m_pos + i, lrh))
+            { hit = true; break; }
           }
           m_pos += i;
-          if (i < n)
+          if (i < n || hit)
             break;
         }
 prh_found: // NOLINT：PRH 先验命中处——绕过填充跳过直接按记录头解析

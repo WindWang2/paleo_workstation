@@ -128,32 +128,35 @@ class TestHorizonTrackSvc : public QObject
                      const seismic::SeismicTaskService::VolumePropagationRequest &req,
                      int timeoutMs = 120000)
   {
-    RunOutcome out;
+    auto out = std::make_shared<RunOutcome>();
     PaleoTask *task = svc.startVolumePropagation(
         volume, req,
-        [&out](bool ok, const QList<SeismicPick> &picks,
+        [out](bool ok, const QList<SeismicPick> &picks,
                const seismic::SeismicTrackReport &report, const QString &error) {
-          out.finished = true;
-          out.ok = ok;
-          out.picks = picks;
-          out.report = report;
-          out.error = error;
+          out->finished = true;
+          out->ok = ok;
+          out->picks = picks;
+          out->report = report;
+          out->error = error;
         });
     if (!task)
     {
       // 同步拒绝路径：回调已同步发出（finished 由调用方断言）
-      out.task = nullptr;
-      return out;
+      out->task = nullptr;
+      return *out;
     }
-    out.task = task;
+    out->task = task;
     QSignalSpy changedSpy(task, &PaleoTask::changed);
     QObject::connect(task, &PaleoTask::changed,
-                     [&out, task]() { out.percents.append(task->percent()); });
+                     [out, task]() { out->percents.append(task->percent()); });
     QSignalSpy finishedSpy(task, &PaleoTask::finished);
     if (!finishedSpy.wait(timeoutMs))
-      return out; // 超时：finished=false
+    {
+      task->requestCancel();
+      return *out; // 超时：finished=false
+    }
     QCoreApplication::processEvents(); // 排队回调投递
-    return out;
+    return *out;
   }
 
   static seismic::SeismicTaskService::VolumePropagationRequest seedRequest(

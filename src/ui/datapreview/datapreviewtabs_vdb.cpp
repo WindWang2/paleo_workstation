@@ -3,6 +3,7 @@
 #include "datapreviewtabs_internal.h"
 #include "../paleoviewport.h"
 
+#include <QFileInfo>
 #include <QLineEdit>
 #include <QTabWidget>
 #include <cmath>
@@ -10,6 +11,18 @@
 using namespace paleo::datapreview_detail;
 
 namespace {
+
+// 预览预算：大 JSON 整读 + 全量 DOM 在 GUI 线程同步执行会冻住界面，
+// 表格行数与 workbook/geojson 同口径截断并如实注明。
+constexpr int kMaxPreviewRows = 1000;
+constexpr qint64 kMaxPreviewBytes = 16LL * 1024 * 1024;
+
+QLabel *oversizePreviewState(const QString &abs, QWidget *host) {
+  return stateLabel(QStringLiteral("文件过大（%1 MB，上限 %2 MB），无法内嵌预览")
+                        .arg(QFileInfo(abs).size() / (1024 * 1024))
+                        .arg(kMaxPreviewBytes / (1024 * 1024)),
+                    host, true);
+}
 
 class WaveletPlotWidget final : public QWidget {
 public:
@@ -101,6 +114,10 @@ private:
 
 QWidget *DataPreviewTabs::buildVdbTableContent(const CatalogAsset &asset, const CatalogVersion &v,
                                                const QString &abs, QWidget *host, QVBoxLayout *lay) {
+  if (QFileInfo(abs).size() > kMaxPreviewBytes) {
+    lay->addWidget(oversizePreviewState(abs, host), 1);
+    return host;
+  }
   const QString code = v.extra.value(QStringLiteral("vdb")).toMap().value(QStringLiteral("typeCode")).toString();
   const VdbPropertyTablePreview data = PreviewDocService::vdbPropertyTableAt(abs, code);
   if (!data.ok) {
@@ -136,7 +153,8 @@ QWidget *DataPreviewTabs::buildVdbTableContent(const CatalogAsset &asset, const 
   filterLay->addStretch(1);
   lay->addWidget(filterBar);
 
-  auto *tbl = new QTableWidget(data.rows.size(), data.columns.size(), host);
+  const int rowCount = qMin(data.rows.size(), kMaxPreviewRows);
+  auto *tbl = new QTableWidget(rowCount, data.columns.size(), host);
   tbl->setObjectName(QStringLiteral("vdbPropertyTable"));
   tbl->setHorizontalHeaderLabels(data.columns);
   tbl->verticalHeader()->setVisible(false);
@@ -146,7 +164,7 @@ QWidget *DataPreviewTabs::buildVdbTableContent(const CatalogAsset &asset, const 
   tbl->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
   tbl->horizontalHeader()->setStretchLastSection(true);
   const QFont mono = PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt);
-  for (int r = 0; r < data.rows.size(); ++r) {
+  for (int r = 0; r < rowCount; ++r) {
     const auto &row = data.rows.at(r);
     for (int c = 0; c < data.columns.size(); ++c) {
       auto *item = new QTableWidgetItem(c < row.size() ? row.at(c) : QString());
@@ -170,11 +188,20 @@ QWidget *DataPreviewTabs::buildVdbTableContent(const CatalogAsset &asset, const 
     }
   });
   lay->addWidget(tbl, 1);
+  if (data.rows.size() > kMaxPreviewRows)
+    lay->addWidget(caption8(tr("已截断，仅显示前 %1 条（共 %2 条）")
+                                .arg(kMaxPreviewRows)
+                                .arg(data.rows.size()),
+                            host));
   return host;
 }
 
 QWidget *DataPreviewTabs::buildWaveletContent(const CatalogAsset &asset, const QString &abs,
                                              QWidget *host, QVBoxLayout *lay) {
+  if (QFileInfo(abs).size() > kMaxPreviewBytes) {
+    lay->addWidget(oversizePreviewState(abs, host), 1);
+    return host;
+  }
   const WaveletPreview data = PreviewDocService::waveletPreviewAt(abs);
   if (!data.ok) {
     lay->addWidget(failureState(asset.id, data.error, host), 1);
@@ -200,14 +227,15 @@ QWidget *DataPreviewTabs::buildWaveletContent(const CatalogAsset &asset, const Q
   auto *tabs = new QTabWidget(host);
   tabs->setObjectName(QStringLiteral("waveletTabs"));
   tabs->addTab(new WaveletPlotWidget(data, tabs), tr("波形 / 振幅谱"));
-  auto *tbl = new QTableWidget(data.samples.size(), 2, tabs);
+  const int sampleRows = qMin(data.samples.size(), kMaxPreviewRows);
+  auto *tbl = new QTableWidget(sampleRows, 2, tabs);
   tbl->setObjectName(QStringLiteral("waveletTable"));
   tbl->setHorizontalHeaderLabels({tr("时间 (ms)"), tr("振幅")});
   tbl->verticalHeader()->setVisible(false);
   tbl->setEditTriggers(QAbstractItemView::NoEditTriggers);
   tbl->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
   const QFont mono = PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt);
-  for (int i = 0; i < data.samples.size(); ++i) {
+  for (int i = 0; i < sampleRows; ++i) {
     auto *tItem = new QTableWidgetItem(QString::number(data.timesMs.at(i), 'f', 3));
     auto *aItem = new QTableWidgetItem(QString::number(data.samples.at(i), 'g', 8));
     tItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -219,11 +247,20 @@ QWidget *DataPreviewTabs::buildWaveletContent(const CatalogAsset &asset, const Q
   }
   tabs->addTab(tbl, tr("子波采样表"));
   lay->addWidget(tabs, 1);
+  if (data.samples.size() > kMaxPreviewRows)
+    lay->addWidget(caption8(tr("已截断，仅显示前 %1 条（共 %2 条）")
+                                .arg(kMaxPreviewRows)
+                                .arg(data.samples.size()),
+                            host));
   return host;
 }
 
 QWidget *DataPreviewTabs::buildFaultSummaryContent(const CatalogAsset &asset, const CatalogVersion &v,
                                                    const QString &abs, QWidget *host, QVBoxLayout *lay) {
+  if (QFileInfo(abs).size() > kMaxPreviewBytes) {
+    lay->addWidget(oversizePreviewState(abs, host), 1);
+    return host;
+  }
   const QString code = v.extra.value(QStringLiteral("vdb")).toMap().value(QStringLiteral("typeCode")).toString();
   const FaultSummaryPreview data = PreviewDocService::faultSummaryAt(abs, code);
   if (!data.ok) {
@@ -246,7 +283,8 @@ QWidget *DataPreviewTabs::buildFaultSummaryContent(const CatalogAsset &asset, co
   grid->addStretch(1);
   lay->addWidget(new PaleoToolRow(info, host));
 
-  auto *tbl = new QTableWidget(data.rows.size(), 6, host);
+  const int rowCount = qMin(data.rows.size(), kMaxPreviewRows);
+  auto *tbl = new QTableWidget(rowCount, 6, host);
   tbl->setObjectName(QStringLiteral("faultSummaryTable"));
   tbl->setHorizontalHeaderLabels({tr("断层名称"), tr("测网 / 测线"), tr("棒号"), tr("纵向域"), tr("点数"), tr("Z 范围")});
   tbl->verticalHeader()->setVisible(false);
@@ -254,12 +292,17 @@ QWidget *DataPreviewTabs::buildFaultSummaryContent(const CatalogAsset &asset, co
   tbl->setSelectionBehavior(QAbstractItemView::SelectRows);
   tbl->setAlternatingRowColors(true);
   tbl->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-  for (int r = 0; r < data.rows.size(); ++r) {
+  for (int r = 0; r < rowCount; ++r) {
     const auto &row = data.rows.at(r);
     for (int c = 0; c < 6 && c < row.size(); ++c) {
       tbl->setItem(r, c, new QTableWidgetItem(row.at(c)));
     }
   }
   lay->addWidget(tbl, 1);
+  if (data.rows.size() > kMaxPreviewRows)
+    lay->addWidget(caption8(tr("已截断，仅显示前 %1 条（共 %2 条）")
+                                .arg(kMaxPreviewRows)
+                                .arg(data.rows.size()),
+                            host));
   return host;
 }

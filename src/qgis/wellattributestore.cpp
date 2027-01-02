@@ -342,8 +342,8 @@ QgsVectorLayer *open(DataCatalog *catalog, const QString &dir,
     }
     if (!declared && !layers->declare(declaration, error))
       return nullptr;
-    if (stale && !catalog->refusesWrites())
-      layers->declare(declaration);
+    if (stale && !catalog->refusesWrites() && !layers->declare(declaration, error))
+      return nullptr;
   }
   auto *layer = qobject_cast<QgsVectorLayer *>(layers->instantiate(id, error));
   if (!layer)

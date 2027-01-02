@@ -117,6 +117,7 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
             w->setToolTip(sliceReason);
         }
     if (!loaded) {
+        timeOriginMs_ = 0.0;
         // 清到无体后旧体的质量/内存告警/时间读数与分页 LOD 状态一并复位。
         updateQualityLabel(QString());
         if (memoryHintLabel_)

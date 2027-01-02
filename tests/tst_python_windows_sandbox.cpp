@@ -162,6 +162,7 @@ int unconfirmedTreeHost(const QStringList &args){
 }
 class TestPythonWindowsSandbox : public QObject {
   Q_OBJECT
+  QTemporaryDir projectsDir;
   QString runtime,projects;
   std::shared_ptr<const VerifiedRuntime> verified;
   SandboxResult run(const QString &code,const QByteArray &json="{}",const QByteArray &binary={},bool frame=false,ExecutionPolicy policy={}){
@@ -173,9 +174,15 @@ private slots:
   void initTestCase(){
     runtime=runtimeRoot();QVERIFY2(!runtime.isEmpty()&&!anchor().isEmpty(),"Configure the pinned runtime and host manifest anchor for the required native isolation suite");
     const auto result=verifyRuntime({runtime,anchor(),true});QVERIFY2(result.ready(),qPrintable(result.code));verified=result.runtime;
-    projects=QDir(QCoreApplication::applicationDirPath()).filePath("sandbox-projects");QVERIFY(QDir().mkpath(projects));projects=QFileInfo(projects).canonicalFilePath();
+    QVERIFY(projectsDir.isValid());projects=QFileInfo(projectsDir.path()).canonicalFilePath();QVERIFY(!projects.isEmpty());
     QCOMPARE(windowsSandboxReadiness().value("code").toString(),QString("ok"));
     qInfo()<<"Required Windows isolation suite with pinned runtime"<<verified->manifestSha256;
+  }
+  void cleanupTestCase(){
+    const QString root=controlRoot();
+    if(QDir(root).exists()&&!QDir(root).removeRecursively())
+      qWarning()<<"could not remove isolated sandbox control root"<<root;
+    QDir().rmdir(QFileInfo(root).absolutePath());
   }
   void authenticatedNumpyAndJson(){
     const auto result=run("import sys,json,numpy as n\nr=json.load(sys.stdin)\nprint(json.dumps({'dot':float(n.arange(5)@n.arange(5)),'value':r['value']}))",R"({"value":17})");
@@ -701,7 +708,15 @@ private slots:
   }
 };
 int main(int argc,char **argv){
-  QCoreApplication app(argc,argv);QCoreApplication::setOrganizationName("PaleoTests");QCoreApplication::setApplicationName("tst_python_windows_sandbox");
+  QCoreApplication app(argc,argv);
+  QString session=qEnvironmentVariable("PALEO_TEST_WINDOWS_SANDBOX_SESSION");
+  if(session.isEmpty()){
+    session=QStringLiteral("%1-%2").arg(QCoreApplication::applicationPid())
+      .arg(QUuid::createUuid().toString(QUuid::Id128).left(8));
+    qputenv("PALEO_TEST_WINDOWS_SANDBOX_SESSION",session.toUtf8());
+  }
+  QCoreApplication::setOrganizationName("PaleoTests");
+  QCoreApplication::setApplicationName(QStringLiteral("tst_python_windows_sandbox_")+session);
 #ifdef Q_OS_WIN
   if(app.arguments().size()==5&&app.arguments()[1]=="--profile-crash")return crashHost(app.arguments());
   if(app.arguments().size()==5&&app.arguments()[1]=="--tree-unconfirmed")return unconfirmedTreeHost(app.arguments());

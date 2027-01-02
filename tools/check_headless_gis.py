@@ -152,9 +152,18 @@ def parse_headless_public_widgets(root: Path):
                         pub.add(f"{target}->{v}")
                     elif v in FORBIDDEN_GUI_LINKS:
                         pub.add(f"{target}->{v}({mode})")
-    p_mod = root / "cmake/paleo-modules-data.cmake"
-    if p_mod.exists():
-        txt = p_mod.read_text(encoding="utf-8")
+    # paleo_qgis_(map|edit|layout)_obj 的 target_link_libraries 分散在
+    # paleo-modules-data.cmake 与 extra-*.cmake（edit/layout 在
+    # extra-domain-mapping.cmake）；扫描全量 cmake 文件（跳过 verify-*
+    # 自检夹具），只看单一文件会漏掉 edit/layout 的 PUBLIC 链接。
+    cmake_files = [root / "CMakeLists.txt"]
+    cmake_dir = root / "cmake"
+    if cmake_dir.is_dir():
+        cmake_files.extend(sorted(cmake_dir.glob("*.cmake")))
+    for p_mod in cmake_files:
+        if not p_mod.is_file() or p_mod.name.startswith("verify-"):
+            continue
+        txt = p_mod.read_text(encoding="utf-8", errors="replace")
         for m in HEADLESS_TLL_RE.finditer(txt):
             target, body = m.group(1), m.group(2)
             mode = None
@@ -308,6 +317,28 @@ def selftest() -> int:
             encoding="utf-8",
         )
         check("headless 目标 PUBLIC Qt6::Widgets 被拦截", run(r, strict=True) == 1)
+
+        # edit/layout 的 TLL 位于 extra-*.cmake：PRIVATE 允许、PUBLIC 必须拦截。
+        (r / "cmake/paleo-core-shared.cmake").write_text(
+            "set(_paleo_data_gis_private_libs Qt6::Widgets)\n"
+            "paleo_add_core_shared(paleo_data_gis\n"
+            "  LINK_PUBLIC paleo_core_sdk\n"
+            "  LINK_PRIVATE ${_paleo_data_gis_private_libs}\n)\n",
+            encoding="utf-8",
+        )
+        (r / "cmake/extra-domain-mapping.cmake").write_text(
+            "target_link_libraries(paleo_qgis_layout_obj\n"
+            "  PUBLIC paleo_qgis_map_obj Qt6::Core\n"
+            "  PRIVATE Qt6::Widgets Qt6::PrintSupport Qt6::Svg\n)\n",
+            encoding="utf-8",
+        )
+        check("extra-*.cmake 中 layout PRIVATE Qt6::Widgets 通过", run(r, strict=True) == 0)
+        (r / "cmake/extra-domain-mapping.cmake").write_text(
+            "target_link_libraries(paleo_qgis_layout_obj\n"
+            "  PUBLIC paleo_qgis_map_obj Qt6::Core Qt6::Widgets\n)\n",
+            encoding="utf-8",
+        )
+        check("extra-*.cmake 中 layout PUBLIC Qt6::Widgets 被拦截", run(r, strict=True) == 1)
 
     print(f"check_headless_gis selftest: {'PASS' if ok_all else 'FAIL'}")
     return 0 if ok_all else 1

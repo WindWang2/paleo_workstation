@@ -24,6 +24,8 @@ struct WellSectionViewHooks {
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<void(class WellSectionView *)> onViewCreated;
   std::function<bool(WellSectionPanel *, const QString &sectionId)> loadSection;
+  // 模型井（数据模型数值井号）→ catalog 实体井 id；空 = 未解析到（叠加报错）。
+  std::function<QString(qlonglong modelWellId)> resolveModelWellId;
 };
 
 // 多实例连井剖面视图（实现 IPaleoView，可嵌入原生 DockHost 分屏与主标签页）。

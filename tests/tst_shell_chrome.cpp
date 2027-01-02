@@ -580,9 +580,15 @@ private slots:
     win.show();
     auto *shell = win.workbenchShell();
     QVERIFY(shell != nullptr);
-    QVERIFY(shell->titleBar()->findChild<QToolButton *>(QStringLiteral("workbenchLayoutButton")));
-    QVERIFY(shell->titleBar()->findChild<QToolButton *>(QStringLiteral("workbenchThemeButton")));
-    QVERIFY(shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchOutputButton")));
+    const QList<QToolButton *> chromeButtons{
+        shell->titleBar()->findChild<QToolButton *>(QStringLiteral("workbenchLayoutButton")),
+        shell->titleBar()->findChild<QToolButton *>(QStringLiteral("workbenchThemeButton")),
+        shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchOutputButton")),
+    };
+    for (QToolButton *button : chromeButtons) {
+      QVERIFY(button != nullptr);
+      QVERIFY2(button->focusPolicy() & Qt::TabFocus, qPrintable(button->objectName()));
+    }
     QVERIFY(!shell->hostedCommandIds().isEmpty());
   }
 
@@ -740,14 +746,13 @@ private slots:
     editing->setCurrentLayer(nullptr);
     win.refreshWorkbenchShellCommands();
     QCoreApplication::processEvents();
-    if (!editing->actionEditMode()->isEnabled()) {
-      QCOMPARE(capsule->cursor().shape(), Qt::ArrowCursor);
-      QTest::mouseClick(capsule, Qt::LeftButton);
-      QCoreApplication::processEvents();
-      QVERIFY(!editing->isEditing());
-      QVERIFY(!toolbar->isEditing());
-      QCOMPARE(capsule->text(), QStringLiteral("浏览"));
-    }
+    QVERIFY(!editing->actionEditMode()->isEnabled());
+    QCOMPARE(capsule->cursor().shape(), Qt::ArrowCursor);
+    QTest::mouseClick(capsule, Qt::LeftButton);
+    QCoreApplication::processEvents();
+    QVERIFY(!editing->isEditing());
+    QVERIFY(!toolbar->isEditing());
+    QCOMPARE(capsule->text(), QStringLiteral("浏览"));
 
     editing->setLayerFilter({});
     editing->setLayers({&target});

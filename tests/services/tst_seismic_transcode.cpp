@@ -21,6 +21,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <vector>
 
 #include "Engine/PagedPipeline.h"
@@ -298,46 +299,51 @@ private slots:
     Fixture fix;
     fix.logs.install();
 
-    bool finished = false, reported = false;
-    seismic::SeismicTranscodeReport report;
-    int maxPercent = 0;
-    int regressions = 0;
-    int lastPercent = -1;
+    struct ReportState
+    {
+      bool finished = false;
+      bool reported = false;
+      seismic::SeismicTranscodeReport report;
+      int maxPercent = 0;
+      int regressions = 0;
+      int lastPercent = -1;
+    };
+    auto state = std::make_shared<ReportState>();
 
     PaleoTask *task = fix.seismic.startWorkspaceTranscodeDetailed(
         p, QString(),
-        [&](bool ok, const QString &, const QString &) { finished = ok; },
-        [&](const seismic::SeismicTranscodeReport &r) {
-          report = r;
-          reported = true;
+        [state](bool ok, const QString &, const QString &) { state->finished = ok; },
+        [state](const seismic::SeismicTranscodeReport &r) {
+          state->report = r;
+          state->reported = true;
         });
     QVERIFY(task != nullptr);
-    QObject::connect(task, &PaleoTask::changed, [&]() {
+    QObject::connect(task, &PaleoTask::changed, [state, task]() {
       const int pct = task->percent();
-      if (pct < lastPercent)
-        ++regressions; // D1.1：全局百分比不得回退
-      lastPercent = pct;
-      maxPercent = std::max(maxPercent, pct);
+      if (pct < state->lastPercent)
+        ++state->regressions; // D1.1：全局百分比不得回退
+      state->lastPercent = pct;
+      state->maxPercent = std::max(state->maxPercent, pct);
     });
-    QVERIFY(fix.waitFor([&]() { return finished && reported; }));
+    QVERIFY(fix.waitFor([state]() { return state->finished && state->reported; }));
     QVERIFY(fix.logs.lines.isEmpty() == false);
 
     // 报告字段（D1.4）
-    QVERIFY(report.ok);
-    QCOMPARE(report.kind, QStringLiteral("sf3c"));
-    QVERIFY(report.chunksTotal > 0);
-    QCOMPARE(qint64(report.chunksWritten + report.chunksSkipped), report.chunksTotal);
-    QVERIFY(report.tracesRead == 5 * 4);
-    QCOMPARE(report.missingTraces, qint64(0));
-    QCOMPARE(report.damagedTraces, qint64(0));
-    QVERIFY(report.validValues);
-    QVERIFY(report.valueMin < report.valueMax);
-    QCOMPARE(int(report.coverage() * 100 + 0.5), 100);
-    QCOMPARE(report.droppedRatio(), 0.0);
+    QVERIFY(state->report.ok);
+    QCOMPARE(state->report.kind, QStringLiteral("sf3c"));
+    QVERIFY(state->report.chunksTotal > 0);
+    QCOMPARE(qint64(state->report.chunksWritten + state->report.chunksSkipped), state->report.chunksTotal);
+    QVERIFY(state->report.tracesRead == 5 * 4);
+    QCOMPARE(state->report.missingTraces, qint64(0));
+    QCOMPARE(state->report.damagedTraces, qint64(0));
+    QVERIFY(state->report.validValues);
+    QVERIFY(state->report.valueMin < state->report.valueMax);
+    QCOMPARE(int(state->report.coverage() * 100 + 0.5), 100);
+    QCOMPARE(state->report.droppedRatio(), 0.0);
 
     // 聚合进度（D1.1）：达到高位且无回退
-    QCOMPARE(regressions, 0);
-    QVERIFY(maxPercent >= 99);
+    QCOMPARE(state->regressions, 0);
+    QVERIFY(state->maxPercent >= 99);
 
     // 结构化日志（D1.10）：start/finished 事件、JSON 可解析、字段齐
     QStringList events;
@@ -354,8 +360,8 @@ private slots:
     }
     QVERIFY(events.contains(QStringLiteral("start")));
     QVERIFY(events.contains(QStringLiteral("finished")));
-    QVERIFY(!report.toJsonLine().isEmpty());
-    QVERIFY(report.summaryLine().contains(QStringLiteral("覆盖")));
+    QVERIFY(!state->report.toJsonLine().isEmpty());
+    QVERIFY(state->report.summaryLine().contains(QStringLiteral("覆盖")));
   }
 
   // ---- D1.5：缺席/损坏源道跳过 + 计数 + 值域 ----
@@ -546,24 +552,28 @@ private slots:
     QVERIFY(writeStandardSegy(p, 8, 8, 512)); // 64 块以上，三阶段可观测
 
     Fixture fix;
-    bool done = false;
-    int regressions = 0;
-    int lastPercent = -1;
-    int maxPercent = 0;
+    struct ProgressState
+    {
+      bool done = false;
+      int regressions = 0;
+      int lastPercent = -1;
+      int maxPercent = 0;
+    };
+    auto state = std::make_shared<ProgressState>();
     PaleoTask *task = fix.seismic.startPagedTranscodeDetailed(
         p, l0, /*buildLod=*/false,
-        [&](bool, const QString &, const QString &) { done = true; }, {});
+        [state](bool, const QString &, const QString &) { state->done = true; }, {});
     QVERIFY(task);
-    QObject::connect(task, &PaleoTask::changed, [&]() {
+    QObject::connect(task, &PaleoTask::changed, [state, task]() {
       const int pct = task->percent();
-      if (pct < lastPercent)
-        ++regressions;
-      lastPercent = pct;
-      maxPercent = std::max(maxPercent, pct);
+      if (pct < state->lastPercent)
+        ++state->regressions;
+      state->lastPercent = pct;
+      state->maxPercent = std::max(state->maxPercent, pct);
     });
-    QVERIFY(fix.waitFor([&]() { return done; }));
-    QCOMPARE(regressions, 0); // 阶段切换不再归零回退
-    QVERIFY(maxPercent >= 99);
+    QVERIFY(fix.waitFor([state]() { return state->done; }));
+    QCOMPARE(state->regressions, 0); // 阶段切换不再归零回退
+    QVERIFY(state->maxPercent >= 99);
   }
 
   // ---- D1.5（sf3p）：L0 缺席道计数 + NaN 填充不炸金字塔 ----

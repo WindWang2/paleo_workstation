@@ -8,6 +8,7 @@
 #include "qgis/maplinkiface.h"
 #include "qgis/mapselectionlink.h"
 #include "selectioncontext.h"
+#include "viewlinkagehub.h"
 #include "services/seismicsource.h"
 
 #include <algorithm>
@@ -210,10 +211,8 @@ void SeismicMapLink::extractMappedRoute(const QVector<QPointF> &mapPoints, const
 
 bool SeismicMapLink::isWellSelectionOrigin(const QString &origin)
 {
-  return origin == QLatin1String("well_map") || origin == QLatin1String("datatree") ||
-         origin == QLatin1String("datapreview") ||
-         origin == QLatin1String("agent_navigation") || origin == QLatin1String("rebind") ||
-         origin == QLatin1String("evidence_well");
+  // 井域 origin 词表唯一来源：ViewLinkageHub::isWellSelectionDomain。
+  return paleo::workspace::ViewLinkageHub::isWellSelectionDomain(origin);
 }
 
 void SeismicMapLink::onContextSelection(const QStringList &ids, const QString &origin)

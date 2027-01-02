@@ -54,7 +54,8 @@ using namespace paleo::constraint_detail;
 
 bool ConstraintWorkflow::prepareInterpretiveContourJob( const QString &horizon, const QString &factorLayerId,
                                                         const QVector<double> &levels, bool strict,
-                                                        InterpretiveContourJob *job, QString *error )
+                                                        InterpretiveContourJob *job, QString *error,
+                                                        const QString &constraintHorizon )
 {
   if ( !job )
   {
@@ -171,7 +172,10 @@ bool ConstraintWorkflow::prepareInterpretiveContourJob( const QString &horizon, 
   const QString analysisSha;
 
   QStringList parentPaths{ rasterPath };
-  const QString constraintLayerId = QStringLiteral( "constraints.%1" ).arg( horizon );
+  // 约束层/快照按约束编辑层位（父单元上界面）登记，而非分析成果键
+  // （方案工程下 analysisLayerKey 为 layerToken，与 constraintHorizon 不同）。
+  const QString constraintKey = constraintHorizon.trimmed().isEmpty() ? horizon : constraintHorizon.trimmed();
+  const QString constraintLayerId = QStringLiteral( "constraints.%1" ).arg( constraintKey );
   const bool hasConstraints = std::any_of(
       declared.cbegin(), declared.cend(),
       [&constraintLayerId]( const LayerDeclaration &d ) { return d.layerId == constraintLayerId; } );
@@ -179,7 +183,7 @@ bool ConstraintWorkflow::prepareInterpretiveContourJob( const QString &horizon, 
   bool frozenConstraints = false;
   if ( hasConstraints )
   {
-    const QString frozen = constraintSnapshotPath( horizon ); // L-01：typed 通道替代动态属性
+    const QString frozen = constraintSnapshotPath( constraintKey ); // L-01：typed 通道替代动态属性
     if ( !frozen.isEmpty() )
     {
       constraintUri = frozen + QStringLiteral( "|layername=features" );
@@ -679,10 +683,11 @@ bool ConstraintWorkflow::publishInterpretiveContourJob( const InterpretiveContou
 }
 
 bool ConstraintWorkflow::generateInterpretiveContours( const QString &horizon, const QString &factorLayerId,
-                                                       const QVector<double> &levels, QString *error, bool strict )
+                                                       const QVector<double> &levels, QString *error, bool strict,
+                                                       const QString &constraintHorizon )
 {
   InterpretiveContourJob job;
-  if ( !prepareInterpretiveContourJob( horizon, factorLayerId, levels, strict, &job, error ) )
+  if ( !prepareInterpretiveContourJob( horizon, factorLayerId, levels, strict, &job, error, constraintHorizon ) )
     return false;
   if ( !computeInterpretiveContourJob( &job ) )
   {

@@ -35,5 +35,5 @@ done
 echo "[$(date +%T)] bench pgo"
 QGIS_PREFIX_PATH="$PREFIX" "$DIR/paleo_selfcheck" perf --json "$OUT/perf.json" > "$OUT/perf-stdout.log" 2>&1 || true
 QGIS_PREFIX_PATH="$PREFIX" QT_QPA_PLATFORM=offscreen "$ROOT/tools/measure_startup.sh" \
-  "$DIR/paleo" 5 "$OUT/startup.json" > "$OUT/startup_report.json" 2>&1 || true
+  "$DIR/bin/paleo" 5 "$OUT/startup.json" > "$OUT/startup_report.json" 2>&1 || true
 echo "[$(date +%T)] PGO DONE"

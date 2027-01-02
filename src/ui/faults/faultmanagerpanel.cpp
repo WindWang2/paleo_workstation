@@ -4,6 +4,7 @@
 #include <QShortcut>
 
 #include "qgis/qgiscanvascontroller.h"
+#include "linkage/selectioncontext.h"
 #include "ui/maptools/paleomaptools.h"
 #include "ui/paleotheme.h"
 #include "ui/shortcuts/shortcutcatalog.h"
@@ -51,8 +52,9 @@ QString hangingSideLabel(FaultHangingSide side)
 } // namespace
 
 FaultManagerPanel::FaultManagerPanel(FaultInterpretationController *controller,
-                                     QgisCanvasController *canvasCtl, QWidget *parent)
-    : QWidget(parent), m_controller(controller), m_canvasCtl(canvasCtl)
+                                     QgisCanvasController *canvasCtl, QWidget *parent,
+                                     SelectionContext *selection)
+    : QWidget(parent), m_controller(controller), m_canvasCtl(canvasCtl), m_selection(selection)
 {
     buildUi();
     if (m_controller) {
@@ -63,6 +65,10 @@ FaultManagerPanel::FaultManagerPanel(FaultInterpretationController *controller,
         auto *stack = m_controller->editStack();
         connect(stack, &FaultEditStack::canUndoChanged, this, &FaultManagerPanel::refreshUndoActions);
         connect(stack, &FaultEditStack::canRedoChanged, this, &FaultManagerPanel::refreshUndoActions);
+    }
+    if (m_selection) {
+        connect(m_selection, &SelectionContext::activeHorizonChanged, this,
+                [this](const QString &) { refreshHangingSideCombo(); });
     }
     refreshUndoActions();
     refreshTree();
@@ -252,7 +258,7 @@ void FaultManagerPanel::onRenameFault()
     const QString newName = name.trimmed();
     if (!m_controller->renameFault(faultId, newName)) {
         // 失败原因必须分流：撞名（controller 入栈前预检，模型不变、不落盘）与
-        // 落盘失败（commitModel 把原因记进 lastError）。落盘失败的真实原因不能
+        // 落盘失败（commitMutation 把原因记进 lastError）。落盘失败的真实原因不能
         // 被「已被占用」盖掉——那会误导用户去改一个不相关的名字。
         // 判据取 hasFaultNamed 而非「lastError 非空」：lastError 只在成功落盘
         // 时清零，上一次失败的原因会残留，拿它分流会把撞名误报成旧磁盘错误。
@@ -356,6 +362,14 @@ void FaultManagerPanel::onSelectionChanged()
     m_controller->selectFaults(faultId.isEmpty() ? QStringList() : QStringList{faultId},
                                QStringLiteral("fault_panel"));
     // 选中变化时刷新上盘方向下拉
+    refreshHangingSideCombo();
+}
+
+void FaultManagerPanel::refreshHangingSideCombo()
+{
+    if (!m_controller || !m_cboHangingSide)
+        return;
+    const QString faultId = selectedFaultId();
     const FaultHorizonCut *cut =
         faultId.isEmpty() ? nullptr
                           : m_controller->faultSet().cut(faultId, m_controller->activeHorizon());
@@ -400,6 +414,7 @@ void FaultManagerPanel::onFaultSetChanged()
         m_lblStatus->setText(tr("落盘失败：%1").arg(m_controller->lastError()));
     else
         m_lblStatus->clear();
+    refreshHangingSideCombo();
 }
 
 void FaultManagerPanel::onFaultSelectionChanged(const QStringList &faultIds,
@@ -419,10 +434,7 @@ void FaultManagerPanel::onFaultSelectionChanged(const QStringList &faultIds,
         m_tree->setCurrentItem(nullptr);
         mSyncingSelection = false;
         m_controller->setActiveFaultId(QString());
-        const bool wasRefreshing = mRefreshing;
-        mRefreshing = true;
-        m_cboHangingSide->setCurrentIndex(0); // 复位上盘方向显示，不写回模型
-        mRefreshing = wasRefreshing;
+        refreshHangingSideCombo();
         return;
     }
     if (faultIds.size() == 1 && faultIds.first() == selectedFaultId())
@@ -435,6 +447,7 @@ void FaultManagerPanel::onFaultSelectionChanged(const QStringList &faultIds,
         item->setSelected(true);
         m_tree->setCurrentItem(item);
         m_controller->setActiveFaultId(id);
+        refreshHangingSideCombo();
     }
     mSyncingSelection = false;
 }

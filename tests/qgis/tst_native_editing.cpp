@@ -436,27 +436,28 @@ private slots:
 
   void trimExtendLine()
   {
-    QSKIP("[known] trim/extend cannot be driven by synthetic events: QgsMapToolTrimExtendFeature hard-codes snapToMap(..., relaxed=true), and relaxed snapping never matches in this harness (async QgsPointLocatorInitTask completion never reaches the locator even after seconds of event pumping; non-relaxed snapping on the same coordinates matches fine). Upstream limitation, not a shim defect.");
+    // [known] 端到端 trim/extend 仅手工验收：QgsMapToolTrimExtendFeature 硬编码
+    // snapToMap(..., relaxed=true)，relaxed 路径走异步 QgsPointLocatorInitTask，
+    // 在本 harness 里始终匹配不上（非 relaxed 的同坐标捕捉正常）。上游限制，
+    // 非 shim 缺陷。此处不再保留永不执行的断言；shim 创建与启用规则由
+    // trimExtendShimIsCreated 与 unavailableReasonTable 覆盖（HANDOFF §4.5/§10.1）。
+    QSKIP("[known] trim/extend needs relaxed snapping with a real event loop; "
+          "shim creation/enable rules are covered by trimExtendShimIsCreated. "
+          "Manual acceptance required (HANDOFF §4.5/§10.1).");
+  }
+
+  void trimExtendShimIsCreated()
+  {
     Fixture fx;
     auto *line = memLayer(QStringLiteral("LineString"), QStringLiteral("line"));
     seedFeature(line, QStringLiteral("LineString(20 30, 20 70)"));
-    const QgsFeatureId target = seedFeature(line, QStringLiteral("LineString(5 50, 15 50)"));
     fx.addAndEdit(line);
-    const QString before = wktOf(line, target);
-
+    QVERIFY(unavailableReason(Tool::TrimExtend, line).isEmpty());
     std::unique_ptr<QgsMapTool> tool(createTool(Tool::TrimExtend, &fx.canvas));
+    QVERIFY2(tool != nullptr, "trim/extend shim must be constructible");
+    QVERIFY(tool->canvas() == &fx.canvas);
     fx.canvas.setMapTool(tool.get());
-    // hover over the limit segment so its rubber band shows, click it, then
-    // hover the target end and click to apply the extension
-    moveEvent(tool.get(), fx.canvas, pxAt(fx.canvas, 20, 52), Qt::NoButton);
-    clickAt(tool.get(), fx.canvas, pxAt(fx.canvas, 20, 52), Qt::LeftButton);
-    moveEvent(tool.get(), fx.canvas, pxAt(fx.canvas, 14, 50), Qt::NoButton);
-    clickAt(tool.get(), fx.canvas, pxAt(fx.canvas, 14, 50), Qt::LeftButton);
-    pumpEvents();
-    const QString after = wktOf(line, target);
-    QVERIFY2(after != before, "trim/extend must change the geometry");
-    line->undoStack()->undo();
-    QCOMPARE(wktOf(line, target), before);
+    QCOMPARE(fx.canvas.mapTool(), tool.get());
   }
 
   // ---- 2. shape digitizing techniques ----

@@ -419,9 +419,10 @@ static QList<QKeySequence> bindingKeys(const ShortcutEntry &entry)
 {
   QList<QKeySequence> keys{entry.key};
   // Preserve the platform standard and accept the workstation's Ctrl+Y
-  // gesture in the four disjoint undo scopes.
+  // gesture in the five disjoint undo scopes.
   if (entry.id == QLatin1String("map.edit.redo") || entry.id == QLatin1String("section.pick.redo") ||
-      entry.id == QLatin1String("fault.edit.redo") || entry.id == QLatin1String("layout.redo"))
+      entry.id == QLatin1String("fault.edit.redo") || entry.id == QLatin1String("stratigraphy.redo") ||
+      entry.id == QLatin1String("layout.redo"))
   {
     const QKeySequence ctrlY(Qt::CTRL | Qt::Key_Y);
     if (!keys.contains(ctrlY))

@@ -31,7 +31,9 @@ struct WellHeadRow {
   // X/Y 取自 Longitude/Latitude（记录没给投影坐标）：数值是度，不是工程网格坐标。换算到工程网格
   // （设计 §6.4）要靠这两项。
   bool geographic = false;
-  QString coordinateSystem; // Horizontal_coordinate_system 的原文；空 = 记录没声明
+  // Horizontal_coordinate_system 的原文；空 = 记录没声明。geographic 行只保留
+  // 地理坐标系声明（投影声明与度值矛盾，wellHeadRows 解析时清空）。
+  QString coordinateSystem;
 };
 
 struct StratigraphyRow {

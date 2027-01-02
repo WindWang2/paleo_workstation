@@ -177,8 +177,20 @@ void ImportLedger::load(DataCatalog *cat)
                         .arg(f.errorString());
     return;
   }
+  // 侧车随工程目录分发、属不可信输入：有界读取（16MB 闸）防 GB 级 JSON
+  // 整读 + 全量 DOM 拖垮内存；超限按损坏口径保全原字节，不得静默覆盖。
+  constexpr qint64 kMaxImportLedgerJsonBytes = 16 * 1024 * 1024;
+  const QByteArray raw = f.read(kMaxImportLedgerJsonBytes + 1);
+  if (raw.size() > kMaxImportLedgerJsonBytes)
+  {
+    qWarning() << "import ledger exceeds size limit:" << m_path << kMaxImportLedgerJsonBytes;
+    m_loadWarning = QStringLiteral("导入台账已损坏（超过大小上限 %1 字节），历史批次无法读取；"
+                                   "下次写入前将原文件另存为 .corrupt 备份")
+                        .arg(kMaxImportLedgerJsonBytes);
+    return;
+  }
   QJsonParseError err;
-  const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
+  const QJsonDocument doc = QJsonDocument::fromJson(raw, &err);
   if (err.error != QJsonParseError::NoError || !doc.isObject())
   {
     qWarning() << "import ledger parse failed:" << m_path << err.errorString();
@@ -240,8 +252,15 @@ bool ImportLedger::record(const LedgerBatch &batch, QString *error)
     const bool saved = original.open(QIODevice::ReadOnly) &&
                        out.open(QIODevice::WriteOnly) &&
                        [&] {
-                         const QByteArray bytes = original.readAll();
-                         return out.write(bytes) == bytes.size();
+                         // 分块搬运：损坏件可能是超大/恶意文件，备份同样不得整读进内存。
+                         char buf[1 << 16];
+                         while (!original.atEnd())
+                         {
+                           const qint64 n = original.read(buf, sizeof buf);
+                           if (n < 0 || (n > 0 && out.write(buf, n) != n))
+                             return false;
+                         }
+                         return original.error() == QFileDevice::NoError;
                        }() &&
                        out.commit();
     if (!saved)

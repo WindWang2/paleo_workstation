@@ -9,6 +9,7 @@
 #include "../io/dataimportservice.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../services/futuretask.h"
+#include "../services/jobrunner_types.h"
 #include <paleo_data/service.h>
 #include <QCoreApplication>
 #include <QDir>
@@ -58,6 +59,11 @@ std::shared_ptr<QLockFile> lockStagingDirectory(const QString &stagingPath) {
 void discardStagingDirectory(const std::shared_ptr<QLockFile> &lock, const std::shared_ptr<QTemporaryDir> &staging) {
   if (lock) lock->unlock();
   if (staging) { staging->setAutoRemove(true); staging->remove(); }
+}
+QString futureTextOrError(const QFuture<QString> &future, const QString &cancelText = {}) {
+  if (future.isCanceled()) return cancelText;
+  const auto taken = paleo::jobs::takeFutureResult(future);
+  return taken ? taken.value() : taken.message();
 }
 }
 
@@ -114,7 +120,7 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
   };
   reportStage(0, 0, QStringLiteral("准备工区数据模型"));
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, sources, preview, session, stop, project, staging, stagingLock, generation, modelSummary, modelProblems, coordinates, expected] {
-    const QString error = watcher->future().isCanceled() ? QStringLiteral("工区模型导入已取消") : watcher->result();
+    const QString error = futureTextOrError(watcher->future(), QStringLiteral("工区模型导入已取消"));
     watcher->deleteLater();
     if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports)
       return discardStagingDirectory(stagingLock, staging);
@@ -258,7 +264,7 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
     promise.addResult(QString());
   });
   auto *task = paleo::tasks::track(m_mapTasks, watcher, future, QStringLiteral("导入工区数据模型"), false,
-      [watcher] { return watcher->future().resultCount() ? watcher->result() : QString(); }, true, modelTask);
+      [watcher] { return futureTextOrError(watcher->future()); }, true, modelTask);
   if (task) connect(task, &PaleoTask::cancelAsked, watcher, [stop] { stop->store(true); });
   watcher->setFuture(future);
 }

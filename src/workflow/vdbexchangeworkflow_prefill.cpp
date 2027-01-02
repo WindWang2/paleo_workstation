@@ -27,6 +27,7 @@ using paleo::io::vdbrecords::prefillBottomMd;
 // 匿名命名空间里的自由函数拿不到类的 tr()：这里经编排的 tr() 翻译，调用处用 QT_TRANSLATE_NOOP
 // 标出同一个 context（做法与理由同下载编排）。
 QString text(const char *source) { return VdbExchangeWorkflow::tr(source); }
+constexpr qint64 kMaxOutboundJsonBytes = 256LL * 1024 * 1024; // 出站 JSON 资产整读上限，防 OOM
 
 bool has(double value) { return std::isfinite(value); }
 
@@ -34,7 +35,7 @@ bool has(double value) { return std::isfinite(value); }
 // 写出去；英尺：一期不换算，也不写（适配器写出的 Coord_Units 是米）。
 bool degreeUnit(const QString &unit) {
   const QString text = unit.trimmed().toLower();
-  return text.startsWith(QLatin1String("deg")) || text == QLatin1String("°") || text.contains(QStringLiteral("度"));
+  return text.startsWith(QLatin1String("deg")) || text == QStringLiteral("°") || text.contains(QStringLiteral("度"));
 }
 bool footUnit(const QString &unit) {
   const QString text = unit.trimmed().toLower();
@@ -395,6 +396,7 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
     if (item.dataset == QLatin1String("VDB_2268")) {
       QFile wf(abs);
       if (!wf.open(QIODevice::ReadOnly)) return refuse(wf.errorString());
+      if (wf.size() > kMaxOutboundJsonBytes) return refuse(QStringLiteral("子波文件过大"));
       const auto parsed = paleo::io::vdbgeo::parseVdbWaveletJson(item.dataset, wf.readAll());
       if (!parsed) return refuse(parsed.message());
     } else if (paleo::io::vdbgeo::isVdbHorizonGridCode(item.dataset)) {

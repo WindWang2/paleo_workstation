@@ -297,6 +297,16 @@ StoreEditedResult storeEdited(DataCatalog *catalog, QgisLayerService *layers,
   }
 
   QVariantMap extra = edited.extra;
+  // 编辑会话键不属于图库版本：残留 draft_id/working_path 会让
+  // MappingWorkbench::synchronizeCatalogLayers 把库版本再声明成 draft.<旧id>
+  // 工作副本层（覆盖草稿标题/复活已下架声明），其余会话字段同样无意义。
+  for (const QString &key :
+       {QStringLiteral("draft_id"), QStringLiteral("working_path"),
+        QStringLiteral("requires_edit_evidence"), QStringLiteral("reference_layers"),
+        QStringLiteral("edit_save_token"), QStringLiteral("edit_revision"),
+        QStringLiteral("sync_well_attributes"), QStringLiteral("spatial_edit_events"),
+        QStringLiteral("spatial_edit_history")})
+    extra.remove(key);
   extra.insert(QStringLiteral("horizon"), horizon);
   if (unitSel.isValid()) {
     extra.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unitSel));
@@ -366,15 +376,21 @@ StoreEditedResult storeEdited(DataCatalog *catalog, QgisLayerService *layers,
     }
   }
   if (!catalog->addVersion(newVer, &err) || !batch.flush(&err)) {
+    batch.abort();
     QDir(QFileInfo(destAbs).absolutePath()).removeRecursively();
     out.error = err;
     return out;
   }
-  (void)declareMaps(catalog, layers);
-  out.ok = true;
+  const QStringList declareErrors = declareMaps(catalog, layers);
   out.assetId = assetId;
   out.versionId = versionId;
   out.createdNewAsset = createNew;
+  if (!declareErrors.isEmpty()) {
+    out.error = QObject::tr("图层声明失败 %1：%2")
+                    .arg(versionId, declareErrors.join(QStringLiteral("；")));
+    return out;
+  }
+  out.ok = true;
   return out;
 }
 

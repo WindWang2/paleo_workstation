@@ -587,10 +587,10 @@ bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {
           if (allowPick) {
             const auto hit = pickCompanionObjectAt(me->pos());
             if (hit.isValid()) emit companionObjectClicked(hit);
-          }
-          double sx = 0.0, sy = 0.0, tol = 0.0;
-          if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
-            emit mapPointClicked(sx, sy, tol);
+            double sx = 0.0, sy = 0.0, tol = 0.0;
+            if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
+              emit mapPointClicked(sx, sy, tol);
+            }
           }
         }
       }
@@ -604,10 +604,10 @@ bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {
         if (allowPick) {
           const auto hit = pickCompanionObjectAt(me->pos());
           if (hit.isValid()) emit companionObjectDoubleClicked(hit);
-        }
-        double sx = 0.0, sy = 0.0, tol = 0.0;
-        if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
-          emit mapPointDoubleClicked(sx, sy, tol);
+          double sx = 0.0, sy = 0.0, tol = 0.0;
+          if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
+            emit mapPointDoubleClicked(sx, sy, tol);
+          }
         }
       }
       break;

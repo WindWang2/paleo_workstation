@@ -736,12 +736,20 @@ public:
         m_err->show();
         return;
       }
-      QPointF point;
-      QString error;
-      if (!m_coordinates->targetPoint(&point, &error))
+      // 无坐标实体未填坐标时允许直接确认（仅改名/备注），不强制把 (0,0)
+      // 变成合法坐标；输入任一字段或原本有坐标则照常校验。
+      const bool hasInput =
+          !m_coordinates->xEdit()->text().trimmed().isEmpty() ||
+          !m_coordinates->yEdit()->text().trimmed().isEmpty();
+      if (hasInput || m_original.hasCoords)
       {
-        m_coordinates->showError(error);
-        return;
+        QPointF point;
+        QString error;
+        if (!m_coordinates->targetPoint(&point, &error))
+        {
+          m_coordinates->showError(error);
+          return;
+        }
       }
       accept();
     });
@@ -761,7 +769,15 @@ public:
     m_original.surfaceX = ov.hasCoords ? ov.surfaceX : e.surfaceX;
     m_original.surfaceY = ov.hasCoords ? ov.surfaceY : e.surfaceY;
     m_name->setText(ov.name.isEmpty() ? e.name : ov.name);
-    m_coordinates->setPoint(QPointF(m_original.surfaceX, m_original.surfaceY));
+    if (m_original.hasCoords)
+      m_coordinates->setPoint(QPointF(m_original.surfaceX, m_original.surfaceY));
+    else
+    {
+      // 无坐标实体不得以 (0,0) 预填成合法坐标（否则仅改名也会写出 0,0）。
+      m_coordinates->xEdit()->clear();
+      m_coordinates->yEdit()->clear();
+      m_coordinates->showError(QString());
+    }
     m_note->setPlainText(ov.note);
   }
   EntityEditDialog &edited(EntityOverride *out) const

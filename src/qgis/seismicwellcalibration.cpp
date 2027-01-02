@@ -3,6 +3,7 @@
 #include "mappingartifactwriter.h"
 #include "../catalog/datacatalog.h"
 #include "../domain/faciestaxonomy.h"
+#include "../io/projectcoordinates.h"
 #include <QSet>
 #include <cmath>
 #include <qgscoordinatetransform.h>
@@ -15,8 +16,9 @@ QStringList path(const QVariantMap &row) {
           row.value("microfacies").toString()};
 }
 QgsCoordinateReferenceSystem nativeMetreCrs(const QVariantMap &position) {
-  QgsCoordinateReferenceSystem crs;
-  crs.createFromUserInput(position.value("crs").toString());
+  // position.crs 来自工程数据：只按内联 CRS 文本解析（禁路径/URL 打开本地文件）。
+  QgsCoordinateReferenceSystem crs = QgsCoordinateReferenceSystem::fromWkt(
+      paleo::io::coordinateWkt(position.value("crs").toString()));
   if (crs.mapUnits() == Qgis::DistanceUnit::Meters ||
       crs == QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt())) return crs;
   return {};

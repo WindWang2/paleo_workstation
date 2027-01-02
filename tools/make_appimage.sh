@@ -570,11 +570,11 @@ copy_license_file "$ROOT/vendor/licenses/components.json" "$LICDIR/components.js
 copy_license_file "$ROOT/vendor/licenses/README.md" "$LICDIR/README.md"
 
 # 静态编入二进制、PE/ELF 闭包不可见的 vendored 源码。
-copy_license_file "$ROOT/vendor/saribbon/LICENSE" "$LICDIR/saribbon/LICENSE"
 copy_license_file "$ROOT/vendor/segyio/License.md" "$LICDIR/segyio/License.md"
 copy_license_file "$ROOT/vendor/segyio/PATCHES.md" "$LICDIR/segyio/PATCHES.md"
 copy_license_file "$ROOT/vendor/glm/copying.txt" "$LICDIR/glm/copying.txt"
 copy_license_file "$ROOT/vendor/qgis_attribute_table/COPYING" "$LICDIR/qgis_attribute_table/COPYING"
+copy_license_file "$ROOT/vendor/qgis_editing/COPYING" "$LICDIR/qgis_editing/COPYING"
 copy_license_file "$ROOT/vendor/licenses/embedded/zstd/LICENSE" "$LICDIR/zstd/LICENSE"
 copy_license_file "$ROOT/vendor/licenses/embedded/zstd/COPYING" "$LICDIR/zstd/COPYING"
 copy_license_file "$ROOT/vendor/sbm/README.md" "$LICDIR/sbm/README.md"

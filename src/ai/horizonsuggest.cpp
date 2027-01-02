@@ -103,7 +103,8 @@ float bernoulliConfidence( double p )
   return float( std::clamp( 1.0 - entropy / std::log( 2.0 ), 0.0, 1.0 ) );
 }
 // 以 center 为中心取窗；种子贴近道首/道尾时依次尝试居中夹 0、窗尾对齐
-// center、center 落在窗内时起点 0，首个成功者生效（全失败返回 false）。
+// center（center < windowSamples 时窗尾对齐即起点 0），首个成功者生效
+//（全失败返回 false）。
 bool fetchWindowFor( const TraceWindowFetcher &fetch, int il, int xl, int center,
                      int windowSamples, int *beginOut, QVector<float> &window,
                      QString *fetchErr )
@@ -112,8 +113,6 @@ bool fetchWindowFor( const TraceWindowFetcher &fetch, int il, int xl, int center
   const int endAligned = std::max( 0, center - windowSamples + 1 );
   if ( endAligned != starts.first() )
     starts.append( endAligned );
-  if ( center < windowSamples && starts.first() != 0 && endAligned != 0 )
-    starts.append( 0 );
   for ( const int start : starts )
   {
     window.clear();

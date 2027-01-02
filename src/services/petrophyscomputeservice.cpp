@@ -986,7 +986,7 @@ bool PetroPhysTaskService::computeWell(const BatchRequest &req,
       break;
     }
   }
-
+  for (int i = 0; i < n; ++i) if (!std::isfinite(dst[i])) dst[i] = kNan;
   out->stats = curveStats(dst, n);
   if (out->stats.valid == 0) {
     *error = QStringLiteral("计算结果全部无效（输入曲线样点缺失或参数超出适用范围）"); return false; }
@@ -1120,20 +1120,20 @@ bool PetroPhysTaskService::writeWellProduct(const BatchRequest &req, const WellR
   LasCurve outCurve;
   outCurve.name = req.outputMnemonic;
   outCurve.unit = req.outputUnit;
-  outCurve.descr = req.outputDescr.isEmpty()
-                       ? QStringLiteral("petrophysics %1")
-                             .arg(formulaKey(req.formula))
-                       : req.outputDescr;
+  outCurve.descr = req.outputDescr.isEmpty() ? QStringLiteral("petrophysics %1").arg(formulaKey(req.formula))
+                                             : req.outputDescr;
   outCurve.values = r.values;
   LasWriteOptions wo;
-  wo.wellName = well.wellId.startsWith(QStringLiteral("well-"))
-                    ? well.wellId.mid(5)
-                    : well.wellId;
+  wo.wellName = well.wellId.startsWith(QStringLiteral("well-")) ? well.wellId.mid(5) : well.wellId;
+  for (double v : r.values)
+    if (std::isfinite(v) && QString::number(v, 'f', wo.valuePrecision).toDouble() == wo.nullToken) {
+      r.error = QStringLiteral("计算结果含与 LAS NULL 标记（%1）碰撞的数值，拒绝写出").arg(QString::number(wo.nullToken));
+      return false;
+    }
   // #157：不覆盖既有产物——旧版本（managed=false、sha256 为凭）仍指向
   // 它；重名时追加 _2、_3… 序号另起文件。
   const QString base = QStringLiteral("%1/%2_%3_%4")
-                           .arg(outputDir, detail::sanitizeToken(well.wellId),
-                                formulaKey(req.formula),
+                           .arg(outputDir, detail::sanitizeToken(well.wellId), formulaKey(req.formula),
                                 detail::sanitizeToken(req.outputMnemonic));
   // L-14：查重必须在单写者队列内做——两个同 (井,公式,输出名) 批次
   // 并发在飞时，队外查重会选中同一路径：后写者覆盖先写者产物，

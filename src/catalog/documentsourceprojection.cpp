@@ -68,6 +68,7 @@ SourceProjection projectDocumentSources(const DataCatalog &catalog,const QString
                binding.source.documentId!=documentId || binding.id!=it.key()) {
                 projection.error=error.isEmpty()?QStringLiteral("来源关联身份损坏"):error;continue;
             }
+            if(binding.revision==0) {projection.error=QStringLiteral("来源关联版本号缺失或无效");continue;}
             if(!projection.savedBindings.contains(binding.id) || binding.revision>=projection.savedBindings.value(binding.id).revision)
                 projection.savedBindings.insert(binding.id,binding);
         }

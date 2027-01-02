@@ -467,7 +467,9 @@ void AiPlanReviewWidget::rebuildNodeDetail() {
   for (const auto &key : keys) {
     const int row = m_params->rowCount();
     m_params->insertRow(row);
-    m_params->setItem(row, 0, new QTableWidgetItem(key));
+    auto *keyItem = new QTableWidgetItem(key);
+    keyItem->setFlags(keyItem->flags() & ~Qt::ItemIsEditable);
+    m_params->setItem(row, 0, keyItem);
     auto *proposalItem = new QTableWidgetItem(valueText(proposed.value(key)));
     proposalItem->setFlags(proposalItem->flags() & ~Qt::ItemIsEditable);
     m_params->setItem(row, 1, proposalItem);

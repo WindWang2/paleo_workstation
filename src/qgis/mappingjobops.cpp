@@ -2,6 +2,7 @@
 #include "mappingjobops.h"
 
 #include "../algorithms/singlefactor/cartographicworkfile.h"
+#include "../io/projectcoordinates.h"
 #include "mappingartifactwriter.h"
 #include "mappingfeatureidentity.h"
 #include "qgislayerservice.h"
@@ -153,9 +154,10 @@ bool isLayerEditable(QgisLayerService *layers, const QString &layerId) {
 }
 
 QString crsWktFromUserInput(const QString &crs) {
-  QgsCoordinateReferenceSystem reference;
-  reference.createFromUserInput(crs);
-  return reference.toWkt();
+  // 与 nativereference/projectcoordinates 同纪律：只接受内联 EPSG/WKT/PROJ，
+  // 拒绝路径/URL 形式（SET_FROM_USER_INPUT_LIMITATIONS），避免把本地文件当
+  // CRS 定义打开（X-CRS-01-F02）。
+  return paleo::io::coordinateWkt(crs);
 }
 
 bool rasterLayerExtent(QgisLayerService *layers, const QString &layerId, QRectF *extentOut) {

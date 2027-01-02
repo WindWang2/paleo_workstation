@@ -41,7 +41,7 @@ Deferred work lives in `TODOS.md`.
 | `tools/qgs-audit-baseline.txt` / `tools/qgis-spread-baseline.txt`（Qgs 直连/散布，`--qgs-audit` / `check_qgis_spread.py`） | **初冻基线** | 否（现状冻结） | 按计划分批缩到零 |
 | `tools/transitive-baseline.txt`（`--transitive` 四指标） | 初冻 + 计数口径 | 超基线才红 | 删 include 边后同步下调 |
 | `tools/file-budget-baseline.txt`（规模闸；`ui-size-baseline.txt` 已退役） | 初冻 + 冻结值 | 超冻结值才红 | 拆分后删行/下调冻结值 |
-| `tools/giant-lib-sources-baseline.json`（巨库源冻结，`check_giant_lib_sources.py`） | **初冻基线** | 新增源进裸 `paleo_ui`/`paleo_workflow`/`paleo_services` 即红 | 迁出后 `--write-baseline` 只缩不涨 |
+| `tools/giant-lib-sources-baseline.json`（巨库源冻结，`check_giant_lib_sources.py`） | **初冻基线** | 新增源进裸 `paleo_ui_shell`/`paleo_workflow_session`/`paleo_services_core` 即红 | 迁出后 `--write-baseline` 只缩不涨 |
 
 裁决要点：
 
@@ -51,7 +51,8 @@ Deferred work lives in `TODOS.md`.
    `--strict` 下「可收缩」即红（强制删行）。不改检查器计数语义：增量计数
    要把「已册文件内的新增 include/符号」也打红，等价于把初冻时 149+116
    （full-audit-20261021 E-2 扫描面扩到全部非视图模块后一度为 172+137；
-   2026-12-20 清理后实测 `grep -vc '^#'`：qgs-audit 130、qgis-spread 166，
+   2026-12-20 清理后 130+166；2026-12-21 D4 显式裁决把 algorithms 与
+   ui 原生控件移入 `qgs_audit_whitelist` 并删行后，两基线各余 12/13 条，
    见两基线头注）个存量文件全部判红，闸门失去可行动性（风险可控性
    优先）；已册文件内的增量靠
    review 纪律 + 本表的收敛计划兜底。
@@ -102,10 +103,6 @@ ccache/sccache 不写在预设里，由 CMakeLists.txt 在 `project()` 之前探
    - worktree 共享主仓已校验的依赖前缀时用显式路径指路：Windows 传
      `scripts/build.ps1 -QgisPrefix <主仓>\vendor\osgeo4w`（即 `-DQGIS_PREFIX`），
      Linux 沿用 symlink，见 BUILDING.md「独立 worktree 开发」。
-   - 唯一例外是 configure 期由 `cmake/extra-install.cmake` 建在
-     `.build/<preset>/office-editor` 的联接，目标必须是**本工作树内**的
-     `vendor/ranuts-document`；worktree 里不要把 `PALEO_OFFICE_EDITOR` 指到
-     工作树之外。
    - 清理构建树用 `scripts/build.ps1 -Clean`（先拆联接再删，不穿透到目标）。
 4. 新增第三方依赖必须使用项目既定的包管理清单（本仓为 `vendor/manifest.json`
    与各 `*.lock`，见 BUILDING.md「依赖来源策略」；若引入 vcpkg 则以 `vcpkg.json`
@@ -151,25 +148,16 @@ GEOS、ONNX Runtime 和传递依赖。** 首选钉版本与哈希的源码自编
 不回退系统包、不混用系统库。宿主只提供操作系统基础 ABI 及构建工具，
 不能借工具链引入应用库。现有系统库路径是待迁移项，不得新增或扩大。
 依赖选择、迁移与验收见 [BUILDING.md「依赖来源策略」](BUILDING.md#依赖来源策略)。
-Office 编辑组件（gitignored vendored，`vendor/ranuts-document`，ranuts/document
-v0.0.6 / OnlyOffice WASM / AGPL-3.0，`vendor/fetch-ranuts-document.sh` 钉版构建）
-是**构建产物的一部分**：configure 期自动接入 `<build>/office-editor`
-（`cmake/extra-install.cmake`；Unix 符号链接，Windows 目录 junction——
-不做整树复制），安装树走 `libexec/office-editor`。任何构建结果都须让应用内
-Office 预览可用——
-configure 出 `office-editor` 警告即是本件缺失（抓取或 `PALEO_OFFICE_EDITOR`
-指路），不要带着警告发版；worktree 须 symlink 主仓该目录（清单在
-BUILDING.md「独立 worktree 开发」；Windows worktree 不建 junction，见
-「统一构建入口」安全红线）。运行时候选序与「未安装」判定见
-`OfficePreviewSession::editorRoot()`。
+Office 预览自 #1685 起改为轻量原生 Qt6 读取（`src/services/officedocumentreader`
+与 `src/ui/datapreview/officepreviewwidget`），不再需要外部编辑组件或
+`vendor/ranuts-document` / `vendor/fetch-ranuts-document.sh`；构建与安装不产出
+额外的 Office 组件载荷。
 
 ## Worktree 开发
 独立分支使用独立 worktree，worktree 建在父目录下，构建树即 worktree 内的
 `.build/<preset>`（「统一构建入口」）；基线按任务明确指定的 master/origin/master
 选择，保留主 checkout 的未提交改动。gitignored vendor 依赖不随 worktree
-复制，共享依赖接线和显式 QGIS_PREFIX 命令见 BUILDING.md「独立 worktree 开发」
-（**含 `vendor/ranuts-document`**——缺它则应用内 Office 预览报「组件未安装」，
-configure 会警告提醒）。
+复制，共享依赖接线和显式 QGIS_PREFIX 命令见 BUILDING.md「独立 worktree 开发」。
 默认分支前缀 codex/，任务指定名字优先；仅推工作分支、提 PR，不自行合并。
 
 ## PR 合并

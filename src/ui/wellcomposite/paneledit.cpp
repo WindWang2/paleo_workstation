@@ -11,6 +11,7 @@
 #include "../notifications/paleonotify.h"
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QSignalBlocker>
 
 namespace WellComposite
 {
@@ -23,11 +24,20 @@ void WellCompositePanel::setEditMode(bool on)
   if (readOnlyActive() && on)
   {
     // D3.15 只读降级：拒绝进入并给出原因
-    m_btnEdit->blockSignals(true);
-    m_btnEdit->setChecked(false);
-    m_btnEdit->blockSignals(false);
+    if (m_btnEdit)
+    {
+      const QSignalBlocker blocker(m_btnEdit);
+      m_btnEdit->setChecked(false);
+    }
     PaleoNotify::information(this, tr("不可编辑"), readOnlyMessage());
     return;
+  }
+  // 外部以 on=false 调用（只读降级/重装数据）同样回写按钮勾选态，避免按钮
+  // 显示编辑中而画布已退出；屏蔽 toggled 防止回环。
+  if (m_btnEdit && !m_boundaryAnnotationMode && m_btnEdit->isChecked() != on)
+  {
+    const QSignalBlocker blocker(m_btnEdit);
+    m_btnEdit->setChecked(on);
   }
   m_canvas->setEditMode(on);
 }
@@ -112,6 +122,16 @@ bool WellCompositePanel::saveDerived()
   // 直接断言信号携带的文档内容与审计摘要）
   const ComprehensiveWellData derived = m_editSession->buildDerivedDocument();
   const QString summary = m_editSession->buildManifestStyleSummary();
+
+  // D3.11 审计摘要同步 sidecar（auditLog 在各编辑操作时已逐条累积）。
+  // sidecar 保存失败不得 markSaved()——否则脏态被清掉，钉注/书签/编辑审计
+  // 静默丢失且没有重试路径（保存失败后状态残留即重试入口）。
+  // 先写 sidecar 再登记派生：旧序先 emit 登记 DERIVED 版本、后写 sidecar，
+  // sidecar 失败后重试会重复登记同内容版本（或提示失败但 catalog 已落库）。
+  const bool sidecarOk = !m_store || persistSidecar();
+  if (!sidecarOk)
+    return false;
+
   // D1（wave/deepen-perf）：审计逐条随行——壳侧登记写「编辑审计」工作表。
   // #1386：登记结果经 completeDerivedSave 同步回填（直连信号）；失败不得
   // markSaved——否则脏态被清掉，再保存报「没有可保存的编辑」、关窗不再询问，
@@ -133,12 +153,6 @@ bool WellCompositePanel::saveDerived()
     return false;
   }
 
-  // D3.11 审计摘要同步 sidecar（auditLog 在各编辑操作时已逐条累积）。
-  // sidecar 保存失败不得 markSaved()——否则脏态被清掉，钉注/书签/编辑审计
-  // 静默丢失且没有重试路径（保存失败后状态残留即重试入口）。
-  const bool sidecarOk = !m_store || persistSidecar();
-  if (!sidecarOk)
-    return false;
   m_editSession->markSaved();
   return true;
 }

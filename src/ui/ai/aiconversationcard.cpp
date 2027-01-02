@@ -97,8 +97,8 @@ void AiConversationCard::changeEvent(QEvent *event) {
 void AiConversationCard::refreshTheme() {
   if (!m_frame)
     return;
-  const auto &tokens = PaleoTheme::tokens();
-  PaleoTheme::applyThemedStyleSheet(m_frame, [&tokens] {
+  PaleoTheme::applyThemedStyleSheet(m_frame, [] {
+    const auto &tokens = PaleoTheme::tokens();
     return QStringLiteral("QFrame#aiAssistantToolCard {"
                           " background: %1; border: 1px solid %2;"
                           " border-radius: %3px; padding: %4px; }")

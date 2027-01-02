@@ -62,10 +62,12 @@ void SeismicSectionDockWidget::extractWaveletFromNearestWell() {
             m_invPanel->showResult(false, tr("剖面缓冲带内无候选井"));
         return;
     }
+    const double buffer = m_canvas ? m_canvas->bufferDistanceM() : 500.0;
+    const auto projected = projectedCandidateWells();
     const SectionWellInfo *best = nullptr;
-    const auto& displayed=m_canvas->wells();
-    for (const SectionWellInfo &w : displayed)
-        if (w.isWithinBuffer&&(!best || std::abs(w.offsetDistanceM) < std::abs(best->offsetDistanceM)))
+    for (const SectionWellInfo &w : projected)
+        if (std::isfinite(w.offsetDistanceM) && std::abs(w.offsetDistanceM) <= buffer &&
+            (!best || std::abs(w.offsetDistanceM) < std::abs(best->offsetDistanceM)))
             best = &w; // 「最近井」按绝对偏移选——有符号比较会取到最负侧
     if(!best){if(m_invPanel)m_invPanel->showResult(false,tr("剖面缓冲带内无候选井"));return;}
     if (best->requiresSpatialPath && best->trajectory.size()<2) {

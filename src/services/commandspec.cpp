@@ -424,6 +424,15 @@ const Row kRows[] = {
      QT_TRANSLATE_NOOP("PaleoCommands", "从源汇要素跳回其来源剖面与标注位置"), SurfaceContextMenu, "ui"},
     {"compose.sourcesink.realignOrigin", CommandKind::Command, "compose", QT_TRANSLATE_NOOP("PaleoCommands", "对齐源汇来源位置"),
      QT_TRANSLATE_NOOP("PaleoCommands", "按来源剖面标注点重新对齐源汇位置"), SurfaceContextMenu, "stage"},
+    // ---- 面板文档入口 / 内部编排命令（PR-0.4 退场 dock 后补真实入口）----
+    {"view.open.faciesMapping", CommandKind::View, "compose", QT_TRANSLATE_NOOP("PaleoCommands", "相图合成"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "打开相图合成面板，按层位生成草稿相图并查看 QA 报告"), SurfaceLocator, "ui"},
+    {"view.open.propertyModel", CommandKind::View, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "属性建模"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "打开属性建模面板，按层位与曲线建立三维属性体"), SurfaceLocator, "ui"},
+    {"shell.onClassificationChanged", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "刷新层位选择"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "应用地层分类后刷新层位选择器与层段列表"), SurfaceContextMenu, "ui"},
+    {"ai.openConfiguration", CommandKind::Command, "view", QT_TRANSLATE_NOOP("PaleoCommands", "AI 助手配置"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "打开 AI 助手模型与接口配置对话框"), SurfaceContextMenu, "ui"},
 };
 
 QStringList splitList(const char *s) {

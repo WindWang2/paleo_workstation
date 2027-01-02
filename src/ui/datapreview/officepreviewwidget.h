@@ -4,6 +4,8 @@
 #include "domain/paleoexport.h"
 #include "services/officedocumentreader.h"
 
+#include <atomic>
+#include <memory>
 #include <QVector>
 #include <QWidget>
 
@@ -58,6 +60,8 @@ private:
   QString m_path;
   QString m_sha;
   QString m_projectDir;
+  PaleoTaskService *m_tasks = nullptr;
+  std::shared_ptr<std::atomic_bool> m_readCancelled;
   quint64 m_generation = 0;
   bool m_loaded = false;
   paleo::office::ReadResult m_lastResult;

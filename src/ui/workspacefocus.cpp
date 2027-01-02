@@ -101,6 +101,11 @@ protected:
   bool eventFilter(QObject *receiver, QEvent *event) override
   {
     if (!m_masked) return false;
+    if (event->type() == QEvent::Hide && receiver->parent() == m_window) {
+      // 被页策略/用户再次隐藏的受管 dock 不再属于「专注期间被我们隐藏」，退出专注不恢复。
+      if (auto *dock = qobject_cast<QDockWidget *>(receiver); dock && dock != m_hidingDock)
+        m_visible.removeAll(QPointer<QDockWidget>(dock));
+    }
     if (event->type() == QEvent::Show && receiver->parent() == m_window) {
       if (auto *dock = qobject_cast<QDockWidget *>(receiver)) {
         // A background refresh may request a panel after the original snapshot.
@@ -108,7 +113,9 @@ protected:
         QTimer::singleShot(0, this, [this, dock = QPointer<QDockWidget>(dock)] {
           if (!m_masked || !dock || dock->isHidden()) return;
           if (!m_visible.contains(dock)) m_visible.append(dock);
+          m_hidingDock = dock;
           setPresentationVisible(dock, false);
+          m_hidingDock.clear();
         });
       }
     }
@@ -181,6 +188,12 @@ private:
     m_masked = false;
     if (auto *shell = m_window->workbenchShell())
       shell->setFocusMode(false);
+    // 专注期间被 Show 拦截而隐藏的受管 dock：退出专注后恢复可见并清空记录，
+    // 与 userWantsVisible/页策略一致（此前 m_visible 只写不读，面板退出专注后仍缺失）。
+    const QList<QPointer<QDockWidget>> restore = m_visible;
+    m_visible.clear();
+    for (const QPointer<QDockWidget> &dock : restore)
+      if (dock) setPresentationVisible(dock.data(), true);
   }
 
   PaleoMainWindow *m_window;
@@ -189,6 +202,7 @@ private:
   QToolButton *m_toggle = nullptr;
   QPointer<QWidget> m_previousFocus;
   QList<QPointer<QDockWidget>> m_visible;
+  QPointer<QDockWidget> m_hidingDock;
   bool m_escapeReserved = false;
   bool m_masked = false;
 };

@@ -59,6 +59,7 @@
 #include "../qgis/onlinebasemap.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDockWidget>
 #include "paleofiledialog.h"
 #include <QFileInfo>
@@ -93,8 +94,7 @@ CommandDispatcher *PaleoMainWindow::commandDispatcher()
             ? m_impl->m_workbenchShell->activeViewTracker()
             : findChild<paleo::workspace::ActiveViewTracker *>(
                   QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly);
-    const QString trackedViewId = tracker ? tracker->activeViewId() : QString();
-    ctx.activeViewId = !trackedViewId.isEmpty() ? trackedViewId : m_impl->m_currentPage;
+    ctx.activeViewId = paleo::workspace::commandContextActiveViewId(tracker, m_impl->m_currentPage);
     ctx.horizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     ctx.callerScope = QStringLiteral("ui");
     return ctx;
@@ -134,8 +134,12 @@ void PaleoMainWindow::bindCommand(const QString &commandId, std::function<void(c
       st.enabled = st.reason.isEmpty();
       return st;
     };
+  QString error;
   commandDispatcher()->bind(
-      commandId, [handler](const CommandContext &, const QVariantMap &params) { handler(params); }, state);
+      commandId, [handler](const CommandContext &, const QVariantMap &params) { handler(params); }, state,
+      &error);
+  if (!error.isEmpty())
+    qWarning().noquote() << "PaleoMainWindow::bindCommand:" << commandId << error;
 }
 
 // 处理器型动作：处理器在分派器里，状态跟随动作本身（禁用 + tooltip 原因）——

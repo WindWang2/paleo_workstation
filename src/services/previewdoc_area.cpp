@@ -26,6 +26,9 @@ QString areaModelDirectory(const QString &projectDir)
 }
 
 namespace {
+constexpr qint64 kMaxWaveletJsonBytes = 16LL * 1024 * 1024;
+constexpr qint64 kMaxFaultJsonBytes = 64LL * 1024 * 1024;
+constexpr int kMaxWaveletSamples = 8192;
 QString text(const std::string &s) { return QString::fromUtf8(s); }
 bool chartFrom(paleo::data::DataService &service, long long source,
                WellComposite::ComprehensiveWellData &out, std::string &error, qlonglong selected,
@@ -235,6 +238,11 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
   WaveletPreview out;
   QFile f(absPath);
   if (!f.open(QIODevice::ReadOnly)) { out.error = f.errorString(); return out; }
+  if (f.size() > kMaxWaveletJsonBytes) {
+    out.error = QStringLiteral("子波 JSON 文件过大（超过 %1 MB 上限）")
+                    .arg(kMaxWaveletJsonBytes / (1024 * 1024));
+    return out;
+  }
   const QByteArray raw = f.readAll();
   QJsonParseError pe;
   const QJsonDocument doc = QJsonDocument::fromJson(raw, &pe);
@@ -274,6 +282,10 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
       out.error = QStringLiteral("子波缺少合法的 sampleIntervalMs 或 samples");
       return out;
     }
+    if (arr.size() > kMaxWaveletSamples) {
+      out.error = QStringLiteral("子波 samples 过多（%1 > 上限 %2）").arg(arr.size()).arg(kMaxWaveletSamples);
+      return out;
+    }
     out.samples.reserve(arr.size());
     out.timesMs.reserve(arr.size());
     double peak = 0.0;
@@ -285,7 +297,7 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
     }
     out.peakAmplitude = peak;
   }
-  // 计算幅度谱（零填充 DFT，子波长度通常 21..512，毫秒级返回）
+  // 计算幅度谱（零填充 DFT，样本按 nFft 截断封顶，复杂度与文件大小解耦）
   int nFft = 256;
   while (nFft < out.samples.size() && nFft < 2048) nFft *= 2;
   const int half = nFft / 2;
@@ -295,10 +307,11 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
   double domFreq = 0.0;
   out.freqsHz.reserve(half + 1);
   out.amplitudes.reserve(half + 1);
+  const int nSamples = std::min(static_cast<int>(out.samples.size()), nFft);
   for (int k = 0; k <= half; ++k) {
     double re = 0.0, im = 0.0;
     const double step = -kTwoPi * double(k) / double(nFft);
-    for (int n = 0; n < out.samples.size(); ++n) {
+    for (int n = 0; n < nSamples; ++n) {
       const double ang = step * n;
       re += out.samples[n] * std::cos(ang);
       im += out.samples[n] * std::sin(ang);
@@ -326,6 +339,11 @@ FaultSummaryPreview PreviewDocService::faultSummaryAt(const QString &absPath,
   FaultSummaryPreview out;
   QFile f(absPath);
   if (!f.open(QIODevice::ReadOnly)) { out.error = f.errorString(); return out; }
+  if (f.size() > kMaxFaultJsonBytes) {
+    out.error = QStringLiteral("断层 JSON 文件过大（超过 %1 MB 上限）")
+                    .arg(kMaxFaultJsonBytes / (1024 * 1024));
+    return out;
+  }
   const QByteArray raw = f.readAll();
   const QString effectiveCode = typeCode.isEmpty() ? QStringLiteral("VDB_302") : typeCode;
   const auto parsed = paleo::io::vdbgeo::parseVdbFaultJson(effectiveCode, raw);

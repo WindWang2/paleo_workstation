@@ -242,7 +242,8 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
              if ( watcher->future().resultCount() > 0 ) {
                const auto taken = paleo::jobs::takeFutureResult( watcher->future() );
                if ( taken ) outcome = taken.value(); else outcome.second = taken.message();
-             }
+             } else
+               outcome.second = QStringLiteral( "已取消" );
              watcher->deleteLater();
              applyEvaluationOutcome( generation, outcome.first, outcome.second );
            } );
@@ -252,8 +253,13 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
         // 纯核：与 evaluateScenario 同口径同次序（before → after → 贡献分），
         // 只读快照；阶段边界自查停止标志（新请求/取消置位）。
         Outcome outcome;
+        const auto cancelled = [&outcome]() {
+          outcome.first.clear();
+          outcome.second = QStringLiteral( "已取消" );
+          return outcome;
+        };
         try {
-          if ( stop->load() ) return outcome;
+          if ( stop->load() ) return cancelled();
           const auto baseField = paleo::wellsiting::sampleField( snap.domain, snap.wells, snap.options );
           if ( baseField.status != paleo::wellsiting::Status::Ok ) {
             outcome.second = QString::fromStdString( baseField.message );
@@ -261,10 +267,10 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
           }
           const auto before = paleo::wellsiting::scenarioMetrics(
               snap.domain, snap.wells, {}, snap.layers, snap.options );
-          if ( stop->load() ) return outcome;
+          if ( stop->load() ) return cancelled();
           const auto after = paleo::wellsiting::scenarioMetrics(
               snap.domain, snap.wells, snap.candidates, snap.layers, snap.options );
-          if ( stop->load() ) return outcome;
+          if ( stop->load() ) return cancelled();
           QVariantMap evaluation;
           evaluation.insert( QStringLiteral( "before" ), metricsToMap( before ) );
           evaluation.insert( QStringLiteral( "after" ), metricsToMap( after ) );
@@ -274,7 +280,7 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
             evaluation.insert( QStringLiteral( "missing_planned_ids" ), snap.missing );
           QVariantMap contributions;
           for ( std::size_t i = 0; i < snap.candidates.size(); ++i ) {
-            if ( stop->load() ) return outcome;
+            if ( stop->load() ) return cancelled();
             const auto contribution =
                 paleo::wellsiting::contributionOf( baseField, snap.candidates[i], snap.options );
             QVariantMap c;
@@ -326,8 +332,11 @@ void WellSitingWorkflow::applyEvaluationOutcome( quint64 generation,
                                                  const QString &error )
 {
   if ( generation != m_evalGeneration ) return; // 陈旧结果（更新的请求/取消已接管）——丢弃
-  m_lastEvaluation = evaluation;
-  if ( !evaluation.isEmpty() ) emit evaluationDone( evaluation );
+  if ( !evaluation.isEmpty() )
+  {
+    m_lastEvaluation = evaluation;
+    emit evaluationDone( evaluation );
+  }
   emit evaluationAsyncDone( evaluation, error );
 }
 

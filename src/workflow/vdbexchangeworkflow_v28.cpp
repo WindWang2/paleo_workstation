@@ -197,7 +197,7 @@ VdbError VdbExchangeWorkflow::uploadLargeFileWithGateway(VdbGateway &gateway, co
     const qint64 len = std::min(chunkSize, totalBytes - off);
     if (ctx.progress)
       ctx.progress(tr("分片 %1/%2").arg(partNo).arg(partCount), uploadedBytes, totalBytes);
-    err = gateway.uploadPart(state.fileId, partNo, localPath, off, len);
+    err = gateway.uploadPart(state.fileId, partNo, localPath, off, len, totalBytes);
     if (err.has()) return err;
     uploadedBytes += len;
   }
@@ -226,6 +226,8 @@ qint64 VdbExchangeWorkflow::uploadLargeFile(const QString &localPath, const QStr
 }
 
 namespace {
+
+constexpr qint64 kMaxOutboundJsonBytes = 256LL * 1024 * 1024; // 出站 JSON 资产整读上限，防 OOM
 
 unsigned char ebcdicCp500ToAscii(unsigned char b) {
   static constexpr unsigned char kTable[256] = {
@@ -482,8 +484,14 @@ paleo::VoidResult VdbExchangeWorkflow::writeOutboundAsset(const OutboundSource &
     return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), in.errorString(), {});
   const QByteArray head = in.peek(256);
   const char lead = firstNonSpaceByte(head);
+  const auto rejectOversizedAsset = [&source] {
+    return paleo::VoidResult::error(
+        QStringLiteral("vdb_io_failed"),
+        QStringLiteral("出站资产文件过大：%1").arg(QFileInfo(source.assetPath).fileName()), {});
+  };
   if (paleo::io::vdbgeo::isVdbFaultPolygonCode(source.typeCode) &&
       source.assetPath.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive)) {
+    if (in.size() > kMaxOutboundJsonBytes) return rejectOversizedAsset();
     auto parsed = paleo::io::vdbgeo::faultPolygonsFromGeoJson(in.readAll(), source.typeCode);
     if (!parsed) return paleo::VoidResult::error(parsed.code(), parsed.message(), parsed.context());
     auto polys = parsed.value();
@@ -498,6 +506,7 @@ paleo::VoidResult VdbExchangeWorkflow::writeOutboundAsset(const OutboundSource &
     return paleo::VoidResult::ok(paleo::Unit{});
   }
   if (paleo::io::vdbgeo::isVdbFaultCode(source.typeCode)) {
+    if (in.size() > kMaxOutboundJsonBytes) return rejectOversizedAsset();
     const QByteArray bytes = in.readAll();
     if (lead == '{' && bytes.contains("FeatureCollection"))
       return convertFaultGeoJsonToVdb(source, bytes, path);
@@ -519,6 +528,7 @@ paleo::VoidResult VdbExchangeWorkflow::writeOutboundAsset(const OutboundSource &
   }
   if (paleo::io::vdbgeo::isVdbHorizonCode(source.typeCode)) {
     if (lead == '[') {
+      if (in.size() > kMaxOutboundJsonBytes) return rejectOversizedAsset();
       auto parsed = paleo::io::vdbgeo::parseVdbHorizonJson(source.typeCode, in.readAll());
       if (!parsed) return paleo::VoidResult::error(parsed.code(), parsed.message(), parsed.context());
       auto hz = parsed.value();
@@ -535,6 +545,7 @@ paleo::VoidResult VdbExchangeWorkflow::writeOutboundAsset(const OutboundSource &
     return convertAsciiHorizonToVdbJson(source, path);
   }
   if (paleo::io::vdbgeo::isVdbHorizonGridCode(source.typeCode) && lead == '[') {
+    if (in.size() > kMaxOutboundJsonBytes) return rejectOversizedAsset();
     const auto grid = paleo::io::vdbgeo::parseVdbHorizonGridJson(source.typeCode, in.readAll());
     if (!grid) return paleo::VoidResult::error(grid.code(), grid.message(), grid.context());
     const auto zmap = paleo::io::vdbgeo::horizonGridToZmapGrid(grid.value());

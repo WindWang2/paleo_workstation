@@ -204,7 +204,7 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       }
       if (guard->m_impl->m_seismic3dPanel) {
         guard->m_impl->m_seismic3dPanel->setTaskService(guard->m_impl->m_seismicTaskSvc);
-        guard->m_impl->m_seismic3dPanel->setVolume(volume);
+        guard->m_impl->m_seismic3dPanel->setTimeOriginMs(origin); guard->m_impl->m_seismic3dPanel->setVolume(volume);
         if (guard->m_impl->m_seismic3dPanel->viewport() &&
             guard->m_impl->m_seismic3dPanel->volume().get() == volume.get()) {
           seismic::AgentSeismic3DSourceBinding binding;

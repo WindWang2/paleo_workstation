@@ -129,27 +129,57 @@ QVector<FaciesIssue> validateFaciesIntervals(const QVector<FaciesInterval> &inte
       issues << FaciesIssue{i, QStringLiteral("亚相「%1」缺少相归属").arg(fi.subFacies)};
   }
 
-  // 嵌套校验：以亚相区间为骨架，微相区间必须完整落在同名亚相区间内
+  // 嵌套校验：以亚相区间为骨架，微相区间必须完整落在同名亚相区间内。
+  // 纯亚相段（microFacies 为空）存在时按其判定包含；否则同名区间本身即骨架
+  //（可能嵌套/切片），只禁止与其它同名区间部分交叠（越界）。自身不参与包含
+  // 判定——旧实现连 micro 自身一起遍历，条件恒成立导致越界永不报。
   const auto sorted = sortedFaciesByDepth(intervals);
+  const auto contains = [](const FaciesInterval &outer, const FaciesInterval &inner) {
+    return outer.topDepth <= inner.topDepth + 1e-3 &&
+           outer.bottomDepth >= inner.bottomDepth - 1e-3;
+  };
   for (int m = 0; m < sorted.size(); ++m)
   {
     const auto &micro = sorted.at(m);
-    if (micro.subFacies.isEmpty())
+    if (micro.subFacies.isEmpty() || micro.microFacies.isEmpty())
       continue;
+    bool hasPureSub = false;
     bool nested = false;
-    for (const auto &sub : sorted)
+    for (int s = 0; s < sorted.size(); ++s)
     {
-      if (sub.subFacies != micro.subFacies || sub.topDepth > micro.topDepth + 1e-3 ||
-          sub.bottomDepth < micro.bottomDepth - 1e-3)
+      if (s == m)
         continue;
-      // 同名亚相区间存在且包住该微相
+      const auto &sub = sorted.at(s);
+      if (sub.subFacies != micro.subFacies || !sub.microFacies.isEmpty())
+        continue;
+      hasPureSub = true;
+      if (contains(sub, micro))
+      {
+        nested = true;
+        break;
+      }
+    }
+    if (!hasPureSub)
+    {
       nested = true;
-      break;
+      for (int s = 0; s < sorted.size(); ++s)
+      {
+        if (s == m)
+          continue;
+        const auto &sub = sorted.at(s);
+        if (sub.subFacies != micro.subFacies)
+          continue;
+        const bool overlap = sub.topDepth < micro.bottomDepth - 1e-3 &&
+                             micro.topDepth < sub.bottomDepth - 1e-3;
+        if (overlap && !contains(sub, micro) && !contains(micro, sub))
+        {
+          nested = false;
+          break;
+        }
+      }
     }
     if (!nested)
     {
-      // 亚相区间可能被切片为多段同名区间：任一段包住即合法（上面循环已覆盖），
-      // 走到这说明没有任何同名亚相段完整包住该微相
       issues << FaciesIssue{m, QStringLiteral("微相「%1」[%2~%3] 越出亚相「%4」区间")
                                  .arg(micro.microFacies, QString::number(micro.topDepth, 'f', 1),
                                       QString::number(micro.bottomDepth, 'f', 1), micro.subFacies)};

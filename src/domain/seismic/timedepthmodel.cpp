@@ -120,16 +120,26 @@ std::vector<TdPoint> TimeDepthModel::normalizeCheckshots(const std::vector<TdPoi
     });
     std::vector<TdPoint> averaged;
     std::vector<bool> mergedGroup;
+    std::vector<double> mergedSum;
+    std::vector<int> mergedCount;
     averaged.reserve(sorted.size());
     mergedGroup.reserve(sorted.size());
+    mergedSum.reserve(sorted.size());
+    mergedCount.reserve(sorted.size());
     for (const TdPoint &pt : sorted) {
         if (!averaged.empty() && std::abs(pt.depthM - averaged.back().depthM) <= kSameDepthM) {
-            averaged.back().timeMs = 0.5 * (averaged.back().timeMs + pt.timeMs);
+            // 累计算术平均，与 Data_service extractWellTdCurve 逐字一致：两两均值在
+            // ≥3 个同深点时会给后点更高权重，与导入期框架曲线分叉。
+            mergedSum.back() += pt.timeMs;
+            ++mergedCount.back();
+            averaged.back().timeMs = mergedSum.back() / static_cast<double>(mergedCount.back());
             mergedGroup.back() = true;
             continue;
         }
         averaged.push_back(pt);
         mergedGroup.push_back(false);
+        mergedSum.push_back(pt.timeMs);
+        mergedCount.push_back(1);
     }
     // 先合并同深点，再做单调过滤：均值可能把原本可接受的时间拉回前一个深度
     // 的时间之前，不能把这个非单调结果交给 setCheckshots/插值。合并组若不再

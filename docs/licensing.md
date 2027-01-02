@@ -205,8 +205,8 @@ MAMCL 本体没有许可文本，不能因仓库中保存 ZIP 或运行时只在
    精确映射到一个 pinned 包，未映射或一对多即失败。
 2. Qt SQL 只携带 SQLite driver（`qsqlite.dll`）；Oracle/MySQL/ODBC/PostgreSQL
    客户端不应进入当前闭包。出现时不默认继承旧结论，必须重新审查。
-3. `share/paleo/licenses/` 必须包含项目、静态 vendored、Office/`office-fonts`/
-   `office-webjs`、ONNX、OSGeo4W/Qt/QGIS 和 pdal-arrow 证据；
+3. `share/paleo/licenses/` 必须包含项目、静态 vendored、ONNX、
+   OSGeo4W/Qt/QGIS 和 pdal-arrow 证据；
    `tools/check_release_licenses.py` 缺一项即失败。
 4. MSVC runtime 进入包前由责任人验证 Visual Studio Distributable Code/REDIST 权利链。
 
@@ -236,7 +236,7 @@ MAMCL 本体没有许可文本，不能因仓库中保存 ZIP 或运行时只在
   打包脚本新增的 `share/paleo/licenses/<component>` 必须在 NOTICE 有归属。
 - `python3 tools/check_release_licenses.py --selftest`：许可闸门自测。
 - Windows/Linux/AppImage 打包器在产出阶段调用 `check_release_licenses.py`；
-  缺许可文件永远失败；Office fonts/Web JS、OSGeo4W 和 AppImage runtime 索引
+  缺许可文件永远失败；OSGeo4W 和 AppImage runtime 索引
   会被解析，引用的证据文本缺失或 SHA-256 不匹配同样失败；已编码的未授权/专有
   闭包组件默认失败。
 - 机器闸门是底线，不是法律清仓证明：`components.json` 里的 `needs-*` 行即使尚未全部

@@ -341,7 +341,7 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
     if(skipped&&(skippedPoints||gaps))skipped->append(tr("%1：跳过 %2 个样点、%3 处缺口（%4）")
         .arg(groupName.isEmpty()?tr("整井"):groupName).arg(skippedPoints).arg(gaps).arg(firstSkipped));
     if(!validSegments->isEmpty())return validSegments->first();
-    return fail(firstSkipped.isEmpty()?tr("有效深度点 %1 个，模型至少需要 %2 个").arg(0).arg(model.window):firstSkipped);
+    return fail(firstSkipped.isEmpty()?tr("有效深度点 %1 个，模型至少需要 %2 个").arg(skippedPoints).arg(model.window):firstSkipped);
   }
   if (out.rows.isEmpty())
     return fail(tr("当前范围内没有可用于预测的井段"));
@@ -686,7 +686,7 @@ double depthUnitToMeters(const QString &unit) {
 
 bool normalizeDepthCurve(const QVector<double> &depths, const QVector<double> &values,
                          const QString &depthUnit, WellComposite::CurveData *curve,
-                         QString *reason) {
+                         QString *reason, bool declaredValues) {
   const double scale = depthUnitToMeters(depthUnit);
   if (!std::isfinite(scale)) {
     if (reason)
@@ -702,8 +702,15 @@ bool normalizeDepthCurve(const QVector<double> &depths, const QVector<double> &v
   pairs.reserve(depths.size());
   for (qsizetype i = 0; i < depths.size(); ++i) {
     const double d = depths[i] * scale;
-    if (std::isfinite(d))
-      pairs.append({d, values[i]});
+    if (std::isfinite(d)) {
+      // 源侧按声明 NULL 列表标缺时，-999.25 等哨兵仍会以有限值到达；这里按域
+      // 权威口径归缺失（映射 NaN），与下游 isNullCurveValue/缺测跳过一致。
+      // 调用方声明按质量位标缺（declaredValues）时不重分类有限值。
+      const double v = isNullLogValue(values[i], declaredValues)
+                           ? std::numeric_limits<double>::quiet_NaN()
+                           : values[i];
+      pairs.append({d, v});
+    }
   }
   std::stable_sort(pairs.begin(), pairs.end(),
                    [](const auto &a, const auto &b) { return a.first < b.first; });

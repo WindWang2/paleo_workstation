@@ -140,11 +140,12 @@ void syncStandaloneFenceFootprint(paleo::workspace::ViewLinkageHub *hub, WellSec
   else hub->publishFootprint(fp);
 }
 
-void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *fence, WellSectionFenceWidget **slot)
+void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *fence, WellSectionFenceWidget **slot, const std::function<void()> &refresh = {})
 {
   *slot = fence;
   const QPointer<WellSectionFenceWidget> sf(fence);
-  QObject::connect(fence, &WellSectionFenceWidget::sectionsChanged, win, [win, sf] { syncStandaloneFenceFootprint(win->linkageHub(), sf.data()); });
+  QObject::connect(fence, &WellSectionFenceWidget::sectionsChanged, win,
+                   [win, sf, refresh] { syncStandaloneFenceFootprint(win->linkageHub(), sf.data()); if (refresh) refresh(); });
   QObject::connect(fence, &QObject::destroyed, win, [win, slot] {
     *slot = nullptr;
     if (auto *h = win->linkageHub()) h->clearViewFootprints(QStringLiteral("fenceDock"));
@@ -631,7 +632,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
                                     saveSectionEdits, this);
           if (!fence)
             return nullptr;
-          wireStandaloneFenceFootprint(this, fence, &m_impl->m_wellSectionFence);
+          wireStandaloneFenceFootprint(this, fence, &m_impl->m_wellSectionFence, [this] { refreshWellSectionDataTreeAndFootprints(); });
           return fence;
         });
   }
@@ -789,7 +790,7 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
   QSet<QString> nextPublishedIds;
   if (m_impl->m_wellSectionStore) {
     for (const QString &secId : m_impl->m_wellSectionStore->sectionIds()) {
-      if (secId.trimmed().isEmpty()) continue;
+      if (secId.trimmed().isEmpty() || secId.startsWith(QLatin1String("fence-"))) continue; // 栅状图内部节（fence-<n>）不是用户连井剖面：不入列表/不发足迹（栅状图自带 fence_lines）
       const metadata::WellSectionRecord rec = m_impl->m_wellSectionStore->load(secId);
       if (!rec.valid() || rec.wellIds.isEmpty()) continue;
       DataListPanel::WellSectionNavEntry entry;

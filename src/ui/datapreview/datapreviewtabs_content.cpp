@@ -116,7 +116,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
   // external source is offline. A failed model read must remain a model error.
   if (!auxOnly && asset.type == QLatin1String("well_log") && v.stage == QLatin1String("RAW") &&
       v.id == cat->currentVersion(assetId).id && v.extra.value("areaModelSourceId").toLongLong() > 0)
-    return buildAuxiliaryXmlContent(abs, assetId, host, lay, {}, false);
+    return buildModelWellLogContent(cat, assetId, abs, wells, host, lay);
   if (asset.type == QLatin1String("horizon") && v.stage == QLatin1String("RAW") &&
       v.id == cat->currentVersion(assetId).id && v.extra.value("areaModelSourceId").toLongLong() > 0)
     return buildHorizonContent(cat, asset, v, assetId, linkedBoundary, host, lay);
@@ -302,10 +302,81 @@ QString DataPreviewTabs::externalShaGateError(const QString &assetId,
       assetId, sourceVersion, abs, host,
       [this, assetId, versionId](bool ok, const QString &error) {
         if (ok)
+        {
+          m_shaFailedOfVersion.remove(versionId);
           return;
+        }
+        if (!m_pageOfAsset.contains(assetId))
+          return; // 页已关闭：关标签已清负缓存，不回填陈旧失配
         m_shaFailedOfVersion.insert(versionId, error);
         rebuildAssetTab(assetId); // 回填失败态
       },
       navigationShaPolicy());
   return QString();
+}
+
+QWidget *DataPreviewTabs::buildModelWellLogContent(CatalogQuery cat, const QString &assetId,
+                                                   const QString &abs,
+                                                   const QVector<QPair<QString, QString>> &wells,
+                                                   QWidget *host, QVBoxLayout *lay)
+{
+  // 模型支路同样要落定本标签的井身份（K2 登记/解释联动/井道图选井都读
+  // m_wellEntityOfAsset）：单井源按唯一已决井直落（与 buildWellLogContent 同口径），
+  // 多井源给井下拉框，选井后按该井重建模型正文。
+  if (m_wellEntityOfAsset.value(assetId).isEmpty() && wells.size() == 1)
+  {
+    m_wellEntityOfAsset[assetId] = wells.front().first;
+    m_titleSuffixOfAsset[assetId] = wells.front().second;
+  }
+  if (wells.size() <= 1)
+    return buildAuxiliaryXmlContent(abs, assetId, host, lay, {}, false);
+
+  auto *bar = new QWidget(host);
+  auto *barLay = new QHBoxLayout(bar);
+  barLay->setContentsMargins(0, 0, 0, 0);
+  barLay->addWidget(caption8(tr("井"), bar));
+  auto *combo = new QComboBox(bar);
+  combo->setObjectName(QStringLiteral("wellCombo"));
+  combo->setAccessibleName(tr("井"));
+  for (const auto &w : wells)
+    combo->addItem(w.second, w.first);
+  combo->setCurrentIndex(-1);
+  barLay->addWidget(combo);
+  barLay->addStretch(1);
+  lay->addWidget(bar);
+
+  auto *bodyHost = new QWidget(host);
+  lay->addWidget(bodyHost, 1);
+
+  const auto applyWell = [this, assetId, abs, cat, combo, bodyHost](const QString &wellId) {
+    if (wellId.isEmpty())
+      m_wellEntityOfAsset.remove(assetId);
+    else
+      m_wellEntityOfAsset[assetId] = wellId;
+    m_titleSuffixOfAsset[assetId] = wellId.isEmpty() ? QString() : cat->entityById(wellId).name;
+    updateTabTitle(assetId);
+    forgetWellDisplay(assetId);
+    // 整个正文容器清空重建（旧 XmlPreviewSession 一并销毁，防迟到回调打到已删控件）。
+    delete bodyHost->layout();
+    const auto children = bodyHost->findChildren<QObject *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QObject *child : children)
+      delete child;
+    auto *bodyLay = new QVBoxLayout(bodyHost);
+    bodyLay->setContentsMargins(0, 0, 0, 0);
+    if (wellId.isEmpty())
+      bodyLay->addWidget(stateLabel(tr("先选择一口井"), bodyHost), 1);
+    else
+      buildAuxiliaryXmlContent(abs, assetId, bodyHost, bodyLay, {}, false);
+  };
+  connect(combo, &QComboBox::currentIndexChanged, host, [applyWell, combo](int idx) {
+    applyWell(idx >= 0 ? combo->itemData(idx).toString() : QString());
+  });
+  // 重建时恢复本标签之前选中的井；否则保持未选（与多井 wellFilterable 同口径）。
+  const QString prev = m_wellEntityOfAsset.value(assetId);
+  const int prevIdx = prev.isEmpty() ? -1 : combo->findData(prev);
+  if (prevIdx >= 0)
+    combo->setCurrentIndex(prevIdx); // 触发 applyWell → 正文按该井渲染
+  else
+    applyWell(QString());
+  return host;
 }

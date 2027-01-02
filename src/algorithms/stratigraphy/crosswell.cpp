@@ -33,6 +33,12 @@ FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumG
     throw std::invalid_argument("insufficient finite GR");
   const double startDepth = z.front();
   const double endDepth = z.back();
+  // 异常大跨度（单位错误/损坏数据）会按 stepM 物化数十亿点：构造前按点数上限拒绝。
+  constexpr double kMaxDepthGridPoints = 1.0e6;
+  const double depthSpan = endDepth - startDepth;
+  if (!detail::finite(depthSpan) || depthSpan < 0.0 ||
+      depthSpan > (kMaxDepthGridPoints - 2.0) * stepM)
+    throw std::invalid_argument("FeatureBank depth span exceeds grid budget");
   for (double queryDepth = startDepth; queryDepth <= endDepth; ) {
     this->depth.push_back(queryDepth);
     const double nextDepth = queryDepth + stepM;

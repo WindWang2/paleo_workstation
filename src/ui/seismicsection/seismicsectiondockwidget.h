@@ -266,6 +266,9 @@ private:
     }
     void updateWellTrajectories(const std::vector<SectionWellInfo> &projected,
                                 const std::vector<double> &distances);
+    // 候选井按当前剖面几何投影（任意线用 m_route/m_distances，IL/XL 用画布
+    // 列坐标）；无有效剖面几何（时间切片/未加载/无坐标）时返回空。
+    std::vector<SectionWellInfo> projectedCandidateWells() const;
     void setupUi();
     void setupHorizonOverlayControl(QWidget *toolbar);
     void setupDisplayBar(QWidget *parent);          // D2.x 显示控制行

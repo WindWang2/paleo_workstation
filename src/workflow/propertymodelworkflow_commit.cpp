@@ -372,7 +372,7 @@ PropertyModelRequest PropertyModelWorkflow::requestFromCatalog(const QString &to
   return req;
 }
 
-// PR-2.1：outerRingsFromWkt 并入 propertymodelworkflow_internal.h。
+// PR-2.1：polygonsWithHolesFromWkt 并入 propertymodelworkflow_internal.h。
 
 bool PropertyModelWorkflow::collectFaciesPolygons(PropertyModelRequest *request,
                                                   QString *error) const
@@ -481,24 +481,36 @@ bool PropertyModelWorkflow::collectFaciesPolygons(PropertyModelRequest *request,
       OGR_F_Destroy(feature);
       continue;
     }
-    const auto rings = outerRingsFromWkt(QString::fromLatin1(wkt));
+    const auto polygons = polygonsWithHolesFromWkt(QString::fromLatin1(wkt));
     CPLFree(wkt);
     OGR_F_Destroy(feature);
-    if (rings.empty())
+    if (polygons.empty())
     {
       ++badGeom;
       continue;
     }
-    for (const auto &pts : rings)
+    for (const auto &polygon : polygons)
     {
       paleo::stratgrid::ZoneRing ring;
       ring.code = code;
-      ring.xs.reserve(pts.size());
-      ring.ys.reserve(pts.size());
-      for (const auto &pt : pts)
+      ring.xs.reserve(polygon.shell.size());
+      ring.ys.reserve(polygon.shell.size());
+      for (const auto &pt : polygon.shell)
       {
         ring.xs.push_back(pt.first);
         ring.ys.push_back(pt.second);
+      }
+      for (const auto &holePts : polygon.holes)
+      {
+        paleo::stratgrid::ZoneHole hole;
+        hole.xs.reserve(holePts.size());
+        hole.ys.reserve(holePts.size());
+        for (const auto &pt : holePts)
+        {
+          hole.xs.push_back(pt.first);
+          hole.ys.push_back(pt.second);
+        }
+        ring.holes.push_back(std::move(hole));
       }
       request->faciesRings.push_back(std::move(ring));
     }

@@ -61,13 +61,18 @@ bool openAxisAlignedRaster(const ObservationSnapshot &snap,
 bool valueMatchesNoData(double rawVal,
                         bool hasGdalNoData,
                         double gdalNoData,
+                        bool float32Band,
                         const QList<QgsRasterRange> &userRanges) {
   if (!std::isfinite(rawVal))
     return true;
   if (hasGdalNoData) {
     if (std::isnan(gdalNoData) && std::isnan(rawVal))
       return true;
-    if (rawVal == gdalNoData)
+    // #165：Float32 波段经 GDT_Float64 读出的像元是 (double)(float) 值，元数据
+    // double nodata 先钳到 float 再比。
+    const double noDataCmp =
+        float32Band ? static_cast<double>(static_cast<float>(gdalNoData)) : gdalNoData;
+    if (rawVal == noDataCmp)
       return true;
   }
   for (const QgsRasterRange &range : userRanges) {
@@ -356,7 +361,9 @@ WorkerOutcome executeSampleRaster(const ObservationSnapshot &snap,
         });
         continue;
       }
-      if (valueMatchesNoData(rawVal, bs.hasNoData, bs.noData, bs.userNoData)) {
+      if (valueMatchesNoData(rawVal, bs.hasNoData, bs.noData,
+                             GDALGetRasterDataType(bs.handle) == GDT_Float32,
+                             bs.userNoData)) {
         valuesJson.append(QJsonObject{
             {QStringLiteral("band"), bs.band},
             {QStringLiteral("status"), QStringLiteral("nodata")},

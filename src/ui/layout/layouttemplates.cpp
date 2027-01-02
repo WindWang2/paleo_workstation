@@ -17,7 +17,9 @@
 #include <qgslayoutitempage.h>
 #include <qgslayoutpagecollection.h>
 #include <qgsmaplayer.h>
+#include <qgsmapthemecollection.h>
 #include <qgsprintlayout.h>
+#include <qgsproject.h>
 #include <qgsreadwritecontext.h>
 #include <qgsrectangle.h>
 
@@ -334,13 +336,25 @@ PaleoLayoutTemplates::TemplateOutcome PaleoLayoutTemplates::applyBuiltin( QgsLay
       outcome.error = tr( "内容模板需要 QgsPrintLayout 版面。" );
       return fail( outcome, QString() );
     }
-    // 套模板保留地图项当前图层与范围（换骨架不换数据）。
+    // 套模板保留地图项当前图层与范围（换骨架不换数据）。跟随可见性主题时
+    // map->layers() 只是可能过期/为空的 stored 集，需按主题解析；重建后还要
+    // 把主题绑定复制给新 map，否则主题联动静默丢失。
     QgsLayoutItemMap *map = nullptr;
     QList<QgsLayoutItemMap *> maps;
     layout->layoutItems( maps );
     if ( !maps.isEmpty() )
       map = maps.first();
-    const QList<QgsMapLayer *> layers = map ? map->layers() : QList<QgsMapLayer *>();
+    const bool followTheme = map && map->followVisibilityPreset();
+    const QString themeName = followTheme ? map->followVisibilityPresetName() : QString();
+    QList<QgsMapLayer *> layers;
+    if ( followTheme )
+    {
+      QgsProject *project = layout->project();
+      if ( !themeName.isEmpty() && project && project->mapThemeCollection() )
+        layers = project->mapThemeCollection()->mapThemeVisibleLayers( themeName );
+    }
+    else if ( map )
+      layers = map->layers();
     const QgsRectangle extent = map ? map->extent() : QgsRectangle();
 
     QString err;
@@ -348,6 +362,14 @@ PaleoLayoutTemplates::TemplateOutcome PaleoLayoutTemplates::applyBuiltin( QgsLay
     {
       outcome.error = err;
       return fail( outcome, QString() );
+    }
+    if ( followTheme )
+    {
+      if ( auto *newMap = qobject_cast<QgsLayoutItemMap *>( layout->itemById( QStringLiteral( "map" ) ) ) )
+      {
+        newMap->setFollowVisibilityPreset( true );
+        newMap->setFollowVisibilityPresetName( themeName );
+      }
     }
     outcome.ok = true;
     outcome.itemCount = contentItemCount( layout );

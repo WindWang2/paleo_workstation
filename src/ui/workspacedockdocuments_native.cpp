@@ -420,7 +420,8 @@ bool WorkspaceDockDocuments::nativeCloseDocument(const QString &name, bool askHo
   if (!document.dock) {
     if (document.content) {
       if (document.owned) { document.content->setParent(nullptr); document.content->deleteLater(); }
-      else { document.content->setParent(document.homeParent ? document.homeParent.data() : nullptr); document.content->hide(); }
+      else if (document.homeParent) { document.content->setParent(document.homeParent.data()); document.content->hide(); }
+      else rehomeClosedSurface(document.content);
     }
   } else {
     document.dock->setProperty("workspaceCentralDocument", false);
@@ -458,7 +459,8 @@ void WorkspaceDockDocuments::nativeCloseAll()
     if (!doc.dock) {
       if (doc.content) {
         if (doc.owned) { doc.content->setParent(nullptr); doc.content->deleteLater(); }
-        else { doc.content->setParent(doc.homeParent ? doc.homeParent.data() : nullptr); doc.content->hide(); }
+        else if (doc.homeParent) { doc.content->setParent(doc.homeParent.data()); doc.content->hide(); }
+        else rehomeClosedSurface(doc.content);
       }
     } else {
       doc.dock->setProperty("workspaceCentralDocument", false);
@@ -578,7 +580,9 @@ QString WorkspaceDockDocuments::activeViewId() const
 void WorkspaceDockDocuments::cycleOpenView(int step)
 {
   if (m_nativeDockMode && m_dockHost) {
-    const QStringList ids = m_dockHost->viewIds();
+    // 只循环当前打开的视图：组最大化期间被 toggleView(false) 临时隐藏的视图
+    // 不能借 Ctrl+Tab 重新打开（会破坏最大化布局），顺序取标签/区域视觉序。
+    const QStringList ids = m_dockHost->openedViewIds();
     if (ids.isEmpty()) return;
     const int cur = qMax(0, ids.indexOf(effectiveNativeFocusedId()));
     const int next = (cur + step + ids.size()) % ids.size();

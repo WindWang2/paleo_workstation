@@ -23,11 +23,12 @@ namespace paleo::agent::navigation {
 // 工具回执 detail 的净化：绝对路径一律折叠为 [path]（任务书 W9
 // 「不含源路径」——错误原文可能携带 QFile::errorString 的宿主绝对路径）。
 // 覆盖 Windows 盘符/UNC（含中间目录段带空格的形态）与 POSIX 路径（含空格
-// 路径的后续目录段，末段到空白为止，不吞后面的句子）。
+// 路径的后续目录段，末段到空白为止，不吞后面的句子）。盘符分支要求左边界，
+// 避免把 URL scheme 末字母 + :// 误当盘符（https://x → http[path]）。
 inline QString sanitizeModelText(const QString &text)
 {
   static const QRegularExpression windowsPath(QStringLiteral(
-      R"((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/:\x22<>|\n]*?[\\/])*[^\\/\s\x22<>|\n]*)"));
+      R"((?:(?<![A-Za-z0-9+.-])[A-Za-z]:[\\/]|\\\\)(?:[^\\/:\x22<>|\n]*?[\\/])*[^\\/\s\x22<>|\n]*)"));
   static const QRegularExpression posixPath(QStringLiteral(
       R"((?<!\S)/(?:[^/\x22<>|\n]*/)*[^/\s\x22<>|\n]+)"));
   QString folded = text;

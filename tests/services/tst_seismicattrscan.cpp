@@ -219,24 +219,27 @@ private:
                          const SeismicTaskService::SeismicAttrParams &params,
                          int sampleIndex, const QString &outDir)
   {
-    TsOutcome out;
+    auto out = std::make_shared<TsOutcome>();
     PaleoTask *task = svc.startTimeSliceAttribute(
         volume, kind, params, sampleIndex, outDir,
-        [&out](bool ok, const SeismicTaskService::SeismicAttrTimeSliceResult &r) {
-          out.finished = true;
-          out.ok = ok;
-          out.result = r;
+        [out](bool ok, const SeismicTaskService::SeismicAttrTimeSliceResult &r) {
+          out->finished = true;
+          out->ok = ok;
+          out->result = r;
         });
     if (!task)
-      return out;
-    QObject::connect(task, &PaleoTask::changed, task, [&out, task]() {
-      out.percents.append(task->percent());
+      return *out;
+    QObject::connect(task, &PaleoTask::changed, task, [out, task]() {
+      out->percents.append(task->percent());
     });
     QSignalSpy finishedSpy(task, &PaleoTask::finished);
     if (!finishedSpy.wait(120000))
-      return out;
+    {
+      task->requestCancel();
+      return *out;
+    }
     QCoreApplication::processEvents();
-    return out;
+    return *out;
   }
 
   VolOutcome runVolume(seismic::SeismicTaskService &svc,
@@ -244,24 +247,27 @@ private:
                        const SeismicTaskService::SeismicAttrParams &params,
                        const QString &outDir)
   {
-    VolOutcome out;
+    auto out = std::make_shared<VolOutcome>();
     PaleoTask *task = svc.startAttributeVolume(
         volume, kind, params, outDir,
-        [&out](bool ok, const SeismicTaskService::SeismicAttrVolumeResult &r) {
-          out.finished = true;
-          out.ok = ok;
-          out.result = r;
+        [out](bool ok, const SeismicTaskService::SeismicAttrVolumeResult &r) {
+          out->finished = true;
+          out->ok = ok;
+          out->result = r;
         });
     if (!task)
-      return out;
-    QObject::connect(task, &PaleoTask::changed, task, [&out, task]() {
-      out.percents.append(task->percent());
+      return *out;
+    QObject::connect(task, &PaleoTask::changed, task, [out, task]() {
+      out->percents.append(task->percent());
     });
     QSignalSpy finishedSpy(task, &PaleoTask::finished);
     if (!finishedSpy.wait(300000))
-      return out;
+    {
+      task->requestCancel();
+      return *out;
+    }
     QCoreApplication::processEvents();
-    return out;
+    return *out;
   }
 
   // catalog + RAW 版本夹具（登记路径用）。

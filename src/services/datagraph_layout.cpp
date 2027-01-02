@@ -84,7 +84,8 @@ void layoutKnowledgeGraph(Graph &graph, const Cancel &cancel) {
       }
     }
   }
-  for (int pass = 0; pass < (compact ? 200 : 150); ++pass) {
+  const int passes = compact ? 200 : 150;
+  for (int pass = 0; pass < passes; ++pass) {
     if (cancel && cancel()) return;
     movement.fill({});
     for (int i = 0; i < count; ++i)
@@ -104,7 +105,8 @@ void layoutKnowledgeGraph(Graph &graph, const Cancel &cancel) {
       const auto spring = delta * ((distance - (compact ? 240.0 : 360.0)) * .20 / distance);
       movement[a] += spring; movement[b] -= spring;
     }
-    const double temperature = 25.0 * (1.0 - pass / 160.0);
+    const double temperature =
+        25.0 * std::max(0.0, 1.0 - double(pass) / double(passes));
     for (int i = 0; i < count; ++i) {
       if (i == anchor) continue;
       auto delta = movement[i] - positions[i] * .002;

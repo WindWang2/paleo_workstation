@@ -151,6 +151,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
     QPushButton *m_attrTableBtn = nullptr;
     QPushButton *m_removeBtn = nullptr;
     bool m_suppressSignals = false;
+    bool m_manualRangeEdited = false; // 用户已手动改值域：异步统计回调不得覆盖
     // 上次成功套用的色带/拉伸；失败时拨回。
     int m_committedRamp = 0;
     int m_committedStretch = 0;

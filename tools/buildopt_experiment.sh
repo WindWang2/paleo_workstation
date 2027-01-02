@@ -51,7 +51,7 @@ for pair in "o3 build-x-o3" "lto build-x-lto"; do
     echo "[$(date +%T)] $name build attempt $attempt failed — retry"
     sleep 5
   done
-  if [ "$built" -ne 1 ] || [ ! -x "$BUILD_ROOT/$dir/paleo_selfcheck" ] || [ ! -x "$BUILD_ROOT/$dir/paleo" ]; then
+  if [ "$built" -ne 1 ] || [ ! -x "$BUILD_ROOT/$dir/paleo_selfcheck" ] || [ ! -x "$BUILD_ROOT/$dir/bin/paleo" ]; then
     echo "[$(date +%T)] $name BUILD FAILED（如实记录）" >&2
     tail -5 "$OUT/$name-build.log" > "$OUT/$name-FAILED.txt"
     failures=$((failures + 1))
@@ -64,7 +64,7 @@ for pair in "o3 build-x-o3" "lto build-x-lto"; do
     failures=$((failures + 1))
   fi
   if ! QGIS_PREFIX_PATH="$PREFIX" QT_QPA_PLATFORM=offscreen \
-      "$ROOT/tools/measure_startup.sh" "$BUILD_ROOT/$dir/paleo" 7 "$OUT/$name/startup.json" \
+      "$ROOT/tools/measure_startup.sh" "$BUILD_ROOT/$dir/bin/paleo" 7 "$OUT/$name/startup.json" \
       > "$OUT/$name/startup_report.json" 2> "$OUT/$name/startup-stderr.log"; then
     echo "[$(date +%T)] $name startup bench FAILED" >&2
     failures=$((failures + 1))

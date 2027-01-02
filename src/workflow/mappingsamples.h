@@ -118,7 +118,9 @@ namespace MappingSamples
       return SampleOutcome::Nodata;
     int hasNodata = 0;
     const double nodata = GDALGetRasterNoDataValue( band, &hasNodata );
-    if ( std::isnan( v ) || ( hasNodata && qAbs( static_cast<double>( v ) - nodata ) < 1e-6 ) )
+    // #165：像元按 GDT_Float32 读出，nodata 元数据是 double——先钳到 float
+    // 精确比较（1e-6 容差对大数本来就失效）。
+    if ( std::isnan( v ) || ( hasNodata && v == static_cast<float>( nodata ) ) )
       return SampleOutcome::Nodata;
     if ( out )
       *out = v;

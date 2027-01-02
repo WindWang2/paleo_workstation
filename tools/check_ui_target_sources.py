@@ -222,7 +222,7 @@ def run(root=ROOT, level="warn", base="origin/master", baseline_file=None,
         print(f"Gate G1：报告 {len(findings)} 条（违规 {n_bad}，已豁免 {n_ex}）；"
               + (f"error 级 {violations} 条 → exit 1" if violations
                  else ("error 档无未豁免违规，exit 0" if level == "error" else
-                       "warn 档只 NOTE，exit 0（升 error：--level error 或环境变量 PALEO_BUILD_GATE_LEVEL=error）")))
+                       "warn 档只 NOTE，exit 0（升 error：--level error）")))
     return 1 if violations else 0
 
 

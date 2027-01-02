@@ -134,6 +134,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
     qreal topLineY(const QString &wellId, const QString &top) const;
     QString gapReason(int gap) const;
     QString statusText() const;
+    const QStringList &warnings() const { return m_warnings; }
     // 深度道题注文本（随基准面/域；导出图口径标签的字符串断言通道）。
     QString depthCaption() const;
     // TVD 域名行角标文本（无测斜/坏表如实标注；MD 域/正常井 → 空串）。
@@ -178,6 +179,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
     void faultsRequested();
     void fenceRequested(); // 打开栅状图（剖面网）——壳层装配 WellSectionFenceWidget
     // 仅用户驱动（选井/拖排/移除）——持久化钩子。
+    void statusSummaryChanged(); // 井数 / 基准 / 数据提示等概要变化（不含悬停读数）
     void wellIdsChanged(const QStringList &wellIds);
     // 仅用户驱动（连线断开/重连）——持久化钩子（store 版本推进）。
     void linkOverridesChanged(const QVector<wellsection::LinkOverride> &overrides);

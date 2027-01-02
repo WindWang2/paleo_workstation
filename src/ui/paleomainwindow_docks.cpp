@@ -630,6 +630,7 @@ void PaleoMainWindow::buildPageDocks()
   // ---- seismic section dock (Phase 4: 2D arbitrary line & well section dock) ----
   m_impl->m_seismicSectionDock = new seismic::SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), this);
   m_impl->m_seismicSectionDock->setObjectName(QStringLiteral("seismicSectionDock"));
+  m_impl->m_seismicSectionDock->setLinkageHub(linkageHub());
   auto *router = undoRouter();
   QWidget *sectionContent = m_impl->m_seismicSectionDock->contentWidget();
   const auto bindSectionUndo = [dock = m_impl->m_seismicSectionDock, sectionContent, router] {
@@ -682,10 +683,9 @@ void PaleoMainWindow::buildPageDocks()
   m_impl->m_wellSectionPanel->setObjectName(QStringLiteral("wellSectionPanel"));
   seismic::Seismic3DViewHooks s3dHooks; s3dHooks.linkageHub = linkageHub();
   m_impl->m_seismic3dView = new seismic::Seismic3DView(QStringLiteral("seismic3dDock"), std::move(s3dHooks), this);
-  m_impl->m_seismic3dView->setProperty("workspaceAllowFloatingPromotion", false); m_impl->m_seismic3dView->hide();
+  m_impl->m_seismic3dView->hide();
   m_impl->m_seismic3dPanel = m_impl->m_seismic3dView->panel();
   m_impl->m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
-  m_impl->m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false);
 
   // ---- web shell dock (goal/webui-host): embed already-built web services.
   // Hidden by default; the WebViewPanel inside is lazily constructed on first

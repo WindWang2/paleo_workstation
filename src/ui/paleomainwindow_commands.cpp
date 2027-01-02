@@ -290,7 +290,7 @@ void PaleoMainWindow::bindProjectCommands()
   // 布局右键菜单 / 「布局」按钮菜单（showPanelMenu 每次现建动作，按 commandId 路由）。
   bindCommand(QStringLiteral("view.errorHistory"), [this](const QVariantMap &) { showErrorHistory(); },
               [this]() -> QString {
-      const bool ready = m_impl->m_errorHistoryPanelDock ||
+      const bool ready = m_impl->m_errorHistoryPanel ||
           findChild<QWidget *>(QStringLiteral("errorHistoryPanel")) != nullptr;
       return ready ? QString() : tr("错误历史面板未就绪");
     });

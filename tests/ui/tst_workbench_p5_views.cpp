@@ -4,12 +4,16 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
+#include <QDockWidget>
+#include <QLabel>
 #include <QListWidget>
 #include <QMenu>
+#include <QProgressBar>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QSettings>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -38,6 +42,8 @@
 #include "ui/paleotheme.h"
 #include "ui/seismic3d/seismic3dview.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
+#include "ui/seismicsection/seismicsectioncanvas.h"
+#include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/fenceview.h"
@@ -80,6 +86,133 @@ private:
   void attachMinimalWorkflows(PaleoMainWindow &win) {
     win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                         nullptr, nullptr, nullptr, nullptr, nullptr);
+  }
+
+  // 顶栏收起后，原顶栏控件必须全部在情境工具行可达；三维视口可浮动并归位。
+  void checkSingleChromeAndFloating(PaleoMainWindow &win, WorkspaceDockDocuments &docs) {
+    auto *toolbar = win.workbenchShell()->contextToolbar();
+    QVERIFY(docs.openDocument(QStringLiteral("wellSectionDock")));
+    QCoreApplication::processEvents();
+    // 关闭重开周期里旧情境工具经 deleteLater 退役，事件泵间隙会残留同名僵尸；
+    // 先收割延迟删除，保证 findChild 命中的是当前活控件。
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCoreApplication::processEvents();
+    auto *wellView = qobject_cast<WellSectionView *>(docs.documentContent(QStringLiteral("wellSectionDock")));
+    QVERIFY(wellView && !wellView->isEmbeddedToolbarVisible());
+    auto *wellTools = toolbar->findChild<QWidget *>(QStringLiteral("wellSectionContextTools.wellSectionDock"));
+    QVERIFY(wellTools && wellTools->isVisible());
+    auto *wellBar = wellView->findChild<QWidget *>(QStringLiteral("wellSectionToolBar"));
+    QVERIFY(wellBar);
+    for (auto *src : wellBar->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+      bool mirrored = false;
+      for (auto *ctx : wellTools->findChildren<QToolButton *>())
+        mirrored = mirrored || ctx->toolTip() == src->toolTip();
+      QVERIFY2(mirrored, qPrintable(src->objectName() + QStringLiteral(" unreachable from context tools")));
+    }
+
+    const QString id3d = QStringLiteral("seismic3dDock");
+    QVERIFY(docs.openDocument(id3d));
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCoreApplication::processEvents();
+    auto *view3d = qobject_cast<seismic::Seismic3DView *>(docs.documentContent(id3d));
+    QVERIFY(view3d && !view3d->isEmbeddedChromeVisible());
+    auto *tools3d = toolbar->findChild<QWidget *>(QStringLiteral("seismic3dContextTools.seismic3dDock"));
+    QVERIFY(tools3d && tools3d->isVisible());
+    for (const char *name : {"s3dCtxOverlay", "s3dCtxShot", "s3dCtxTools"})
+      QVERIFY2(tools3d->findChild<QToolButton *>(QLatin1String(name)), name);
+    auto *srcMap = view3d->findChild<QComboBox *>(QStringLiteral("cbo3dColorMap"));
+    auto *ctxMap = tools3d->findChild<QComboBox *>(QStringLiteral("s3dCtxColorMap"));
+    QVERIFY(srcMap && ctxMap);
+    QCOMPARE(ctxMap->count(), srcMap->count());
+    srcMap->setCurrentIndex(2);
+    QCOMPARE(ctxMap->currentIndex(), 2);
+    ctxMap->setCurrentIndex(1);
+    emit ctxMap->activated(1);
+    QCOMPARE(srcMap->currentIndex(), 1);
+
+    QVERIFY(docs.floatDocument(id3d));
+    QVERIFY(docs.isDocumentFloating(id3d));
+    QVERIFY(docs.redockDocument(id3d));
+    QVERIFY(!docs.isDocumentFloating(id3d));
+    QVERIFY(docs.closeDocument(id3d, false));
+    QVERIFY(docs.closeDocument(QStringLiteral("wellSectionDock"), false));
+  }
+
+  // 主剖面：自带坐标底栏让位给统一状态栏，并与同频道视图双向同步光标。
+  void checkSeismicSectionLinkage(PaleoMainWindow &win, WorkspaceDockDocuments &docs) {
+    const QString id = QStringLiteral("seismicSectionDock");
+    auto *dock = win.findChild<seismic::SeismicSectionDockWidget *>(id);
+    QVERIFY(dock && docs.openDocument(id));
+    QCoreApplication::processEvents();
+    QWidget *content = docs.documentContent(id);
+    auto *coords = content->findChild<QLabel *>(QStringLiteral("lblSectionCoordinates"));
+    auto *progress = content->findChild<QProgressBar *>(QStringLiteral("sectionProgressBar"));
+    auto *metrics = win.statusBar()->findChild<QLabel *>(QStringLiteral("statusViewMetrics"));
+    QVERIFY(coords && progress && metrics);
+    QVERIFY(!coords->isVisible());
+    QVERIFY(!coords->parentWidget()->isVisible());
+    progress->show();
+    QVERIFY(progress->isVisible());
+    progress->hide();
+    QVERIFY(!coords->parentWidget()->isVisible());
+
+    seismic::SgySliceImage image;
+    image.width = 3;
+    image.height = 4;
+    image.values.assign(12, 0.5f);
+    dock->setSectionData(image, 2.0f, 0.0, {}, {{1000.0, 2000.0}, {1100.0, 2000.0}, {1200.0, 2000.0}});
+    auto *hub = win.linkageHub();
+    QVERIFY(hub->viewsInChannel(LinkageChannel::A).contains(id));
+    QList<ViewLinkageEvent> received;
+    QVERIFY(hub->registerView(QStringLiteral("test.peer"), LinkageChannel::A, ViewCapability::SupportsCursorSync,
+                              [&received](const ViewLinkageEvent &ev) { received.append(ev); }));
+    const auto unregister = qScopeGuard([hub] { hub->unregisterView(QStringLiteral("test.peer")); });
+
+    auto *canvas = dock->canvas();
+    emit canvas->traceHovered(1, 4.0, 5.0, 0.5f, 1100.0, 2000.0);
+    QCOMPARE(received.size(), 1);
+    QCOMPARE(received.last().originViewId, id);
+    QCOMPARE(received.last().worldX, 1100.0);
+    QCOMPARE(received.last().traceFraction, 0.5);
+    QVERIFY2(metrics->text().contains(coords->text()), qPrintable(metrics->text()));
+    emit canvas->traceHoverLeft();
+    QCOMPARE(received.size(), 2);
+    QVERIFY(!received.last().cursorVisible);
+    QVERIFY2(metrics->text().contains(coords->text()), qPrintable(metrics->text()));
+
+    ViewLinkageEvent remote;
+    remote.channel = LinkageChannel::A;
+    remote.originViewId = QStringLiteral("test.peer");
+    remote.cursorVisible = true;
+    remote.worldX = 1190.0;
+    remote.worldY = 2010.0;
+    hub->publish(remote);
+    QVERIFY(canvas->mapSyncCursorVisible());
+    remote.worldY = 9000.0; // 远离测线：不得投影出假位置
+    hub->publish(remote);
+    QVERIFY(!canvas->mapSyncCursorVisible());
+    QVERIFY(docs.closeDocument(id, false));
+  }
+
+  // 断层解释面板不再套 QDockWidget，按文档打开 / 归位；按视图打开资料不改业务阶段。
+  void checkUtilityPanelDocument(PaleoMainWindow &win, WorkspaceDockDocuments &docs) {
+    const QString id = QStringLiteral("faultPanelDock");
+    win.attachFaults(m_ctx->faultCtl());
+    QVERIFY(!win.findChild<QDockWidget *>(id));
+    auto *panel = win.findChild<QWidget *>(QStringLiteral("faultManagerPanel"));
+    QVERIFY(panel && !panel->isVisible());
+    QVERIFY(docs.openDocument(id));
+    QCOMPARE(docs.documentContent(id), panel);
+    QVERIFY(docs.closeDocument(id, false));
+    QCOMPARE(panel->parentWidget(), static_cast<QWidget *>(&win));
+    QVERIFY(!panel->isVisible());
+
+    win.showPage(QStringLiteral("compose"));
+    for (const char *viewType : {ViewTypeIds::kTable, ViewTypeIds::kWellComposite}) {
+      win.openAssetWithView(QStringLiteral("missing-asset"), QString::fromLatin1(viewType));
+      QCOMPARE(win.currentPage(), QStringLiteral("compose"));
+    }
   }
 
 private slots:
@@ -372,6 +505,9 @@ private slots:
       QVERIFY2(content->parentWidget() != nullptr,
                qPrintable(docId + QStringLiteral(" must return to homeParent on close")));
     }
+    checkSingleChromeAndFloating(win, *wsDocs);
+    checkSeismicSectionLinkage(win, *wsDocs);
+    checkUtilityPanelDocument(win, *wsDocs);
   }
 };
 

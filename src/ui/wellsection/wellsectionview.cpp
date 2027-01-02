@@ -3,6 +3,7 @@
 
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
+#include "ui/paleotheme.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/wellsection/wellsectionpanel.h"
 #include "ui/wellsection/wellsectionscene.h"
@@ -10,6 +11,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMenu>
 #include <QPointer>
 #include <QSignalBlocker>
@@ -227,6 +229,11 @@ QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
       return;
     auto *b = new QToolButton(host);
     b->setObjectName(ctxObj);
+    if (text.isEmpty()) {
+      b->setIcon(src->icon());
+      b->setIconSize(src->iconSize());
+      b->setAccessibleName(src->accessibleName());
+    }
     b->setText(text);
     b->setToolTip(tip);
     b->setAutoRaise(true);
@@ -255,14 +262,33 @@ QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
     lay->addWidget(b);
   };
   mirrorBtn("wellSectionWellsButton", QStringLiteral("wsCtxWells"), tr("选井"), tr("选择连井的井与顺序"));
+  mirrorBtn("wellSectionFromSelectionButton", QStringLiteral("wsCtxFromSelection"), {}, {});
   mirrorBtn("wellSectionTracksButton", QStringLiteral("wsCtxTracks"), tr("井道"), tr("设置井道与分层"));
+  mirrorBtn("wellSectionLithoSourceButton", QStringLiteral("wsCtxLithoSource"), {}, {});
+  mirrorBtn("wellSectionTopsSourceButton", QStringLiteral("wsCtxTopsSource"), {}, {});
+  mirrorBtn("wellSectionThemeButton", QStringLiteral("wsCtxTheme"), {}, {});
   mirrorBtn("wellSectionFlattenButton", QStringLiteral("wsCtxDatum"), tr("基准"), tr("深度/海拔/拉平基准"));
   mirrorBtn("wellSectionSpacingButton", QStringLiteral("wsCtxSpacing"), tr("井距"), tr("井距模式"));
   mirrorBtn("wellSectionSeismicButton", QStringLiteral("wsCtxSeismic"), tr("地震"), tr("叠合地震剖面"));
+  mirrorBtn("sectionHorizonToggle", QStringLiteral("wsCtxHorizons"), tr("层位"), {});
+  mirrorBtn("secondaryHorizonToggle", QStringLiteral("wsCtxSecondaryHorizons"), tr("二级"), {});
   mirrorBtn("wellSectionFaultButton", QStringLiteral("wsCtxFault"), tr("断层"), tr("叠合断层"));
   mirrorBtn("wellSectionFenceButton", QStringLiteral("wsCtxFence"), tr("栅状图"), tr("打开栅状图"));
   mirrorBtn("wellSectionFitButton", QStringLiteral("wsCtxFit"), tr("适应"), tr("适应窗口"));
   mirrorBtn("wellSectionExportButton", QStringLiteral("wsCtxExport"), tr("导出"), tr("导出连井剖面"));
+  // 数据提示（缺测斜、坏表等）原在顶栏右端；悬停列出全部条目。
+  auto *notes = new QLabel(host);
+  notes->setObjectName(QStringLiteral("wsCtxWarnings"));
+  PaleoTheme::styleTextRole(notes, PaleoTheme::TextRole::Warning);
+  lay->addWidget(notes);
+  const auto syncNotes = [this, notes] {
+    const QStringList &warnings = m_panel->warnings();
+    notes->setText(WellSectionPanel::tr("%1 条提示").arg(warnings.size()));
+    notes->setToolTip(warnings.join(QLatin1Char('\n')));
+    notes->setVisible(!warnings.isEmpty());
+  };
+  connect(m_panel, &WellSectionPanel::statusSummaryChanged, notes, syncNotes);
+  syncNotes();
   return host;
 }
 
@@ -451,6 +477,7 @@ void WellSectionView::wirePanelSignals() {
     ev.selectedIds = {wellId};
     m_hooks.linkageHub->publish(std::move(ev));
   });
+  connect(m_panel, &WellSectionPanel::statusSummaryChanged, this, &WellSectionView::refreshMetricsReadout);
   connect(m_panel, &WellSectionPanel::wellIdsChanged, this, [this](const QStringList &) {
     refreshMetricsReadout();
     publishCompanionFootprint();

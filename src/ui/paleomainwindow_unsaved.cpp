@@ -9,6 +9,7 @@
 #include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 
+#include "faults/faultmanagerpanel.h"
 #include "notifications/paleonotify.h"
 #include "pages/mappingworkbenchpage.h"
 #include "seismicsection/seismicsectiondockwidget.h"
@@ -164,6 +165,10 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
       return {findChild<QWidget *>(QStringLiteral("faciesMappingPanel")), tr("相图合成")};
     if (id == QLatin1String("propertyModelDock"))
       return {findChild<QWidget *>(QStringLiteral("propertyModelPanel")), tr("属性建模")};
+    if (id == QLatin1String("faultPanelDock"))
+      return {m_impl->m_faultPanel, tr("断层解释")};
+    if (id == QLatin1String("errorHistoryDock"))
+      return {m_impl->m_errorHistoryPanel.data(), tr("错误历史")};
     return {nullptr, {}};
   };
   const auto canOpen0 = host.canOpenDocument;
@@ -183,6 +188,11 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
       if (ok) {
         if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(panelDoc.first))
           m_impl->m_workspaceDocuments->setDocumentViewType(id, view->viewTypeId());
+        if (m_impl->m_workbenchShell) {
+          paleo::workspace_shell::hideEmbeddedViewChrome(panelDoc.first);
+          if (auto *dock = m_impl->m_seismicSectionDock; dock && panelDoc.first == dock->contentWidget())
+            dock->setEmbeddedStatusBarVisible(false);
+        }
       }
       return ok;
     }

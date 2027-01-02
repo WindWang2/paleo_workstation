@@ -776,6 +776,8 @@ void WellSectionPanel::updateStatus()
     m_status->setText(s);
     m_status->setToolTip(QString());
   }
+  if (m_busy || m_hoverText.isEmpty())
+    emit statusSummaryChanged();
 }
 
 void WellSectionPanel::updateSelection(const QStringList &ids,

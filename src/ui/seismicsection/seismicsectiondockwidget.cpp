@@ -4,6 +4,7 @@
 // 是 seismic-runtime-closure 建立的红线，逐条原样保留（tst_seismic_sectionui）。
 #include <QApplication>
 #include "ui/seismicsection/seismicsectiondockwidget.h"
+#include "linkage/viewlinkagehub.h"
 #include "ui/host/ipaleoview.h"
 #include "ui/seismicsection/inversionpanel.h"
 #include "ui/seismicsection/seismicattrpanel.h"
@@ -28,21 +29,26 @@
 #include "domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "services/seismictaskservice.h"
 
+#include <QEvent>
+#include <QLayout>
+
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace seismic {
-namespace {
 
 class SeismicSectionWorkbenchContentView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
+    Q_OBJECT
 public:
     explicit SeismicSectionWorkbenchContentView(SeismicSectionDockWidget *owner)
         : QWidget(owner), m_owner(owner) {
         setObjectName(QStringLiteral("seismicSectionWorkbenchContent"));
         setProperty("paleo.viewInstanceId", QStringLiteral("seismicSectionDock"));
     }
+    ~SeismicSectionWorkbenchContentView() override { setLinkageHub(nullptr); }
 
     QString viewInstanceId() const override { return QStringLiteral("seismicSectionDock"); }
     QString viewTypeId() const override {
@@ -69,20 +75,195 @@ public:
     bool isDirty() const override { return m_owner && m_owner->hasUnsavedInterpretation(); }
     bool mayClose() override { return true; }
     paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
-    void setLinkageChannel(paleo::workspace::LinkageChannel channel) override { m_channel = channel; }
+    void setLinkageChannel(paleo::workspace::LinkageChannel channel) override {
+        m_channel = channel;
+        if (m_linkageHub)
+            m_linkageHub->setViewChannel(viewInstanceId(), channel);
+    }
+    paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
+    void onLinkageEvent(const paleo::workspace::ViewLinkageEvent &event) override;
+
+    void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
+    // setupUi() 先建本容器后建画布，故画布信号在 dock 构造末尾才接入。
+    void attachCanvas(SeismicSectionCanvas *canvas, const QLabel *coordinates);
+    void setSectionTitle(const QString &title);
+    bool followsMapCursor() const;
+
+signals:
+    void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);
 
 private:
+    void publishTrace(paleo::workspace::LinkageEventKind kind, int traceIndex, double twtMs,
+                      double depthM, double mapX, double mapY);
+    bool traceFractionAt(double mapX, double mapY, double *fraction) const;
+
+    QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
+    SeismicSectionCanvas *m_canvas = nullptr;
+    const QLabel *m_coordinates = nullptr;
+    paleo::workspace::ViewStatusReadout m_statusReadout;
     QPointer<SeismicSectionDockWidget> m_owner;
     paleo::workspace::DataItemRef m_primaryItem;
     paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
 };
 
-} // namespace
+void SeismicSectionWorkbenchContentView::setLinkageHub(paleo::workspace::ViewLinkageHub *hub) {
+    using paleo::workspace::ViewCapability;
+    if (m_linkageHub == hub)
+        return;
+    if (m_linkageHub)
+        m_linkageHub->unregisterView(viewInstanceId());
+    m_linkageHub = hub;
+    if (m_linkageHub)
+        m_linkageHub->registerView(
+            viewInstanceId(), m_channel,
+            ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+                ViewCapability::SupportsStratigraphicContext,
+            [this](const paleo::workspace::ViewLinkageEvent &event) { onLinkageEvent(event); });
+}
+
+void SeismicSectionWorkbenchContentView::attachCanvas(SeismicSectionCanvas *canvas,
+                                                      const QLabel *coordinates) {
+    using paleo::workspace::LinkageEventKind;
+    m_canvas = canvas;
+    m_coordinates = coordinates;
+    setSectionTitle(m_owner->currentSectionTitle());
+    // 先发布、后更新读数：总线广播会把状态栏改写成通用位置文案，本视图自己的
+    // 道号 / 振幅读数须最后落定。
+    const auto report = [this](LinkageEventKind kind) {
+        return [this, kind](int traceIndex, double twtMs, double depthM, float, double mapX, double mapY) {
+            publishTrace(kind, traceIndex, twtMs, depthM, mapX, mapY);
+            m_statusReadout.cursorText = m_coordinates->text();
+            emit statusReadoutChanged(m_statusReadout);
+        };
+    };
+    connect(canvas, &SeismicSectionCanvas::traceHovered, this, report(LinkageEventKind::SpatialCursor));
+    connect(canvas, &SeismicSectionCanvas::traceClicked, this, report(LinkageEventKind::LocationFocus));
+    connect(canvas, &SeismicSectionCanvas::traceHoverLeft, this, [this] {
+        if (!m_linkageHub)
+            return;
+        paleo::workspace::ViewLinkageEvent event;
+        event.kind = LinkageEventKind::SpatialCursor;
+        event.channel = m_channel;
+        event.originViewId = viewInstanceId();
+        m_linkageHub->publish(event);
+        emit statusReadoutChanged(m_statusReadout);
+    });
+}
+
+void SeismicSectionWorkbenchContentView::setSectionTitle(const QString &title) {
+    m_statusReadout.primaryMetrics = title;
+    m_statusReadout.cursorText.clear(); // 换线后旧光标读数不再属于当前剖面
+    emit statusReadoutChanged(m_statusReadout);
+}
+
+bool SeismicSectionWorkbenchContentView::followsMapCursor() const {
+    if (!m_linkageHub || !m_canvas)
+        return false;
+    const auto &coords = m_canvas->mapCoords();
+    return std::any_of(coords.begin(), coords.end(), [](const glm::dvec2 &p) {
+        return std::isfinite(p.x) && std::isfinite(p.y);
+    });
+}
+
+void SeismicSectionWorkbenchContentView::publishTrace(paleo::workspace::LinkageEventKind kind,
+                                                      int traceIndex, double twtMs, double depthM,
+                                                      double mapX, double mapY) {
+    // 时间切片上报的 mapX/mapY 是 XL/IL 线号，不是地理坐标；无坐标的道也没有位置可发布。
+    if (!m_linkageHub || m_canvas->orientation() == SectionOrientation::TimeSlice ||
+        !std::isfinite(mapX) || !std::isfinite(mapY))
+        return;
+    paleo::workspace::ViewLinkageEvent event;
+    event.kind = kind;
+    event.channel = m_channel;
+    event.originViewId = viewInstanceId();
+    event.cursorVisible = true;
+    event.worldX = mapX;
+    event.worldY = mapY;
+    event.traceFraction = double(traceIndex) / std::max(1, m_canvas->traceCount() - 1);
+    event.twtMs = twtMs;
+    event.hasTwtMs = std::isfinite(twtMs);
+    event.mdMeters = depthM;
+    event.hasMdMeters = std::isfinite(depthM);
+    m_linkageHub->publishThrottled(event, 16);
+}
+
+bool SeismicSectionWorkbenchContentView::traceFractionAt(double mapX, double mapY,
+                                                         double *fraction) const {
+    const auto &coords = m_canvas->mapCoords();
+    double best = 500.0; // 离测线超过 500 m 的图上位置不投影到剖面
+    int nearest = -1;
+    for (int i = 0; i < int(coords.size()); ++i) {
+        const double distance = std::hypot(coords[i].x - mapX, coords[i].y - mapY);
+        if (distance <= best) {
+            best = distance;
+            nearest = i;
+        }
+    }
+    if (nearest < 0)
+        return false;
+    *fraction = double(nearest) / std::max(1, m_canvas->traceCount() - 1);
+    return true;
+}
+
+void SeismicSectionWorkbenchContentView::onLinkageEvent(
+    const paleo::workspace::ViewLinkageEvent &event) {
+    using paleo::workspace::LinkageEventKind;
+    if (!m_canvas || event.originViewId == viewInstanceId())
+        return;
+    if (event.kind == LinkageEventKind::StratigraphicContext) {
+        if (const QString horizon = event.activeHorizon.trimmed(); !horizon.isEmpty()) {
+            m_statusReadout.modeBadge = horizon;
+            emit statusReadoutChanged(m_statusReadout);
+        }
+        return;
+    }
+    const bool focus = event.kind == LinkageEventKind::LocationFocus;
+    if ((!focus && event.kind != LinkageEventKind::SpatialCursor) ||
+        m_channel == paleo::workspace::LinkageChannel::None || event.channel != m_channel ||
+        !followsMapCursor())
+        return;
+    double fraction = 0.0;
+    if ((!focus && !event.cursorVisible) || !traceFractionAt(event.worldX, event.worldY, &fraction))
+        m_canvas->setMapSyncCursor(false, 0.0);
+    else if (focus)
+        m_canvas->centerOnTraceFrac(fraction, event.hasTwtMs ? event.twtMs : qQNaN());
+    else
+        m_canvas->setMapSyncCursor(true, fraction);
+}
 
 QWidget *SeismicSectionDockWidget::createWorkbenchContentWidget() {
     auto *view = new SeismicSectionWorkbenchContentView(this);
     m_contentWidget = view;
     return view;
+}
+
+void SeismicSectionDockWidget::setLinkageHub(paleo::workspace::ViewLinkageHub *hub) {
+    if (auto *view = qobject_cast<SeismicSectionWorkbenchContentView *>(m_contentWidget.data()))
+        view->setLinkageHub(hub);
+}
+
+bool SeismicSectionDockWidget::followsMapCursorViaHub() const {
+    const auto *view = qobject_cast<SeismicSectionWorkbenchContentView *>(m_contentWidget.data());
+    return view && view->followsMapCursor();
+}
+
+void SeismicSectionDockWidget::setEmbeddedStatusBarVisible(bool visible) {
+    m_embeddedStatusBarVisible = visible;
+    m_lblCoordinates->setVisible(visible);
+    // 坐标标签隐藏后不再有伸缩项占位，进度条仍靠右。
+    m_statusBarRow->layout()->setAlignment(m_progressBar, Qt::AlignRight);
+    syncStatusBarRow();
+}
+
+void SeismicSectionDockWidget::syncStatusBarRow() {
+    m_statusBarRow->setVisible(m_embeddedStatusBarVisible || !m_progressBar->isHidden());
+}
+
+bool SeismicSectionDockWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_progressBar &&
+        (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent))
+        syncStatusBarRow();
+    return QDockWidget::eventFilter(watched, event);
 }
 
 SeismicSectionDockWidget::SeismicSectionDockWidget(QWidget *parent)
@@ -96,6 +277,9 @@ SeismicSectionDockWidget::SeismicSectionDockWidget(const QString &title, QWidget
     setObjectName(QStringLiteral("seismicSectionDock"));
     setAllowedAreas(Qt::AllDockWidgetAreas);
     setupUi();
+    m_progressBar->installEventFilter(this);
+    static_cast<SeismicSectionWorkbenchContentView *>(m_contentWidget.data())
+        ->attachCanvas(m_canvas, m_lblCoordinates);
     agentDisplayInstall(); // L2：Agent 显示接缝（构造即装配）
     // A-W1（#974）：不再自建私有 PaleoTaskService/SeismicTaskService——
     // 服务经 setTaskService 由装配注入（attachSections 在主窗拿到注入时先于
@@ -593,6 +777,8 @@ void SeismicSectionDockWidget::setTimeDepthModel(const TimeDepthModel &model) {
 
 void SeismicSectionDockWidget::setLineTitle(const QString &title) {
     m_lblTitle->setText(title.isEmpty() ? tr("测线: 未加载") : title);
+    if (auto *view = qobject_cast<SeismicSectionWorkbenchContentView *>(m_contentWidget.data()))
+        view->setSectionTitle(m_lblTitle->text());
 }
 
 void SeismicSectionDockWidget::onZoomChanged(double) {
@@ -785,3 +971,5 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
 }
 
 } // namespace seismic
+
+#include "seismicsectiondockwidget.moc"

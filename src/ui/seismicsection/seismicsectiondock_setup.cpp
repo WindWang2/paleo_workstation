@@ -382,7 +382,7 @@ void SeismicSectionDockWidget::setupUi() {
     // ==========================================
     // 3. Bottom Status Bar (Monospace Readout)
     // ==========================================
-    auto *statusBar = new QWidget(container);
+    auto *statusBar = m_statusBarRow = new QWidget(container);
     statusBar->setMinimumHeight(24);
     PaleoTheme::styleSurfaceContainer(statusBar, PaleoTheme::SurfaceRole::SurfaceAlt);
     auto *statusLay = new QHBoxLayout(statusBar);

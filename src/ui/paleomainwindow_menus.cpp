@@ -217,15 +217,15 @@ void PaleoMainWindow::showPanelMenu(const QPoint &globalPos)
   {
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->addSeparator();
-    if (m_impl->m_faultPanelDock && m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+    if (m_impl->m_faultPanel && m_impl->m_workspaceDocuments)
     {
       QAction *faultAct = menu->addAction(tr("断层解释"));
       faultAct->setObjectName(QStringLiteral("faultPanelDockAction"));
       connect(faultAct, &QAction::triggered, this, [this] {
-        WorkspaceDockDocuments::open(this, m_impl->m_faultPanelDock);
+        m_impl->m_workspaceDocuments->openDocument(QStringLiteral("faultPanelDock"));
       });
     }
-    if (m_impl->m_errorHistoryPanelDock || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
+    if (m_impl->m_errorHistoryPanel || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
     {
       QAction *history = menu->addAction(tr("错误历史"));
       history->setObjectName(QStringLiteral("errorHistoryAction"));

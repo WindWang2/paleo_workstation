@@ -40,7 +40,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 
 `WorkspaceDockDocuments::openDock`：
 
-1. 浮动且 `workspaceAllowFloatingPromotion=false`（三维 dock）→ 只显示 / 抬起面板，不提升；
+1. 浮动且 `workspaceAllowFloatingPromotion=false` → 只显示 / 抬起面板，不提升（三维地震视口已放开浮动，现无面板声明此项）；
 2. 标签条为空 → 只显示 / 抬起 dock，不升格（`tst_workspacedocuments::openWithEmptyStripShowsDock`）；
 3. 否则 `promote`：把 dock 内容搬进中央堆叠，标签数据键 `dockDocument=<objectName>`。
 
@@ -56,7 +56,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `数据页中央（当前文档优先）` | `showPage("data")` 的规则：数据管理页没有固定面；标签条为空、或当前是地层对比面时退回「QGIS 视图」面；否则中央保持当前文档（含预览文档） |
 | `文档:连井剖面` | 停靠文档 `wellSectionDock`（默认底栏），经 `WorkspaceDockDocuments::open` 打开 |
 | `文档:地震剖面` | 停靠文档 `seismicSectionDock`（默认底栏，与 `bottomDock` tabify） |
-| `文档:三维地震` | 停靠文档 `seismic3dDock`（默认右区）；浮动时 `workspaceAllowFloatingPromotion=false`，只显示面板不提升 |
+| `文档:三维地震` | 三维地震主视图文档 `seismic3dDock`（`Seismic3DView`，`IPaleoView`），经 `openDocument("seismic3dDock")` 打开进原生 `DockHost`，支持分屏与独立浮动窗口 |
 | `文档:VDB 数据交换` | 停靠文档 `vdbPanelDock`（默认右区），经 `WorkspaceDockDocuments::open` 打开；功能区入口默认隐藏，经命令（Ctrl+K / 命令壳）打开 |
 | `预览文档` | `DataPreviewTabs` 登记的中央文档，标识 `preview:<页键>`（资产预览、`preview:graph` 资料图谱、`preview:project_dashboard` 工区看板等） |
 | `文档:栅状图` | 无原宿主文档，工厂登记 `document=fence`，经 `openDocument("fence")` 打开 |
@@ -142,10 +142,10 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `view.releases` | 窗格 / 面板 | 验证 › 发布「发布记录」 | `底栏` | `停靠面板显隐` | `bottomAction`：显示底栏并切到发布页签 | `src/ui/chrome/contexttoolbaractions.cpp::"view.releases"` |
 | `view.wellSection` | 窗格 / 面板 | 单井相分析 / 古地理编图 › 连井分析「连井剖面」；单因素「更多 › 剖面」 | `文档:连井剖面` | `openDocument` | `m_workspaceDocuments->openDocument("wellSectionDock")`：统一按 `WellSectionView`（`IPaleoView`）打开进原生 `DockHost` | `src/ui/chrome/contexttoolbaractions.cpp::if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));` |
 | `view.sectionWorkbench` | 窗格 / 面板 | 数据管理 / 单井相分析 / 古地理编图 › 井震剖面「连井 / 时深对齐」；单因素「更多」 | `对话框` | `对话框 / 向导` | `bindNative` → `sectionWorkbenchAction` → `SectionSetupDialog::show()` | `src/ui/chrome/contexttoolbaractions.cpp::QStringLiteral("view.sectionWorkbench")` `src/ui/paleomainwindow_sections.cpp::return [setup,prepare]{setup->show();` |
-| `view.seismic3d` | 窗格 / 面板 | 数据管理 › 地震视口「三维视口」；地震相分析 › 地震浏览与对照「三维地震」 | `文档:三维地震` | `openDock` | `WorkspaceDockDocuments::open(this, m_seismic3dDock)`：同上契约；**浮动时禁止提升**（`workspaceAllowFloatingPromotion=false`） | `src/ui/chrome/contexttoolbaractions.cpp::m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));` `src/ui/paleomainwindow_docks.cpp::setProperty("workspaceAllowFloatingPromotion", false)` |
+| `view.seismic3d` | 窗格 / 面板 | 数据管理 › 地震视口「三维视口」；地震相分析 › 地震浏览与对照「三维地震」 | `文档:三维地震` | `openDocument` | `m_workspaceDocuments->openDocument("seismic3dDock")`：统一按 `Seismic3DView`（`IPaleoView`）打开进原生 `DockHost`，浮动与归位保留相机状态 | `src/ui/chrome/contexttoolbaractions.cpp::m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));` |
 | `view.seismic2d` | 窗格 / 面板 | 数据管理 › 地震视口「地震剖面」；地震相分析 › 地震浏览与对照「地震剖面」 | `文档:地震剖面` | `openDocument` | `m_workspaceDocuments->openDocument("seismicSectionDock")`：统一按 `IPaleoView` 内容控件打开进原生 `DockHost` | `src/ui/chrome/contexttoolbaractions.cpp::if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismicSectionDock"));` |
 | `view.seismicSectionObjects` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「剖面对象」；Ctrl+K / 命令壳 | `右栏` | `停靠面板显隐` | 显示右区地震剖面对象 dock（与右栏 tabify），管理剖面元数据、地层属性、平面测线与双向点位联动 | `src/app/plugins/seismicfeatureplugin_wiring.cpp::QStringLiteral("view.seismicSectionObjects"),` `src/app/plugins/seismicfeatureplugin_wiring.cpp::shell.setPanelVisible(panelId, true);` |
-| `view.errorHistory` | 窗格 / 面板 | 布局右键菜单 | `底栏` | `停靠面板显隐` | `showErrorHistory()` 显示底部错误历史 dock | `src/ui/paleomainwindow_commands.cpp::showErrorHistory();` |
+| `view.errorHistory` | 窗格 / 面板 | 布局右键菜单 | `底栏` | `停靠面板显隐` | `showErrorHistory()`：常规壳切到底栏「错误历史」页签；无 bottomTabs 的精简壳经 `openDocument("errorHistoryDock")` 打开进 DockHost | `src/ui/paleomainwindow_commands.cpp::showErrorHistory();` |
 | `view.theme.dark` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切主题 | — |
 | `view.density.compact` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切密度 | — |
 | `view.more.constraint` | 窗格 / 面板 | 单因素图 › 更多 | `不切换中央` | `原生态 / 外观设置` | 弹出「更多」菜单，由用户挑子项 | `src/ui/chrome/contexttoolbaractions.cpp::QStringLiteral("view.more.constraint")` |

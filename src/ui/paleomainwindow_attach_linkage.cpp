@@ -113,7 +113,6 @@ void PaleoMainWindow::attachDataListLinkage(DataPage *dataPage)
       if (modelWellId > 0) {
         if (auto *dl = findChild<DataListPanel *>()) dl->notifyModelWellChartRequested(modelWellId, wellName);
       } else if (m_impl->m_previewTabs && !entityId.isEmpty()) {
-        showPage(QStringLiteral("data"));
         m_impl->m_previewTabs->openAsset(entityId);
       }
     } else if (mode == QLatin1String("map_locate")) {

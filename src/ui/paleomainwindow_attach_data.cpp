@@ -532,7 +532,6 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
         }
       }
     }
-    showPage(QStringLiteral("data"));
     if (m_impl->m_previewTabs) m_impl->m_previewTabs->openAsset(assetId);
     return;
   }
@@ -542,7 +541,6 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
       m_impl->m_previewTabs->openAsset(assetId);
     return;
   }
-  showPage(QStringLiteral("data"));
   if (m_impl->m_previewTabs)
     m_impl->m_previewTabs->openAsset(assetId);
 }

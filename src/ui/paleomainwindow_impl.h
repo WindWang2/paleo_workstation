@@ -75,6 +75,10 @@ class WellCompositeDerivedSink;
 }
 class WorkspaceDockDocuments;
 class WorkspaceStatusBarController;
+namespace paleo::workspace_shell {
+// 工作台壳内工具统一由顶部情境工具行承载：隐藏主视图自带的重复顶栏。
+void hideEmbeddedViewChrome(QWidget *view);
+}
 class OpenViewsPanel;
 class ViewInteractionBanner;
 class ViewOutlineHost;
@@ -230,7 +234,6 @@ struct PaleoMainWindow::Impl {
   seismic::Seismic3DView *m_seismic3dView = nullptr;
   seismic::Seismic3DViewPanel *m_seismic3dPanel = nullptr;
   QToolButton *m_statusErrorBtn = nullptr;
-  QDockWidget *m_faultPanelDock = nullptr;
   paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
   seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;
   PreviewDocService *m_sharedPreviewDoc = nullptr;   // A-W1 组装根共享实例
@@ -259,7 +262,7 @@ struct PaleoMainWindow::Impl {
   paleo::fault::FaultInterpretationController *m_propModelFaults = nullptr;
   PropertyModelPanel *m_propModelPanel = nullptr;
   NotificationCenter *m_notifications = nullptr;
-  QDockWidget *m_errorHistoryPanelDock = nullptr;
+  QPointer<QWidget> m_errorHistoryPanel; // 仅无 bottomTabs 的精简壳持有；常规壳归底部页签
   PaleoMapBookPanel *m_mapBookPanel = nullptr;
   PaleoMapBookController *m_mapBookCtl = nullptr;
   bool m_propModelRunning = false;

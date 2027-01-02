@@ -5,12 +5,18 @@
 #include "linkage/viewlinkagehub.h"
 #include "services/seismictaskservice.h"
 #include "ui/common/layouthelpers.h"
+#include "ui/paleotheme.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
+#include <QEvent>
 #include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
 #include <QScopedValueRollback>
+#include <QSignalBlocker>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -21,6 +27,37 @@ namespace seismic {
 namespace {
 
 using namespace paleo::workspace;
+
+// 情境行色标下拉与面板源下拉同一份模型与当前档。面板在屏蔽信号下也会改档（编辑器、
+// Agent），但每次生效都写 paleo.cmapApplied，故以该动态属性为同步时机。
+class ColorMapFollow final : public QObject {
+public:
+  ColorMapFollow(QComboBox *src, QComboBox *dst) : QObject(dst), m_src(src), m_dst(dst) {
+    dst->setModel(src->model());
+    src->installEventFilter(this);
+    connect(dst, &QComboBox::activated, this, [this](int index) {
+      if (m_src) m_src->setCurrentIndex(index);
+      sync(); // 「自定义…」被取消时源下拉已退回上一档
+    });
+    sync();
+  }
+
+protected:
+  bool eventFilter(QObject *obj, QEvent *ev) override {
+    if (ev->type() == QEvent::DynamicPropertyChange) sync();
+    return QObject::eventFilter(obj, ev);
+  }
+
+private:
+  void sync() {
+    if (!m_src) return;
+    const QSignalBlocker block(m_dst);
+    m_dst->setCurrentIndex(m_src->currentIndex());
+  }
+
+  QPointer<QComboBox> m_src;
+  QComboBox *m_dst = nullptr;
+};
 
 class Seismic3DViewFactory final : public IPaleoViewFactory {
 public:
@@ -221,6 +258,42 @@ QWidget *Seismic3DView::createContextToolWidget(QWidget *parent) {
           &QToolButton::toggled, host, [panel](bool on) {
             if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Time, on);
           });
+  if (auto *src = m_panel->findChild<QComboBox *>(QStringLiteral("cbo3dColorMap"))) {
+    auto *colorMap = new QComboBox(host);
+    colorMap->setObjectName(QStringLiteral("s3dCtxColorMap"));
+    colorMap->setToolTip(src->toolTip());
+    colorMap->setFixedHeight(24);
+    new ColorMapFollow(src, colorMap);
+    lay->addWidget(colorMap);
+  }
+  const auto mirrorBtn = [this, &addBtn](const char *srcName, const char *ctxName) {
+    auto *src = m_panel->findChild<QToolButton *>(QLatin1String(srcName));
+    if (!src) return;
+    auto *b = addBtn(QLatin1String(ctxName), src->text(), src->toolTip());
+    if (QMenu *menu = src->menu()) {
+      b->setMenu(menu);
+      b->setPopupMode(src->popupMode());
+      connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
+    } else {
+      connect(b, &QToolButton::clicked, src, &QToolButton::click);
+    }
+  };
+  mirrorBtn("btn3dOverlayMenu", "s3dCtxOverlay");
+  mirrorBtn("btn3dScreenshot", "s3dCtxShot");
+  mirrorBtn("btn3dToolsMenu", "s3dCtxTools");
+  if (auto *src = m_panel->findChild<QLabel *>(QStringLiteral("seismic3DLodLabel"))) {
+    auto *lod = new QLabel(host);
+    lod->setObjectName(QStringLiteral("s3dCtxLod"));
+    PaleoTheme::styleTextRole(lod, PaleoTheme::TextRole::Muted);
+    lay->addWidget(lod);
+    const auto syncLod = [src, lod] {
+      lod->setText(src->text());
+      lod->setToolTip(src->toolTip());
+      lod->setVisible(!src->text().isEmpty());
+    };
+    connect(m_panel, &Seismic3DViewPanel::lodChanged, lod, syncLod);
+    syncLod();
+  }
   return host;
 }
 

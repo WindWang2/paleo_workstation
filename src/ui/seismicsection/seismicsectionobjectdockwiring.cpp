@@ -217,8 +217,10 @@ void wireCanvasSignals(QWidget *dialogParent,
                      (void)ctl->addZone(sec->id, zone);
                    });
   QObject::connect(ctl, &SeismicSectionObjectController::sectionCursorHighlightChanged, canvas,
-                   [canvas](bool visible, double traceFrac, double) {
-                     canvas->setMapSyncCursor(visible, traceFrac);
+                   [canvas, secDock](bool visible, double traceFrac, double) {
+                     // 同一图上光标只由一条通道驱动，避免与联动总线互相覆盖而闪烁。
+                     if (!secDock->followsMapCursorViaHub())
+                       canvas->setMapSyncCursor(visible, traceFrac);
                    });
   QObject::connect(ctl, &SeismicSectionObjectController::sectionPositionFocused, canvas,
                    [dialogParent, canvas, secDock](const QString &, double traceFrac, double, const QString &) {

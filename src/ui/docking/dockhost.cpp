@@ -153,6 +153,7 @@ struct DockHost::Impl {
   std::function<void(const QString &id, bool isFloating)> afterReparent;
   QSet<QString> reparentGuarded;
   QSet<QString> reparentPending;  // 交互拖拽/外部重排：before 已派发、after 尚未派发
+  QHash<QString, bool> lastFloatingState;  // 各视图最近一次确认的真实浮动状态（滤除 ADS 顶层虚假信号）
   QHash<QObject *, QPoint> tabPressPos;
   bool groupMaximized = false;
   QString maximizedId;
@@ -283,17 +284,23 @@ struct DockHost::Impl {
     if (dw->widget()) dw->widget()->installEventFilter(host);
     QObject::connect(dw, &ads::CDockWidget::topLevelChanged, host, [this, id](bool floating) {
       if (destroying) return;
+      // ADS 在同区其他部件进出、使本部件成为或不再是其容器唯一顶层部件时也会发
+      // topLevelChanged，与自身是否真的浮动迁移无关；只按真实浮动状态变化派发重挂载。
+      const auto it = views.constFind(id);
+      const bool nowFloating = (it != views.cend() && it->dock) ? it->dock->isFloating() : floating;
+      const bool stateChanged = nowFloating != lastFloatingState.value(id, false);
+      if (stateChanged) lastFloatingState.insert(id, nowFloating);
       const bool external = !reparentGuarded.contains(id);
-      if (external && !reparentPending.contains(id)) notifyBeforeReparent(id, floating);
-      if (floating) {
-        if (const auto it = views.constFind(id); it != views.cend() && it->dock)
+      if (stateChanged && external && !reparentPending.contains(id)) notifyBeforeReparent(id, nowFloating);
+      if (nowFloating) {
+        if (it != views.cend() && it->dock)
           bindFloatingContainer(it->dock->floatingDockContainer());
       }
       refreshCenterArea();
       applyChromeFlags();
-      if (external) notifyAfterReparent(id, floating);
+      if (stateChanged && external) notifyAfterReparent(id, nowFloating);
       reparentPending.remove(id);
-      host->notifyViewFloatingChanged(id, floating);
+      if (stateChanged) host->notifyViewFloatingChanged(id, nowFloating);
     });
     if (auto *tab = dw->tabWidget()) {
       tab->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -655,6 +662,7 @@ bool DockHost::removeView(const QString &id, QWidget **outContent) {
   d->clearMaximizeState();
   const Impl::Entry entry = it.value();
   d->views.erase(it);
+  d->lastFloatingState.remove(id);
   if (d->registry && entry.content) d->registry->unregisterWidget(entry.content.data());
   QWidget *taken = entry.content.data();
   if (entry.dock) {
@@ -681,6 +689,7 @@ void DockHost::clearViewsWithoutDeleting() {
     if (it == d->views.end()) continue;
     const Impl::Entry entry = it.value();
     d->views.erase(it);
+    d->lastFloatingState.remove(id);
     if (d->registry && entry.content) d->registry->unregisterWidget(entry.content.data());
     if (entry.dock) {
       if (QWidget *w = entry.dock->takeWidget()) w->setParent(nullptr);

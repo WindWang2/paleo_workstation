@@ -98,14 +98,8 @@ BuiltinViewCallbacks makeBuiltinViewCallbacks(
       window->showPage(QStringLiteral("correlation"));
       return true;
     }
-    if (typeId == QLatin1String(ViewTypeIds::kWellComposite)) {
-      if (openPreviewDoc && req.primaryItem.isValid() && openPreviewDoc(req.primaryItem.id)) {
-        return true;
-      }
-      window->showPage(QStringLiteral("data"));
-      return true;
-    }
-    if ((typeId == QLatin1String(ViewTypeIds::kTable) ||
+    if ((typeId == QLatin1String(ViewTypeIds::kWellComposite) ||
+         typeId == QLatin1String(ViewTypeIds::kTable) ||
          typeId == QLatin1String(ViewTypeIds::kOffice) ||
          typeId == QLatin1String(ViewTypeIds::kImageGeoref)) &&
         openPreviewDoc && req.primaryItem.isValid()) {
@@ -114,6 +108,15 @@ BuiltinViewCallbacks makeBuiltinViewCallbacks(
     return false;
   };
   return cb;
+}
+
+void hideEmbeddedViewChrome(QWidget *vw)
+{
+  if (auto *mv = qobject_cast<Map2DView *>(vw)) mv->setEmbeddedToolbarVisible(false);
+  else if (auto *s3d = qobject_cast<seismic::Seismic3DView *>(vw)) s3d->setEmbeddedChromeVisible(false);
+  else if (auto *ss = qobject_cast<seismic::SeismicSectionView *>(vw)) ss->setEmbeddedToolbarVisible(false);
+  else if (auto *wc = qobject_cast<WellComposite::WellCompositeView *>(vw)) wc->setEmbeddedChromeVisible(false);
+  else if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
 }
 } // namespace paleo::workspace_shell
 
@@ -265,15 +268,6 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   (void)registry->registerFactory(createDataGraphViewFactory(std::move(graphHooks)));
 
   // Dashboard view factory is registered by paleo_plugin_data_preview.
-}
-
-void hideEmbeddedViewChrome(QWidget *vw)
-{
-  if (auto *mv = qobject_cast<Map2DView *>(vw)) mv->setEmbeddedToolbarVisible(false);
-  else if (auto *s3d = qobject_cast<seismic::Seismic3DView *>(vw)) s3d->setEmbeddedChromeVisible(false);
-  else if (auto *ss = qobject_cast<seismic::SeismicSectionView *>(vw)) ss->setEmbeddedToolbarVisible(false);
-  else if (auto *wc = qobject_cast<WellComposite::WellCompositeView *>(vw)) wc->setEmbeddedChromeVisible(false);
-  else if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
 }
 
 void wireP5LiveOutlines(ViewOutlineHost *host,
@@ -662,7 +656,7 @@ QString PaleoMainWindow::openWorkspaceView(const paleo::workspace::ViewOpenReque
     return m_impl->m_workspaceDocuments->activeViewId();
   }
   vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
-  if (m_impl->m_workbenchShell) hideEmbeddedViewChrome(vw);
+  if (m_impl->m_workbenchShell) paleo::workspace_shell::hideEmbeddedViewChrome(vw);
   if (m_impl->m_widgetRegistry) {
     if (typeId == QLatin1String(ViewTypeIds::kSeismicSection))
       m_impl->m_widgetRegistry->registerWidgetRole(QStringLiteral("seismicSectionView"), vw);

@@ -38,6 +38,7 @@ class PALEO_UI_KIT_EXPORT WorkbenchContextToolbar final : public ChromePanel {
   Q_OBJECT
 public:
   explicit WorkbenchContextToolbar(QWidget *parent = nullptr);
+  ~WorkbenchContextToolbar() override;
 
   void rebuildCommands(const WorkbenchCommandBridge &bridge);
   void syncCommandStates(const WorkbenchCommandBridge &bridge);

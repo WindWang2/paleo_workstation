@@ -30,6 +30,16 @@ static QString trackTypeLabel(TrackType type)
     case TrackType::Text: return QCoreApplication::translate("CurveConfigDialog", "[解释文本]");
     case TrackType::Image: return QCoreApplication::translate("CurveConfigDialog", "[微观图像]");
     case TrackType::Curve: return QCoreApplication::translate("CurveConfigDialog", "[测井曲线]");
+    case TrackType::Elevation: return QCoreApplication::translate("CurveConfigDialog", "[高程/井斜]");
+    case TrackType::SequenceCycle: return QCoreApplication::translate("CurveConfigDialog", "[层序/旋回]");
+    case TrackType::Volumetric: return QCoreApplication::translate("CurveConfigDialog", "[矿物流体体积]");
+    case TrackType::PayConclusion: return QCoreApplication::translate("CurveConfigDialog", "[解释结论]");
+    case TrackType::GasChromatograph: return QCoreApplication::translate("CurveConfigDialog", "[气测录井]");
+    case TrackType::StickPlot: return QCoreApplication::translate("CurveConfigDialog", "[岩心物性]");
+    case TrackType::WellTest: return QCoreApplication::translate("CurveConfigDialog", "[试油/射孔]");
+    case TrackType::BoreholeImage: return QCoreApplication::translate("CurveConfigDialog", "[电成像 FMI]");
+    case TrackType::Tadpole: return QCoreApplication::translate("CurveConfigDialog", "[地层倾角]");
+    case TrackType::WaveformVdl: return QCoreApplication::translate("CurveConfigDialog", "[声波 VDL]");
   }
   return QCoreApplication::translate("CurveConfigDialog", "[井道]");
 }

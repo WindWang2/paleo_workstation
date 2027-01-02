@@ -1,19 +1,33 @@
 // 层：视图
-// token 例外：DESIGN 数据符号例外：地震振幅/属性色带预设（包含白色中点），主题不得改写数值映射。（tools/ui-token-exceptions.json 精确计数）。
 #include "seismic3dcolormap.h"
 #include "seismic3d_internal.h"
+#include "../paleotheme_tokens.h"
 #include "../seismicsection/seismiccolormap.h"
+#include "../../domain/seismic/seismiccolormaps.h"
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QImage>
+#include <QPainter>
+#include <QPixmap>
+
 #include <algorithm>
 #include <cmath>
 
 namespace seismic {
 
 namespace {
-// 复用 2D 地震色标单一事实源（SampleColorMap），按 9 点采样转为控制点列表，
-// 使 3D 切片与 2D 剖面在 7 套共享预设上保持一致（同时修复原“黑-白-蓝”负端误白）。
+
+QVector<Seismic3DColorStop> rampStops(colormaps::PetrelRampId id)
+{
+    const auto raw = colormaps::stopsForRamp(id);
+    QVector<Seismic3DColorStop> out;
+    out.reserve(static_cast<int>(raw.size()));
+    for (const auto &st : raw)
+        out.push_back(Seismic3DColorStop{st.pos, qRgba(st.r, st.g, st.b, 255)});
+    return out;
+}
+
 QVector<Seismic3DColorStop> sampleSectionStops(SectionColorMapType type)
 {
     constexpr int kSamples = 9;
@@ -28,7 +42,6 @@ QVector<Seismic3DColorStop> sampleSectionStops(SectionColorMapType type)
     return out;
 }
 
-// 显示名走翻译；preset() 仍认源文案，QStringLiteral 调用不用改。
 QString cmapPresetLabel(const char *id)
 {
     return QCoreApplication::translate("Seismic3DColorMap", id);
@@ -38,59 +51,74 @@ bool cmapPresetIs(const QString &name, const char *id)
 {
     return name == QString::fromUtf8(id) || name == cmapPresetLabel(id);
 }
+
 } // namespace
 
 QStringList Seismic3DColorMap::presetNames()
 {
     return {QCoreApplication::translate("Seismic3DColorMap", "红白蓝"),
+            QCoreApplication::translate("Seismic3DColorMap", "黑-白-红"),
             QCoreApplication::translate("Seismic3DColorMap", "蓝白红"),
             QCoreApplication::translate("Seismic3DColorMap", "灰度"),
-            QCoreApplication::translate("Seismic3DColorMap", "彩虹谱"),
-            QCoreApplication::translate("Seismic3DColorMap", "黑-白-蓝"),
-            QCoreApplication::translate("Seismic3DColorMap", "绿-白-品红"),
-            QCoreApplication::translate("Seismic3DColorMap", "青-白-橙"),
-            QCoreApplication::translate("Seismic3DColorMap", "发热体")};
+            QCoreApplication::translate("Seismic3DColorMap", "棕-白-青蓝"),
+            QCoreApplication::translate("Seismic3DColorMap", "相干/蚂蚁体"),
+            QCoreApplication::translate("Seismic3DColorMap", "甜点热力谱"),
+            QCoreApplication::translate("Seismic3DColorMap", "彩虹谱")};
+}
+
+bool Seismic3DColorMap::isBipolarPreset(const QString &name)
+{
+    return !(cmapPresetIs(name, "相干/蚂蚁体") ||
+             cmapPresetIs(name, "甜点热力谱") ||
+             cmapPresetIs(name, "彩虹谱") ||
+             cmapPresetIs(name, "波阻抗彩虹谱") ||
+             cmapPresetIs(name, "发热体"));
 }
 
 Seismic3DColorMap Seismic3DColorMap::preset(const QString &name)
 {
     Seismic3DColorMap cmap;
     cmap.setName(name);
-    const auto stop = [](float pos, const QColor &c) {
-        return Seismic3DColorStop{pos, c.rgba()};
-    };
-    if (cmapPresetIs(name, "红白蓝"))
+    if (cmapPresetIs(name, "红白蓝") || cmapPresetIs(name, "Petrel 深肩红白蓝"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::RedWhiteBlue));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::RedWhiteBlue));
+    }
+    else if (cmapPresetIs(name, "黑-白-红") || cmapPresetIs(name, "红-白-黑") ||
+             cmapPresetIs(name, "Petrel 经典黑白红"))
+    {
+        cmap.setStops(rampStops(colormaps::PetrelRampId::BlackWhiteRed));
     }
     else if (cmapPresetIs(name, "蓝白红"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::BlueWhiteRed));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::BlueWhiteRed));
     }
     else if (cmapPresetIs(name, "灰度"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::Grayscale));
     }
-    else if (cmapPresetIs(name, "彩虹谱"))
+    else if (cmapPresetIs(name, "棕-白-青蓝") || cmapPresetIs(name, "青-白-橙"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::Rainbow));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::BrownWhiteTeal));
     }
     else if (cmapPresetIs(name, "黑-白-蓝"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::BlackWhiteBlue));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::BlackWhiteBlue));
     }
     else if (cmapPresetIs(name, "绿-白-品红"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::GreenWhiteMagenta));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::GreenWhiteMagenta));
     }
-    else if (cmapPresetIs(name, "青-白-橙"))
+    else if (cmapPresetIs(name, "相干/蚂蚁体"))
     {
-        cmap.setStops(sampleSectionStops(SectionColorMapType::CyanWhiteOrange));
+        cmap.setStops(rampStops(colormaps::PetrelRampId::CoherenceAntTrack));
     }
-    else // 3D 独有：发热体（黑-红-黄-白）
+    else if (cmapPresetIs(name, "甜点热力谱") || cmapPresetIs(name, "发热体"))
     {
-        cmap.setStops({stop(0.0f, QColor(10, 10, 30)), stop(0.35f, QColor(183, 28, 28)),
-                       stop(0.7f, QColor(251, 192, 45)), stop(1.0f, QColor(255, 255, 255))});
+        cmap.setStops(rampStops(colormaps::PetrelRampId::SweetnessThermal));
+    }
+    else // "彩虹谱" / "波阻抗彩虹谱"
+    {
+        cmap.setStops(rampStops(colormaps::PetrelRampId::ImpedanceSpectrum));
     }
     return cmap;
 }
@@ -112,8 +140,6 @@ std::vector<QRgb> Seismic3DColorMap::buildLut() const
         return lut;
     }
     const int n = static_cast<int>(stops_.size());
-    // 单 stop 无从插值（stops_[k+1] 越界——QVector operator[] 无边界检查），
-    // 同 #412 对 Seismic3DTransferFunction::buildLutRgba 的守卫：整体取该 stop 色。
     if (n == 1)
     {
         const QColor c(stops_.first().color);
@@ -126,7 +152,6 @@ std::vector<QRgb> Seismic3DColorMap::buildLut() const
         float pos = i / 255.0f;
         if (inverted_)
             pos = 1.0f - pos;
-        // 找到插值区间
         int k = 0;
         while (k < n - 2 && stops_[k + 1].pos < pos)
             ++k;
@@ -156,13 +181,87 @@ void Seismic3DColorMap::colorizeSlice(SgySliceImage &image, float gain, float co
     {
         const float raw = image.values[i];
         const QRgb c = !std::isfinite(raw)
-            ? qRgba(48, 49, 49, 255) // NaN=缺失（DESIGN.md #303131）
-            : lut[static_cast<std::size_t>(std::clamp(int((std::clamp(raw * baseScale * gain * contrast, -1.0f, 1.0f) + 1.0f) * 127.5f), 0, 255))];
+            ? qRgba(48, 49, 49, 255)
+            : lut[static_cast<std::size_t>(std::clamp(
+                  int((std::clamp(raw * baseScale * gain * contrast, -1.0f, 1.0f) + 1.0f) * 127.5f),
+                  0, 255))];
         image.rgba[i * 4 + 0] = static_cast<unsigned char>(qRed(c));
         image.rgba[i * 4 + 1] = static_cast<unsigned char>(qGreen(c));
         image.rgba[i * 4 + 2] = static_cast<unsigned char>(qBlue(c));
         image.rgba[i * 4 + 3] = static_cast<unsigned char>(qAlpha(c));
     }
+}
+
+void Seismic3DColorMap::colorizeSlicePhysical(SgySliceImage &image, float clipMin, float clipMax,
+                                              float gain, bool flipPolarity,
+                                              float cutoutMinFrac, float cutoutMaxFrac) const
+{
+    if (image.values.empty())
+        return;
+    const std::vector<QRgb> lut = buildLut();
+    const float lo = std::min(clipMin, clipMax);
+    const float hi = std::max(clipMin, clipMax);
+    const float span = std::max(1e-8f, hi - lo);
+    const float absClip = std::max({std::abs(lo), std::abs(hi), 1e-8f});
+    const bool useCutout = cutoutMinFrac > 0.0f || cutoutMaxFrac < 1.0f;
+
+    if (image.rgba.size() < image.values.size() * 4)
+        image.rgba.resize(image.values.size() * 4);
+
+    for (std::size_t i = 0; i < image.values.size(); ++i)
+    {
+        const float raw = image.values[i];
+        if (!std::isfinite(raw))
+        {
+            image.rgba[i * 4 + 0] = 48;
+            image.rgba[i * 4 + 1] = 49;
+            image.rgba[i * 4 + 2] = 49;
+            image.rgba[i * 4 + 3] = useCutout ? 0 : 255;
+            continue;
+        }
+        const float v = flipPolarity ? -raw : raw;
+        float u = (v - lo) / span;
+        if (gain != 1.0f)
+            u = (u - 0.5f) * gain + 0.5f;
+        const int idx = std::clamp(static_cast<int>(std::clamp(u, 0.0f, 1.0f) * 255.0f + 0.5f),
+                                   0, 255);
+        const QRgb c = lut[static_cast<std::size_t>(idx)];
+        unsigned char alpha = static_cast<unsigned char>(qAlpha(c));
+        if (useCutout)
+        {
+            const float aFrac = std::abs(raw) / absClip;
+            if (aFrac < cutoutMinFrac || aFrac > cutoutMaxFrac)
+                alpha = 0;
+        }
+        image.rgba[i * 4 + 0] = static_cast<unsigned char>(qRed(c));
+        image.rgba[i * 4 + 1] = static_cast<unsigned char>(qGreen(c));
+        image.rgba[i * 4 + 2] = static_cast<unsigned char>(qBlue(c));
+        image.rgba[i * 4 + 3] = alpha;
+    }
+}
+
+QIcon Seismic3DColorMap::swatchIcon(const Seismic3DColorMap &cmap, qreal dpr, QSize size)
+{
+    const qreal safeDpr = std::max<qreal>(1.0, dpr);
+    const int pw = std::max(8, qRound(size.width() * safeDpr));
+    const int ph = std::max(6, qRound(size.height() * safeDpr));
+    QImage img(pw, ph, QImage::Format_ARGB32_Premultiplied);
+    const auto lut = cmap.buildLut();
+    for (int x = 0; x < pw; ++x)
+    {
+        const int idx = std::clamp(static_cast<int>(float(x) / float(std::max(1, pw - 1)) * 255.0f + 0.5f),
+                                   0, 255);
+        const QRgb c = lut[static_cast<std::size_t>(idx)];
+        for (int y = 0; y < ph; ++y)
+            img.setPixel(x, y, c);
+    }
+    QPainter p(&img);
+    p.setPen(QPen(PaleoTheme::tokens().border, std::max(1, qRound(safeDpr))));
+    p.drawRect(0, 0, pw - 1, ph - 1);
+    p.end();
+    QPixmap pm = QPixmap::fromImage(img);
+    pm.setDevicePixelRatio(safeDpr);
+    return QIcon(pm);
 }
 
 } // namespace seismic

@@ -18,6 +18,7 @@ class QBoxLayout;
 
 #include "wellcompositecanvas.h"
 #include "domain/wellcompositemodel.h"
+#include "domain/wellvista_palette.h"
 #include "wellcompositeagentdisplay.h" // K2：Agent 临时显示的 typed 值合同
 #include "wellcompositestore.h"
 #include "depthtools.h"
@@ -45,6 +46,7 @@ namespace WellComposite
 class WellPositionLegendWidget;
 class HiddenTrackBar;
 class EditSession;
+class WellHeaderBanner;
 
 class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositePanel : public QWidget
 {
@@ -217,7 +219,20 @@ public:
   QString scaleComboText() const;
   void setScaleComboText(const QString &text);
 
+  // ---- ResForm Vista 图件模板 / 专用道 / 工程井头框 / 岩石物理参数 ----
+  void applyChartTemplate(const QString &templateId);
+  QString currentChartTemplateId() const { return m_chartTemplateId; }
+  int addTrackByTypeId(const QString &typeId);
+  void setWellHeaderVisible(bool visible);
+  bool isWellHeaderVisible() const;
+  VistaPetrophys::PetroParams petroParams() const { return m_petroParams; }
+  void setPetroParams(const VistaPetrophys::PetroParams &params);
+  void refreshWellHeaderBanner();
+  void notifyTracksLayoutChanged() { emit tracksLayoutChanged(); }
+
 signals:
+  void tracksLayoutChanged();
+  void chartTemplateChanged(const QString &templateId);
   void previewVisibilityChanged(bool visible);
   void boundaryDepthEdited(const QString &name, double md, bool freePlacement);
   void faciesDataChanged(const WellComposite::ComprehensiveWellData &data);
@@ -270,6 +285,7 @@ private slots:
 
 private:
   void setupPreviewFooter(QBoxLayout *root);
+  void initVistaExtensions();
   bool m_wholeWellPreview = false;
   void clearFaciesPrediction();
   void setupUi();
@@ -387,6 +403,9 @@ private:
   WellCompositeCanvas *m_canvas = nullptr;
   WellPositionLegendWidget *m_legendWidget = nullptr;
   HiddenTrackBar *m_hiddenBar = nullptr;
+  WellHeaderBanner *m_wellHeaderBanner = nullptr;
+  QString m_chartTemplateId = QStringLiteral("default");
+  VistaPetrophys::PetroParams m_petroParams;
 };
 
 } // namespace WellComposite

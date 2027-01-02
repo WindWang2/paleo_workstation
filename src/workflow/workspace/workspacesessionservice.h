@@ -15,6 +15,7 @@ namespace paleo::workspace {
 
 namespace CompositePresetIds {
 inline constexpr const char *kWellSeismicJoint = "preset.well_seismic_joint";
+inline constexpr const char *kSeismic3DTriple = "preset.seismic_3d_triple";
 inline constexpr const char *kMapSeismicSplit = "preset.map_seismic_split";
 inline constexpr const char *kPaleoMultiEvidence = "preset.paleo_multi_evidence";
 inline constexpr const char *kCrosswellStratigraphy = "preset.crosswell_stratigraphy";

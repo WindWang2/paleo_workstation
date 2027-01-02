@@ -35,6 +35,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "services/previewdoc.h"
 #include "ui/datapreview/dashboardview.h"
+#include "ui/host/activeviewtracker.h"
 #include "ui/host/viewregistry.h"
 #include "ui/pages/composepage.h"
 #include "ui/pages/datagraphview.h"
@@ -93,10 +94,6 @@ private:
     auto *toolbar = win.workbenchShell()->contextToolbar();
     QVERIFY(docs.openDocument(QStringLiteral("wellSectionDock")));
     QCoreApplication::processEvents();
-    // 关闭重开周期里旧情境工具经 deleteLater 退役，事件泵间隙会残留同名僵尸；
-    // 先收割延迟删除，保证 findChild 命中的是当前活控件。
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-    QCoreApplication::processEvents();
     auto *wellView = qobject_cast<WellSectionView *>(docs.documentContent(QStringLiteral("wellSectionDock")));
     QVERIFY(wellView && !wellView->isEmbeddedToolbarVisible());
     auto *wellTools = toolbar->findChild<QWidget *>(QStringLiteral("wellSectionContextTools.wellSectionDock"));
@@ -112,8 +109,6 @@ private:
 
     const QString id3d = QStringLiteral("seismic3dDock");
     QVERIFY(docs.openDocument(id3d));
-    QCoreApplication::processEvents();
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QCoreApplication::processEvents();
     auto *view3d = qobject_cast<seismic::Seismic3DView *>(docs.documentContent(id3d));
     QVERIFY(view3d && !view3d->isEmbeddedChromeVisible());
@@ -133,8 +128,10 @@ private:
 
     QVERIFY(docs.floatDocument(id3d));
     QVERIFY(docs.isDocumentFloating(id3d));
+    QVERIFY(view3d->isEmbeddedChromeVisible());
     QVERIFY(docs.redockDocument(id3d));
     QVERIFY(!docs.isDocumentFloating(id3d));
+    QVERIFY(!view3d->isEmbeddedChromeVisible());
     QVERIFY(docs.closeDocument(id3d, false));
     QVERIFY(docs.closeDocument(QStringLiteral("wellSectionDock"), false));
   }
@@ -324,6 +321,12 @@ private slots:
     QVERIFY(s3d != nullptr);
     QVERIFY(!s3d->isEmbeddedChromeVisible());
     captureIfRequested(win, QStringLiteral("p5_light_batch2_seismic_joint.png"));
+    win.openCompositePreset(QStringLiteral("preset.seismic_3d_triple"));
+    QCoreApplication::processEvents();
+    QVERIFY(docs->documentContent(QStringLiteral("preset:preset.seismic_3d_triple:triple-3d")) != nullptr);
+    QVERIFY(docs->documentContent(QStringLiteral("preset:preset.seismic_3d_triple:triple-section")) != nullptr);
+    QVERIFY(docs->documentContent(QStringLiteral("preset:preset.seismic_3d_triple:triple-map")) != nullptr);
+    QVERIFY(win.findChild<QWidget *>(QStringLiteral("seismic3dInspectorExtension")) != nullptr);
 
     // Verify Seismic3DView context tools + outline sync + save/restore state
     QWidget ctxHost;
@@ -409,7 +412,19 @@ private slots:
     QScopedPointer<QWidget> wcTools(wc->createContextToolWidget(&ctxHost));
     QScopedPointer<QWidget> wsTools(ws->createContextToolWidget(&ctxHost));
     QVERIFY(wcTools && wcTools->findChild<QComboBox *>(QStringLiteral("wcCtxScale")));
+    QVERIFY(wcTools->findChild<QToolButton *>(QStringLiteral("wcCtxTemplate")) != nullptr);
+    QVERIFY(wcTools->findChild<QToolButton *>(QStringLiteral("wcCtxAddTrack")) != nullptr);
+    QVERIFY(wcTools->findChild<QToolButton *>(QStringLiteral("wcCtxHeader")) != nullptr);
+    QVERIFY(wcTools->findChild<QToolButton *>(QStringLiteral("wcCtxSnap")) != nullptr);
+    QVERIFY(wcTools->findChild<QToolButton *>(QStringLiteral("wcCtxEditTops")) != nullptr);
     QVERIFY(wsTools && wsTools->findChild<QToolButton *>(QStringLiteral("wsCtxWells")));
+
+    wc->finishReparent(true);
+    QVERIFY(wc->isEmbeddedChromeVisible());
+    wc->finishReparent(false);
+    QVERIFY(!wc->isEmbeddedChromeVisible());
+
+    QVERIFY(win.findChild<QWidget *>(QStringLiteral("wellCompositeInspectorExtension")) != nullptr);
 
     QVariantMap wcState = wc->saveViewState();
     wcState.insert(QStringLiteral("wellName"), QStringLiteral("W-1"));
@@ -419,6 +434,8 @@ private slots:
 
     auto *outlineHost = win.findChild<ViewOutlineHost *>();
     QVERIFY(outlineHost != nullptr);
+    outlineHost->setActiveView(QString::fromLatin1(ViewTypeIds::kWellComposite), QStringLiteral("单井柱状图"), true);
+    QVERIFY(outlineHost->outlineTree()->topLevelItemCount() >= 1);
     outlineHost->setActiveView(QString::fromLatin1(ViewTypeIds::kWellSection), QStringLiteral("连井剖面"), true);
     QVERIFY(outlineHost->outlineTree()->topLevelItemCount() >= 2);
 

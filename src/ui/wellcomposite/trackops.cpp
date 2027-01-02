@@ -6,6 +6,7 @@
 
 #include "domain/wellcompositemodel.h"
 #include "wellcompositetrack.h"
+#include "trackvista.h"
 
 namespace WellComposite
 {
@@ -147,6 +148,56 @@ QString exportTrackCsv(const WellTrack &track)
          << csvCell(fi.microFacies) << QLatin1Char('\n');
     break;
   }
+  case TrackType::Volumetric:
+  {
+    const auto *vt = static_cast<const VolumetricTrack *>(&track);
+    ts << QStringLiteral("depth,vsh,matrix,hydrocarbon,water,phie,sw,perm_md\n");
+    for (const auto &s : vt->samples())
+      ts << f1(s.depth) << QLatin1Char(',') << s.vsh << QLatin1Char(',')
+         << s.vMatrix << QLatin1Char(',') << s.vHydrocarbon << QLatin1Char(',')
+         << s.vWater << QLatin1Char(',') << s.phie << QLatin1Char(',')
+         << s.sw << QLatin1Char(',') << s.permMd << QLatin1Char('\n');
+    break;
+  }
+  case TrackType::PayConclusion:
+  {
+    const auto *pt = static_cast<const PayConclusionTrack *>(&track);
+    ts << QStringLiteral("top,bottom,layer,label\n");
+    for (const auto &z : pt->zones())
+      ts << f1(z.topDepth) << QLatin1Char(',') << f1(z.bottomDepth) << QLatin1Char(',')
+         << csvCell(z.layerNo) << QLatin1Char(',') << csvCell(z.label) << QLatin1Char('\n');
+    break;
+  }
+  case TrackType::SequenceCycle:
+  {
+    const auto *st = static_cast<const SequenceCycleTrack *>(&track);
+    ts << QStringLiteral("top,bottom,name\n");
+    for (const auto &s : st->sequences())
+      ts << f1(s.topDepth) << QLatin1Char(',') << f1(s.bottomDepth) << QLatin1Char(',')
+         << csvCell(s.name) << QLatin1Char('\n');
+    break;
+  }
+  case TrackType::Elevation:
+  {
+    const auto *et = static_cast<const ElevationTrack *>(&track);
+    ts << QStringLiteral("md,tvd\n");
+    for (const auto &p : et->mdTvdSamples())
+      ts << QString::number(p.first, 'f', 1) << QLatin1Char(',')
+         << QString::number(p.second, 'f', 1) << QLatin1Char('\n');
+    break;
+  }
+  case TrackType::Tadpole:
+  {
+    const auto *tt = static_cast<const TadpoleTrack *>(&track);
+    ts << QStringLiteral("depth,dip,azim\n");
+    const CurveData dip = tt->dipCurve();
+    const CurveData az = tt->azimCurve();
+    const int n = qMin(dip.depths.size(), dip.values.size());
+    for (int i = 0; i < n; ++i)
+      ts << f1(dip.depths.at(i)) << QLatin1Char(',') << dip.values.at(i) << QLatin1Char(',')
+         << az.valueAtDepth(dip.depths.at(i)) << QLatin1Char('\n');
+    break;
+  }
   default:
     ts << QStringLiteral("top,bottom,value\n");
     break;
@@ -212,6 +263,9 @@ std::shared_ptr<WellTrack> duplicateTrack(const std::shared_ptr<WellTrack> &trac
     t->setCurves(src->curves());
     t->setShowGrid(src->showGrid());
     t->setGridDensity(src->gridDensity());
+    t->setFillMode(src->fillMode());
+    t->setBaselineValue(src->baselineValue());
+    t->setWrapAround(src->wrapAround());
     return t;
   }
   case TrackType::Symbol:
@@ -233,6 +287,82 @@ std::shared_ptr<WellTrack> duplicateTrack(const std::shared_ptr<WellTrack> &trac
     auto src = std::static_pointer_cast<FaciesCompoundTrack>(track);
     auto t = std::make_shared<FaciesCompoundTrack>(src->title(), src->width());
     t->setIntervals(src->intervals());
+    return t;
+  }
+  case TrackType::Elevation:
+  {
+    auto src = std::static_pointer_cast<ElevationTrack>(track);
+    auto t = std::make_shared<ElevationTrack>(src->title(), src->width());
+    t->setKbElevation(src->kbElevation());
+    t->setMdTvdSamples(src->mdTvdSamples());
+    t->setDevCurve(src->devCurve());
+    return t;
+  }
+  case TrackType::SequenceCycle:
+  {
+    auto src = std::static_pointer_cast<SequenceCycleTrack>(track);
+    auto t = std::make_shared<SequenceCycleTrack>(src->title(), src->width());
+    t->setSequences(src->sequences());
+    t->setCycles(src->cycles());
+    return t;
+  }
+  case TrackType::Volumetric:
+  {
+    auto src = std::static_pointer_cast<VolumetricTrack>(track);
+    auto t = std::make_shared<VolumetricTrack>(src->title(), src->width());
+    t->setSamples(src->samples());
+    return t;
+  }
+  case TrackType::PayConclusion:
+  {
+    auto src = std::static_pointer_cast<PayConclusionTrack>(track);
+    auto t = std::make_shared<PayConclusionTrack>(src->title(), src->width());
+    t->setZones(src->zones());
+    return t;
+  }
+  case TrackType::GasChromatograph:
+  {
+    auto src = std::static_pointer_cast<GasChromatographTrack>(track);
+    auto t = std::make_shared<GasChromatographTrack>(src->title(), src->width());
+    t->setCurves(src->curves());
+    return t;
+  }
+  case TrackType::StickPlot:
+  {
+    auto src = std::static_pointer_cast<StickPlotTrack>(track);
+    auto t = std::make_shared<StickPlotTrack>(src->title(), src->width());
+    t->setSeries(src->series());
+    return t;
+  }
+  case TrackType::WellTest:
+  {
+    auto src = std::static_pointer_cast<WellTestTrack>(track);
+    auto t = std::make_shared<WellTestTrack>(src->title(), src->width());
+    t->setData(src->markers(), src->callouts());
+    return t;
+  }
+  case TrackType::BoreholeImage:
+  {
+    auto src = std::static_pointer_cast<BoreholeImageTrack>(track);
+    auto t = std::make_shared<BoreholeImageTrack>(src->title(), src->width());
+    t->setChannels(src->channels());
+    t->setDynamicNorm(src->dynamicNorm());
+    t->setThermalPalette(src->thermalPalette());
+    return t;
+  }
+  case TrackType::Tadpole:
+  {
+    auto src = std::static_pointer_cast<TadpoleTrack>(track);
+    auto t = std::make_shared<TadpoleTrack>(src->title(), src->width());
+    t->setCurves(src->dipCurve(), src->azimCurve());
+    return t;
+  }
+  case TrackType::WaveformVdl:
+  {
+    auto src = std::static_pointer_cast<WaveformVdlTrack>(track);
+    auto t = std::make_shared<WaveformVdlTrack>(src->title(), src->width());
+    t->setChannels(src->channels());
+    t->setGain(src->gain());
     return t;
   }
   }

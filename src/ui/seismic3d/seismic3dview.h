@@ -41,6 +41,7 @@ public:
   Seismic3DViewPanel *panel() const { return m_panel; }
   void setEmbeddedChromeVisible(bool visible);
   bool isEmbeddedChromeVisible() const;
+  bool isFloating() const { return m_floating; }
   void publishCompanionFootprints();
   void setCustomSurveyFootprint(const QVector<QPointF> &corners, const QString &label = {});
 
@@ -85,6 +86,8 @@ private:
   QVector<QPointF> m_customCorners;
   QString m_customSurveyLabel;
   bool m_applyingRemoteLinkage = false;
+  bool m_shellManagedChrome = false;
+  bool m_floating = false;
 };
 
 PALEO_DOMAIN_UI_SEISMIC_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

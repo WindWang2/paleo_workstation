@@ -1002,6 +1002,84 @@ private slots:
     QVERIFY(waitForQuiet([&] { return panel.activeLodLevel() == 0; }, 10000));
     QVERIFY(countTasksByTitle(tasks, QStringLiteral("切换 LOD 层级 0")) >= 1);
   }
+
+  void petrelGlobalP99ResistsOutlierSpikeAndUnifiesSlices()
+  {
+    SgySliceImage sliceA = makeSlice(32, 32);
+    SgySliceImage sliceB = makeSlice(32, 32);
+    sliceA.values[0] = 20.0f; // 模拟单点采集尖峰噪点
+    sliceA.valueMin = -1.0f;
+    sliceA.valueMax = 20.0f;
+    sliceB.valueMin = -1.0f;
+    sliceB.valueMax = 1.0f;
+    sliceA.values[5] = 0.6f;
+    sliceB.values[5] = 0.6f;
+
+    const auto stats = SeismicAmplitudeStats::compute({&sliceA.values, &sliceB.values}, true);
+    QVERIFY(stats.valid);
+    QVERIFY2(stats.absP99 < 1.5f, qPrintable(QStringLiteral("absP99=%1").arg(stats.absP99)));
+    const auto [lo, hi] = stats.rangeForMode(AmplitudeClipMode::P99);
+
+    const auto petrelRwb = Seismic3DColorMap::preset(QStringLiteral("红白蓝"));
+    const auto lut = petrelRwb.buildLut();
+    QVERIFY2(qRed(lut[255]) < 120, "Petrel dark-shoulder peak must be deep burgundy, not neon 255");
+
+    petrelRwb.colorizeSlicePhysical(sliceA, lo, hi, 1.0f, false);
+    petrelRwb.colorizeSlicePhysical(sliceB, lo, hi, 1.0f, false);
+    const QColor colA(sliceA.rgba[5 * 4], sliceA.rgba[5 * 4 + 1], sliceA.rgba[5 * 4 + 2]);
+    const QColor colB(sliceB.rgba[5 * 4], sliceB.rgba[5 * 4 + 1], sliceB.rgba[5 * 4 + 2]);
+    QCOMPARE(colA, colB);
+
+    // 对比单片最大值归一：尖峰噪点会把 sliceA 洗白（接近白色中点）
+    SgySliceImage legacyA = sliceA;
+    petrelRwb.colorizeSlicePhysical(legacyA, -20.0f, 20.0f, 1.0f, false);
+    QVERIFY(legacyA.rgba[5 * 4 + 1] > sliceA.rgba[5 * 4 + 1] + 40);
+  }
+
+  void adaptiveBottomSliceBarAndPayloadChrome()
+  {
+    QTemporaryDir dir;
+    const QString sgy = dir.filePath("adaptive.sgy");
+    QVERIFY(writeTestSegy(sgy, 8, 8, 32));
+    auto volume = std::make_shared<SgyVolume>();
+    std::string err;
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
+
+    Seismic3DViewPanel panel;
+    auto *bottomBar = panel.findChild<QWidget *>(QStringLiteral("seismic3DBottomSliceBar"));
+    auto *compactRow = panel.findChild<QWidget *>(QStringLiteral("compactSliceRow"));
+    auto *inlineSlider = panel.findChild<QSlider *>(QStringLiteral("inlineSlider"));
+    auto *compactSlider = panel.findChild<QSlider *>(QStringLiteral("compactSliceSlider"));
+    QVERIFY(bottomBar && compactRow && inlineSlider && compactSlider);
+
+    // 空态隐藏底栏且禁用滑杆
+    panel.setVolume(nullptr);
+    QVERIFY(bottomBar->isHidden());
+    QVERIFY(!inlineSlider->isEnabled());
+
+    // 仅独立断层曲面时隐藏底部地震切片栏
+    FaultSceneMesh fault;
+    fault.positions = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f};
+    fault.triangleIndices = {0, 1, 2};
+    panel.showWorldFaultSurface(fault);
+    QVERIFY(bottomBar->isHidden());
+
+    // 载入地震体：显示底栏，窄分屏 (<540px) 自动切换单轴胶囊滑杆并双向同步
+    panel.setVolume(volume);
+    panel.show();
+    panel.resize(720, 480);
+    QCoreApplication::processEvents();
+    QVERIFY(!bottomBar->isHidden());
+    QVERIFY(inlineSlider->isEnabled());
+    QVERIFY(compactRow->isHidden());
+
+    panel.resize(420, 360);
+    QCoreApplication::processEvents();
+    QVERIFY(!compactRow->isHidden());
+    const int target = inlineSlider->maximum();
+    compactSlider->setValue(target);
+    QCOMPARE(inlineSlider->value(), target);
+  }
 };
 
 #include "../support/paleo_qtest_batch.h"

@@ -5,12 +5,15 @@
 #include "../../services/welllogset.h" // WellCurveRef（曲线并集来源事实）
 
 #include <QFile>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPointer>
 #include <QScopeGuard>
 #include <QSet>
 #include <QTabWidget>
+#include <QToolButton>
 #include <algorithm>
+#include "../paleotheme.h"
 
 // ui/datapreview/datapreviewtabs_welldisplay.cpp — K2：原生单井曲线视图的 typed
 // 接缝实现（Agent 显示原子专用；普通 UI 流程不走）。
@@ -69,6 +72,34 @@ DataPreviewTabs::WellDisplayOpenFacts openFacts(const QString &assetId, const QS
   return facts;
 }
 
+void attachWellPopOutButton(DataPreviewTabs *owner,
+                            WellComposite::WellCompositePanel *panel,
+                            const QString &assetId)
+{
+  if (!owner || !panel || assetId.isEmpty())
+    return;
+  QWidget *topBar = panel->topBarWidget();
+  auto *lay = topBar ? qobject_cast<QHBoxLayout *>(topBar->layout()) : nullptr;
+  if (!lay)
+    return;
+  auto *btn = new QToolButton(topBar);
+  btn->setObjectName(QStringLiteral("btnWellPopOutToWorkspace"));
+  btn->setText(QObject::tr("独立视口 ↗"));
+  btn->setToolTip(QObject::tr("在主工作区独立单井综合柱状图视口中打开，支持自由分屏、多图模板与多视图深度联动"));
+  btn->setAutoRaise(true);
+  PaleoTheme::styleToolButton(btn);
+  const int pos = qMax(0, lay->count() - 1);
+  lay->insertWidget(pos, btn);
+  QObject::connect(btn, &QToolButton::clicked, panel, [owner, assetId] {
+    if (QWidget *win = owner->window())
+    {
+      QMetaObject::invokeMethod(win, "openAssetWithView", Qt::QueuedConnection,
+                                Q_ARG(QString, assetId),
+                                Q_ARG(QString, QStringLiteral("well_composite")));
+    }
+  });
+}
+
 } // namespace
 
 void DataPreviewTabs::registerWellDisplayPanel(WellComposite::WellCompositePanel *panel,
@@ -107,6 +138,7 @@ WellComposite::WellCompositePanel *DataPreviewTabs::newWellDisplayPanel(
       host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   panel->setObjectName(QStringLiteral("wellCompositePanel"));
   configureWellCompositePanel(panel);
+  attachWellPopOutButton(this, panel, assetId);
   // F7-1：只读工程下预览面板同拍持有只读态（拒绝附属 sidecar 写入/刷新控件）。
   const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
   if (catalog && catalog->refusesWrites())

@@ -43,7 +43,28 @@ enum class TrackType
   Curve,                // 曲线道（支持1-4根曲线合并显示）
   Symbol,               // 符号道
   StratigraphyCompound, // 地层系统组组合道 (系 | 统 | 组)
-  FaciesCompound        // 沉积相组合道 (相 | 亚 | 微，带地质纹理)
+  FaciesCompound,       // 沉积相组合道 (相 | 亚 | 微，带地质纹理)
+  Elevation,            // 高程/TVD/井斜道
+  SequenceCycle,        // 层序与旋回组合道
+  Volumetric,           // 矿物与流体体积解释道 (0-100%)
+  PayConclusion,        // 测井解释结论道 (油/气/水/干层)
+  GasChromatograph,     // 气测录井全烃组分道
+  StickPlot,            // 岩心离散物性杆状道
+  WellTest,             // 试油/射孔/MDT测试道
+  BoreholeImage,        // 电成像 FMI 伪彩道
+  Tadpole,              // 地层倾角蝌蚪图道
+  WaveformVdl           // 声波全波列变密度 VDL 道
+};
+
+enum class CurveFillMode
+{
+  None = 0,
+  GrSandShale = 1,
+  LeftBaseline = 2,
+  RightBaseline = 3,
+  CaliBitWashout = 4,
+  DenCnlCrossover = 5,
+  RtRxoInvasion = 6
 };
 
 // 标准地质岩性图案画刷生成器
@@ -366,6 +387,14 @@ public:
   int gridDensity() const { return m_gridDensity; }
   void setGridDensity(int density) { m_gridDensity = qBound(0, density, 3); }
 
+  // ResForm Vista 曲线充填、基线与折返显示
+  CurveFillMode fillMode() const { return m_fillMode; }
+  void setFillMode(CurveFillMode mode) { m_fillMode = mode; }
+  float baselineValue() const { return m_baselineValue; }
+  void setBaselineValue(float v) { m_baselineValue = v; }
+  bool wrapAround() const { return m_wrapAround; }
+  void setWrapAround(bool on) { m_wrapAround = on; }
+
   QString headerScaleText() const override;
   QString headerUnitText() const override;
   QString trackToolTip(double depth) const override;
@@ -381,6 +410,9 @@ private:
   bool m_showGrid = true;
   bool m_standardLayout = true;
   int m_gridDensity = 3;
+  CurveFillMode m_fillMode = CurveFillMode::None;
+  float m_baselineValue = 75.0f;
+  bool m_wrapAround = false;
 };
 
 // 8. 符号道 (SymbolTrack)

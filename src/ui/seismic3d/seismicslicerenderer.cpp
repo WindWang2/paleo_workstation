@@ -376,6 +376,15 @@ bool SeismicSliceRenderer::SetTransferFunction(
     return true;
 }
 
+void SeismicSliceRenderer::SetAmplitudeWindow(float clipMin, float clipMax, float gain,
+                                              bool flipPolarity, bool useWindow) {
+    ampClipMin_ = clipMin;
+    ampClipMax_ = clipMax;
+    ampGain_ = gain;
+    ampFlipPolarity_ = flipPolarity;
+    useAmpWindow_ = useWindow;
+}
+
 // 统一纹理上传：TF 模式 GL_RG8（R=LUT 索引 G=有效掩码，256 档与 LUT 同
 // 位深——索引无更高精度诉求）；否则引擎/CPU 预烘焙 RGBA8 原样直传。
 bool SeismicSliceRenderer::UploadSliceTexture(
@@ -386,8 +395,10 @@ bool SeismicSliceRenderer::UploadSliceTexture(
     gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
     if (tfEnabled_ && !image.values.empty()) {
-        const std::vector<unsigned char> bytes =
-            Seismic3DTransferFunction::buildIndexBytes(image);
+        const std::vector<unsigned char> bytes = useAmpWindow_
+            ? Seismic3DTransferFunction::buildIndexBytes(
+                  image, ampClipMin_, ampClipMax_, ampGain_, ampFlipPolarity_)
+            : Seismic3DTransferFunction::buildIndexBytes(image);
         if (bytes.empty())
             return false;
         GLint oldWidth = 0, oldHeight = 0;

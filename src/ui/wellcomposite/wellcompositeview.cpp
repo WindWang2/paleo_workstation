@@ -7,6 +7,8 @@
 #include <QScopedValueRollback>
 #include "ui/paleotheme_tokens.h"
 #include "ui/wellcomposite/editsession.h"
+#include "ui/wellcomposite/trackops.h"
+#include "ui/wellcomposite/trackregistry.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
 
@@ -163,6 +165,7 @@ WellCompositeView::WellCompositeView(const QString &instanceId,
   lay->setSpacing(0);
   m_panel = new WellCompositePanel(this);
   m_panel->setMinimumSize(0, 0);
+  m_panel->setWellHeaderVisible(true);
   // 视图内面板的 TOP/marker 编辑必须经派生 sink 登记：无接收者时 saveDerived 如实失败。
   m_panel->setProperty("paleo.requireDerivedSink", true);
   if (m_hooks.watchDerivedSink)
@@ -211,12 +214,23 @@ QString WellCompositeView::title() const {
 }
 
 void WellCompositeView::setEmbeddedChromeVisible(bool visible) {
+  m_shellManagedChrome = !visible;
   if (m_panel)
     m_panel->setEmbeddedChromeVisible(visible);
 }
 
 bool WellCompositeView::isEmbeddedChromeVisible() const {
   return m_panel && m_panel->isEmbeddedChromeVisible();
+}
+
+void WellCompositeView::prepareForReparent(bool toFloating) {
+  Q_UNUSED(toFloating);
+}
+
+void WellCompositeView::finishReparent(bool isFloating) {
+  m_floating = isFloating;
+  if (m_panel)
+    m_panel->setEmbeddedChromeVisible(isFloating ? true : !m_shellManagedChrome);
 }
 
 QWidget *WellCompositeView::createContextToolWidget(QWidget *parent) {
@@ -263,6 +277,95 @@ QWidget *WellCompositeView::createContextToolWidget(QWidget *parent) {
           &QToolButton::clicked, host, [panel] { if (panel) panel->triggerResetZoom(); });
   connect(addBtn(QStringLiteral("wcCtxGoto"), tr("跳深度"), tr("跳转到指定深度")),
           &QToolButton::clicked, host, [panel] { if (panel) panel->triggerGotoDepth(); });
+
+  // 图件模板切换菜单
+  auto *tplBtn = addBtn(QStringLiteral("wcCtxTemplate"), tr("图件模板"), tr("切换 ResForm Vista 综合图模板"));
+  auto *tplMenu = new QMenu(tplBtn);
+  tplBtn->setMenu(tplMenu);
+  tplBtn->setPopupMode(QToolButton::InstantPopup);
+  connect(tplMenu, &QMenu::aboutToShow, tplBtn, [tplMenu, panel] {
+    tplMenu->clear();
+    const QString cur = panel ? panel->currentChartTemplateId() : QStringLiteral("default");
+    for (const auto &info : TrackOps::vistaTemplateCatalog()) {
+      QAction *act = tplMenu->addAction(info.title);
+      act->setToolTip(info.description);
+      act->setCheckable(true);
+      act->setChecked(info.id == cur);
+      connect(act, &QAction::triggered, tplMenu, [panel, id = info.id] {
+        if (panel) panel->applyChartTemplate(id);
+      });
+    }
+  });
+
+  // + 新增图道分类菜单（覆盖注册表全部用户可建道）
+  auto *addTrackBtn = addBtn(QStringLiteral("wcCtxAddTrack"), tr("＋新增道"), tr("向当前综合柱状图添加新井道"));
+  auto *addMenu = new QMenu(addTrackBtn);
+  addTrackBtn->setMenu(addMenu);
+  addTrackBtn->setPopupMode(QToolButton::InstantPopup);
+  const auto populateGroup = [addMenu, panel](const QString &groupTitle, const QStringList &ids) {
+    QMenu *sub = addMenu->addMenu(groupTitle);
+    const auto &reg = TrackRegistry::instance();
+    for (const QString &id : ids) {
+      if (!reg.contains(id)) continue;
+      QAction *a = sub->addAction(reg.displayName(id));
+      connect(a, &QAction::triggered, addMenu, [panel, id] {
+        if (panel) panel->addTrackByTypeId(id);
+      });
+    }
+  };
+  populateGroup(tr("地层与深度道"), {QStringLiteral("elevation"), QStringLiteral("strat"), QStringLiteral("formation"),
+                                     QStringLiteral("sand_group"), QStringLiteral("sequence"), QStringLiteral("litho"),
+                                     QStringLiteral("facies")});
+  populateGroup(tr("常规测井曲线道"), {QStringLiteral("curve"), QStringLiteral("gr"), QStringLiteral("curve_res"),
+                                       QStringLiteral("curve_por"), QStringLiteral("discrete")});
+  populateGroup(tr("岩石物理与解释道"), {QStringLiteral("curve_petro"), QStringLiteral("volumetric"),
+                                         QStringLiteral("pay"), QStringLiteral("symbol"), QStringLiteral("text")});
+  populateGroup(tr("录井岩心与测试道"), {QStringLiteral("gas"), QStringLiteral("core"), QStringLiteral("stick"),
+                                         QStringLiteral("welltest"), QStringLiteral("image")});
+  populateGroup(tr("特殊成像与阵列道"), {QStringLiteral("fmi"), QStringLiteral("tadpole"), QStringLiteral("vdl")});
+
+  auto *hdrBtn = addBtn(QStringLiteral("wcCtxHeader"), tr("图头"), tr("显示或隐藏工程井头框"));
+  hdrBtn->setCheckable(true);
+  hdrBtn->setChecked(m_panel->isWellHeaderVisible());
+  connect(hdrBtn, &QToolButton::toggled, host, [panel](bool on) {
+    if (panel) panel->setWellHeaderVisible(on);
+  });
+
+  auto *snapBtn = addBtn(QStringLiteral("wcCtxSnap"), tr("吸附"), tr("深度标尺吸附整刻度与标志层"));
+  snapBtn->setCheckable(true);
+  if (auto *srcSnap = m_panel->findChild<QToolButton *>(QStringLiteral("btnCompSnap"))) {
+    snapBtn->setChecked(srcSnap->isChecked());
+    connect(snapBtn, &QToolButton::toggled, srcSnap, &QToolButton::setChecked);
+    connect(srcSnap, &QToolButton::toggled, snapBtn, &QToolButton::setChecked);
+  } else if (auto *cv = m_panel->canvas()) {
+    snapBtn->setChecked(cv->snapEnabled());
+    connect(snapBtn, &QToolButton::toggled, cv, &WellCompositeCanvas::setSnapEnabled);
+  }
+
+  auto *bmBtn = addBtn(QStringLiteral("wcCtxBookmarks"), tr("书签"), tr("深度书签"));
+  if (auto *srcBm = m_panel->findChild<QToolButton *>(QStringLiteral("btnCompBookmarks"));
+      srcBm && srcBm->menu()) {
+    QMenu *menu = srcBm->menu();
+    bmBtn->setMenu(menu);
+    bmBtn->setPopupMode(QToolButton::InstantPopup);
+    connect(menu, &QObject::destroyed, bmBtn, [bmBtn] { bmBtn->setMenu(nullptr); });
+    connect(srcBm, &QObject::destroyed, bmBtn, [bmBtn] { bmBtn->setMenu(nullptr); });
+  }
+
+  auto *editBtn = addBtn(QStringLiteral("wcCtxEditTops"), tr("TOPs编辑"), tr("进入标志层/区间编辑模式"));
+  editBtn->setCheckable(true);
+  editBtn->setEnabled(!m_readOnly);
+  editBtn->setChecked(m_panel->editMode());
+  if (auto *srcEdit = m_panel->findChild<QToolButton *>(QStringLiteral("btnCompEdit"))) {
+    connect(editBtn, &QToolButton::toggled, srcEdit, &QToolButton::setChecked);
+    connect(srcEdit, &QToolButton::toggled, editBtn, &QToolButton::setChecked);
+    connect(srcEdit, &QObject::destroyed, editBtn, [editBtn] { editBtn->setEnabled(false); });
+  } else {
+    connect(editBtn, &QToolButton::toggled, host, [panel](bool on) {
+      if (panel) panel->setEditMode(on);
+    });
+  }
+
   connect(addBtn(QStringLiteral("wcCtxConfig"), tr("道配置"), tr("测井道配置与排列管理")),
           &QToolButton::clicked, host, [panel] { if (panel) panel->triggerConfigCurves(); });
   auto *expBtn = addBtn(QStringLiteral("wcCtxExport"), tr("导出"), tr("导出柱状图"));
@@ -341,6 +444,8 @@ QVariantMap WellCompositeView::saveViewState() const {
     state.insert(QStringLiteral("depthFeet"), m_panel->depthUnitFeet());
     state.insert(QStringLiteral("gapThresholdM"), m_panel->gapThresholdMeters());
     state.insert(QStringLiteral("editMode"), m_panel->editMode());
+    state.insert(QStringLiteral("wellHeaderVisible"), m_panel->isWellHeaderVisible());
+    state.insert(QStringLiteral("chartTemplateId"), m_panel->currentChartTemplateId());
   }
   return state;
 }
@@ -355,6 +460,11 @@ paleo::VoidResult WellCompositeView::restoreViewState(const QVariantMap &state) 
     m_panel->setDepthUnitFeet(state.value(QStringLiteral("depthFeet")).toBool());
   if (state.contains(QStringLiteral("gapThresholdM")))
     m_panel->setGapThresholdMeters(state.value(QStringLiteral("gapThresholdM")).toDouble());
+  if (state.contains(QStringLiteral("wellHeaderVisible")))
+    m_panel->setWellHeaderVisible(state.value(QStringLiteral("wellHeaderVisible")).toBool());
+  if (const QString tpl = state.value(QStringLiteral("chartTemplateId")).toString();
+      !tpl.isEmpty() && tpl != m_panel->currentChartTemplateId())
+    m_panel->applyChartTemplate(tpl);
   if (!m_readOnly && state.contains(QStringLiteral("editMode")))
     m_panel->setEditMode(state.value(QStringLiteral("editMode")).toBool());
   publishCompanionFootprint();

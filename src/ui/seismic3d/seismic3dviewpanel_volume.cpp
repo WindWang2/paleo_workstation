@@ -6,12 +6,20 @@
 #include <algorithm>
 #include "seismic3dviewpanel.h"
 #include "seismic3dviewpanel_agent.h"
+#include "seismic3dinspectorwidget.h"
 #include "seismic3dviewportwidget.h"
+#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../qgis/qgisuiutils.h"
 #include <QComboBox>
+#include <QFrame>
+#include <QMenu>
+#include <QResizeEvent>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <QWidget>
 #include <QScrollArea>
 #include <QTimer>
@@ -86,6 +94,9 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
     cachedLineImage_ = {};
     stackExtracting_ = false;
     slotCoarse_.fill(false);
+    volumeStats_ = {};
+    statsLockedForVolume_ = false;
+    statsPlanesMask_ = 0;
     viewport_->setVolume(volume);
     viewport_->clearLineSection(); // 旧体任意剖面 GPU 槽位一并弃置（isLineSectionReady 归零）
     viewport_->clearStackLayers(); // SF-1：旧体堆叠层 GPU ready 态一并弃置（新体取数失败不残留）
@@ -119,6 +130,9 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
         coarsestLod_ = 0;
         if (lodRefineTimer_)
             lodRefineTimer_->stop();
+        syncPayloadChrome();
+        syncHudColorbar();
+        emit displayConfigChanged();
         return;
     }
 
@@ -174,6 +188,10 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
     // 体积变化时重发体渲染堆叠层
     if (stackMode_)
         requestStackLayers();
+    syncCompactSliceControls();
+    syncPayloadChrome();
+    syncHudColorbar();
+    emit displayConfigChanged();
 }
 
 void Seismic3DViewPanel::setEmbeddedToolbarVisible(bool visible) {
@@ -287,6 +305,292 @@ void Seismic3DViewPanel::finishStackLayer(bool applied, const QString &error, in
         btnStack_->setChecked(false);
     else if (stackMode_)
         setStackModeEnabled(false);
+}
+
+Seismic3DColorMap Seismic3DViewPanel::effectiveColorMap() const {
+    if (customCmapActive_ && !cmap_.stops().isEmpty())
+        return cmap_;
+    return Seismic3DColorMap::preset(QStringLiteral("红白蓝"));
+}
+
+void Seismic3DViewPanel::setClipMode(AmplitudeClipMode mode) {
+    clipMode_ = mode;
+    if (mode != AmplitudeClipMode::Manual && mode != AmplitudeClipMode::PerSliceMax &&
+        volumeStats_.valid) {
+        const auto [lo, hi] = volumeStats_.rangeForMode(mode);
+        clipMin_ = lo;
+        clipMax_ = hi;
+    }
+    if (viewport_) {
+        viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_,
+                                      clipMode_ != AmplitudeClipMode::PerSliceMax && volumeStats_.valid);
+    }
+    recolorizeAllReadySlices();
+    syncHudColorbar();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::setClipRange(float minVal, float maxVal) {
+    clipMode_ = AmplitudeClipMode::Manual;
+    clipMin_ = std::min(minVal, maxVal);
+    clipMax_ = std::max(minVal, maxVal);
+    if (clipMax_ - clipMin_ < 1e-6f)
+        clipMax_ = clipMin_ + 1e-6f;
+    if (viewport_)
+        viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_, true);
+    recolorizeAllReadySlices();
+    syncHudColorbar();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::setGain(float gain) {
+    gain_ = std::clamp(gain, 0.25f, 4.0f);
+    if (viewport_) {
+        viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_,
+                                      clipMode_ != AmplitudeClipMode::PerSliceMax && volumeStats_.valid);
+    }
+    recolorizeAllReadySlices();
+    syncHudColorbar();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::setSymmetricClip(bool symmetric) {
+    symmetricClip_ = symmetric;
+    if (symmetricClip_) {
+        const float half = std::max({std::abs(clipMin_), std::abs(clipMax_), 1e-6f});
+        clipMin_ = -half;
+        clipMax_ = half;
+        recolorizeAllReadySlices();
+        syncHudColorbar();
+    }
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::setPolarityFlipped(bool flipped) {
+    polarityFlipped_ = flipped;
+    if (viewport_) {
+        viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_,
+                                      clipMode_ != AmplitudeClipMode::PerSliceMax && volumeStats_.valid);
+    }
+    recolorizeAllReadySlices();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::recolorizeAllReadySlices() {
+    for (int slot = 0; slot < 3; ++slot) {
+        if (cachedReady_[static_cast<std::size_t>(slot)])
+            recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
+    }
+}
+
+void Seismic3DViewPanel::updateVolumeStatsFromCachedSlices(int slotIndex) {
+    if (statsLockedForVolume_ || slotIndex < 0 || slotIndex > 2)
+        return;
+    statsPlanesMask_ |= (1 << slotIndex);
+    std::vector<const std::vector<float> *> planes;
+    for (int i = 0; i < 3; ++i) {
+        if (cachedReady_[static_cast<std::size_t>(i)] &&
+            !cachedSlices_[static_cast<std::size_t>(i)].values.empty()) {
+            planes.push_back(&cachedSlices_[static_cast<std::size_t>(i)].values);
+        }
+    }
+    if (planes.empty())
+        return;
+    const float prevMin = clipMin_;
+    const float prevMax = clipMax_;
+    const bool bipolar = Seismic3DColorMap::isBipolarPreset(effectiveColorMap().name());
+    volumeStats_ = SeismicAmplitudeStats::compute(planes, bipolar);
+    if (volumeStats_.valid && clipMode_ != AmplitudeClipMode::Manual &&
+        clipMode_ != AmplitudeClipMode::PerSliceMax) {
+        const auto [lo, hi] = volumeStats_.rangeForMode(clipMode_);
+        clipMin_ = lo;
+        clipMax_ = hi;
+        if (viewport_)
+            viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_, true);
+        if (std::abs(clipMin_ - prevMin) > 1e-5f || std::abs(clipMax_ - prevMax) > 1e-5f) {
+            for (int i = 0; i < 3; ++i) {
+                if (i != slotIndex && cachedReady_[static_cast<std::size_t>(i)])
+                    recolorizeSlice(static_cast<SeismicSliceSlot>(i));
+            }
+        }
+    }
+    if (statsPlanesMask_ == 0b111)
+        statsLockedForVolume_ = true;
+    syncHudColorbar();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::syncHudColorbar() {
+    if (!viewport_)
+        return;
+    const Seismic3DColorMap cm = effectiveColorMap();
+    QString badge;
+    switch (clipMode_) {
+    case AmplitudeClipMode::P99: badge = tr("±P99"); break;
+    case AmplitudeClipMode::P98: badge = tr("±P98"); break;
+    case AmplitudeClipMode::P95: badge = tr("±P95"); break;
+    case AmplitudeClipMode::Rms3: badge = tr("±3σ"); break;
+    case AmplitudeClipMode::PerSliceMax: badge = tr("单片Max"); break;
+    case AmplitudeClipMode::Manual: badge = tr("手动"); break;
+    }
+    viewport_->setHudColorbarState(cm.buildLut(), clipMin_, clipMax_, badge,
+                                   Seismic3DColorMap::isBipolarPreset(cm.name()));
+}
+
+void Seismic3DViewPanel::triggerColorConfigurator() {
+    if (receivers(SIGNAL(colorConfiguratorRequested())) > 0) {
+        emit colorConfiguratorRequested();
+        return;
+    }
+    openColorPopover();
+}
+
+void Seismic3DViewPanel::openColorPopover() {
+    if (!colorPopover_) {
+        colorPopover_ = new QFrame(this, Qt::Popup | Qt::FramelessWindowHint);
+        colorPopover_->setObjectName(QStringLiteral("seismic3dColorPopover"));
+        colorPopover_->setFrameShape(QFrame::StyledPanel);
+        colorPopover_->setFixedWidth(316);
+        auto *lay = new QVBoxLayout(colorPopover_);
+        lay->setContentsMargins(0, 0, 0, 0);
+        lay->setSpacing(0);
+        auto *scroll = new QScrollArea(colorPopover_);
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        colorPopoverWidget_ = new Seismic3DInspectorWidget(scroll);
+        colorPopoverWidget_->setTargetPanel(this);
+        scroll->setWidget(colorPopoverWidget_);
+        lay->addWidget(scroll);
+        colorPopover_->resize(316, std::min(560, std::max(360, height() - 48)));
+    } else if (colorPopoverWidget_) {
+        colorPopoverWidget_->setTargetPanel(this);
+    }
+    const QPoint topRight = mapToGlobal(QPoint(width() - colorPopover_->width() - 8, 36));
+    colorPopover_->move(topRight);
+    colorPopover_->show();
+    colorPopover_->raise();
+}
+
+void Seismic3DViewPanel::setHudVisibleFromHost(bool visible) {
+    if (viewport_)
+        viewport_->setHudVisible(visible);
+    if (btnHudToggle_) {
+        const QSignalBlocker block(btnHudToggle_);
+        btnHudToggle_->setChecked(visible);
+    }
+}
+
+bool Seismic3DViewPanel::isHudVisibleFromHost() const {
+    return !viewport_ || viewport_->isHudVisible();
+}
+
+void Seismic3DViewPanel::setSliceBarVisibleFromHost(bool visible) {
+    sliceBarUserVisible_ = visible;
+    if (btnSliceBarToggle_) {
+        const QSignalBlocker block(btnSliceBarToggle_);
+        btnSliceBarToggle_->setChecked(visible);
+    }
+    syncPayloadChrome();
+}
+
+bool Seismic3DViewPanel::isSliceBarVisibleFromHost() const {
+    return sliceBarUserVisible_;
+}
+
+void Seismic3DViewPanel::syncPayloadChrome() {
+    const auto vol = volume();
+    const bool hasSeismic = vol && vol->IsLoaded();
+    const bool hasFaultOnly = !hasSeismic && viewport_ && viewport_->faultSceneTriangleCount() > 0;
+    const bool hasPropertyOnly = !hasSeismic && !hasFaultOnly && viewport_ && viewport_->hasPropertyContent();
+    const bool showSliceTools = hasSeismic || hasPropertyOnly;
+    if (bottomSliceBar_)
+        bottomSliceBar_->setVisible(sliceBarUserVisible_ && showSliceTools);
+    if (btnStack_)
+        btnStack_->setVisible(showSliceTools);
+    if (btnSectionMenu_)
+        btnSectionMenu_->setVisible(showSliceTools);
+    if (btnSliceBarToggle_)
+        btnSliceBarToggle_->setVisible(showSliceTools);
+    if (!hasSeismic && !hasFaultOnly && !hasPropertyOnly) {
+        if (bottomSliceBar_)
+            bottomSliceBar_->setVisible(false);
+    }
+    updateBottomSliceBarMode();
+}
+
+void Seismic3DViewPanel::updateBottomSliceBarMode() {
+    if (!standardSliceRow_ || !compactSliceRow_)
+        return;
+    const bool compact = width() > 0 && width() < 540;
+    standardSliceRow_->setVisible(!compact);
+    compactSliceRow_->setVisible(compact);
+    syncCompactSliceControls();
+}
+
+void Seismic3DViewPanel::syncCompactSliceControls() {
+    if (!compactSlider_ || !compactSpin_ || !inlineSlider_ || !xlineSlider_ || !timeSlider_)
+        return;
+    QSlider *src = compactAxis_ == 0 ? inlineSlider_ : (compactAxis_ == 1 ? xlineSlider_ : timeSlider_);
+    const QSignalBlocker b1(compactSlider_);
+    const QSignalBlocker b2(compactSpin_);
+    compactSlider_->setRange(src->minimum(), src->maximum());
+    compactSpin_->setRange(src->minimum(), src->maximum());
+    compactSlider_->setValue(src->value());
+    compactSpin_->setValue(src->value());
+    compactSlider_->setEnabled(src->isEnabled());
+    compactSpin_->setEnabled(src->isEnabled());
+    if (compactMsLabel_) {
+        compactMsLabel_->setVisible(compactAxis_ == 2);
+        if (timeMsLabel_)
+            compactMsLabel_->setText(timeMsLabel_->text());
+    }
+    if (btnCompactIl_) {
+        const QSignalBlocker b(btnCompactIl_);
+        btnCompactIl_->setChecked(compactAxis_ == 0);
+    }
+    if (btnCompactXl_) {
+        const QSignalBlocker b(btnCompactXl_);
+        btnCompactXl_->setChecked(compactAxis_ == 1);
+    }
+    if (btnCompactZ_) {
+        const QSignalBlocker b(btnCompactZ_);
+        btnCompactZ_->setChecked(compactAxis_ == 2);
+    }
+}
+
+void Seismic3DViewPanel::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    updateBottomSliceBarMode();
+}
+
+void Seismic3DViewPanel::rebuildViewMenu() {
+    if (!viewMenu_)
+        return;
+    viewMenu_->clear();
+    const auto addPreset = [this](const QString &label, SeismicCameraController::PresetView preset) {
+        QAction *a = viewMenu_->addAction(label);
+        connect(a, &QAction::triggered, this, [this, preset] { triggerPresetView(preset); });
+    };
+    addPreset(tr("等轴测"), SeismicCameraController::PresetView::Isometric);
+    addPreset(tr("俯视 (平面)"), SeismicCameraController::PresetView::Top);
+    addPreset(tr("正视 (IL)"), SeismicCameraController::PresetView::Front);
+    addPreset(tr("侧视 (XL)"), SeismicCameraController::PresetView::Side);
+    if (!camBookmarks_.isEmpty()) {
+        viewMenu_->addSeparator();
+        for (int i = 0; i < camBookmarks_.size(); ++i) {
+            QAction *a = viewMenu_->addAction(camBookmarks_.at(i).name);
+            connect(a, &QAction::triggered, this, [this, i] { applyCameraBookmark(i); });
+        }
+    }
+    viewMenu_->addSeparator();
+    if (btnCamSave_) {
+        QAction *saveAct = viewMenu_->addAction(tr("保存当前视角…"));
+        connect(saveAct, &QAction::triggered, btnCamSave_, &QToolButton::click);
+    }
+    if (btnCamDel_ && !camBookmarks_.isEmpty()) {
+        QAction *delAct = viewMenu_->addAction(tr("删除选中书签"));
+        connect(delAct, &QAction::triggered, btnCamDel_, &QToolButton::click);
+    }
 }
 
 } // namespace seismic

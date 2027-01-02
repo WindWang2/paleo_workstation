@@ -26,6 +26,7 @@
 #include "workspace/officedocumentview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
+#include "wellcomposite/wellcompositeinspectorwidget.h"
 #include "wellcomposite/derivedsink.h"
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
@@ -33,6 +34,7 @@
 #include "wellsection/fenceview.h"
 #include "crossplot/crossplotview.h"
 #include "pages/datagraphview.h"
+#include "seismic3d/seismic3dinspectorwidget.h"
 #include "seismic3d/seismic3dview.h"
 #include "seismic3d/seismic3dviewpanel.h"
 #include "seismicsection/seismicsectionview.h"
@@ -305,6 +307,8 @@ void wireP5LiveOutlines(ViewOutlineHost *host,
     addChk(tree, PaleoMainWindow::tr("纵测线切片 (IL %1)").arg(p->currentInline()), QStringLiteral("s3d:il"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Inline));
     addChk(tree, PaleoMainWindow::tr("横测线切片 (XL %1)").arg(p->currentCrossline()), QStringLiteral("s3d:xl"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Crossline));
     addChk(tree, PaleoMainWindow::tr("时间切片 (Z %1)").arg(p->currentTimeSample()), QStringLiteral("s3d:z"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Time));
+    addChk(tree, PaleoMainWindow::tr("体渲染堆叠"), QStringLiteral("s3d:stack"), p->isStackModeEnabled());
+    addChk(tree, PaleoMainWindow::tr("视口图饰 (轴标/色标尺)"), QStringLiteral("s3d:hud"), p->isHudVisibleFromHost());
     addChk(tree, PaleoMainWindow::tr("井位标注"), QStringLiteral("s3d:wells"), p->wellLabelsVisible());
     auto *hzGroup = new QTreeWidgetItem(tree, QStringList{PaleoMainWindow::tr("层位面 (%1)").arg(p->horizonNames().size())});
     for (const QString &hz : p->horizonNames()) {
@@ -333,9 +337,12 @@ void wireP5LiveOutlines(ViewOutlineHost *host,
     else if (k == QLatin1String("s3d:il")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Inline, on);
     else if (k == QLatin1String("s3d:xl")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Crossline, on);
     else if (k == QLatin1String("s3d:z")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Time, on);
+    else if (k == QLatin1String("s3d:stack")) p->setStackModeEnabled(on);
+    else if (k == QLatin1String("s3d:hud")) p->setHudVisibleFromHost(on);
     else if (k == QLatin1String("s3d:wells")) p->setWellLabelsVisible(on);
     else if (k.startsWith(QLatin1String("s3d:hz:"))) p->setHorizonVisible(k.mid(7), on);
   });
+  WellComposite::wireWellCompositeLiveOutline(host, docs, ctx);
 }
 
 } // namespace
@@ -737,9 +744,45 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   wireP5LiveOutlines(m_impl->m_viewOutlineHost, m_impl->m_workspaceDocuments, m_impl->m_seismic3dPanel, m_impl->m_wellSectionPanel, this);
   if (m_impl->m_viewOutlineHost)
     m_impl->m_viewOutlineHost->setActiveView(viewTypeId, effectiveLabel, false);
-  if (m_impl->m_inspectorPanel)
+  if (m_impl->m_inspectorPanel) {
     m_impl->m_inspectorPanel->setActiveViewContext(viewTypeId, effectiveLabel, activeInstanceId,
                                            activeChannel, peerCount, m_impl->m_isProjectReadOnly);
+    auto *s3dInsp = m_impl->m_inspectorPanel->findChild<seismic::Seismic3DInspectorWidget *>(
+        QStringLiteral("seismic3dInspectorExtension"));
+    if (!s3dInsp) {
+      s3dInsp = new seismic::Seismic3DInspectorWidget(m_impl->m_inspectorPanel);
+      s3dInsp->setObjectName(QStringLiteral("seismic3dInspectorExtension"));
+      m_impl->m_inspectorPanel->registerViewExtensionWidget(
+          QString::fromLatin1(ViewTypeIds::kSeismic3D), s3dInsp);
+    }
+    seismic::Seismic3DViewPanel *target3d = nullptr;
+    if (auto *v3d = qobject_cast<seismic::Seismic3DView *>(activeView ? activeView->widget() : nullptr))
+      target3d = v3d->panel();
+    else
+      target3d = m_impl->m_seismic3dPanel;
+    s3dInsp->setTargetPanel(target3d);
+    WellComposite::syncWellCompositeInspector(m_impl->m_inspectorPanel, activeView);
+    if (target3d && !target3d->property("paleo.colorCfgWired").toBool()) {
+      target3d->setProperty("paleo.colorCfgWired", true);
+      QPointer<PaleoMainWindow> safeWin(this);
+      QPointer<seismic::Seismic3DViewPanel> safePanel(target3d);
+      QPointer<seismic::Seismic3DInspectorWidget> safeInsp(s3dInsp);
+      connect(target3d, &seismic::Seismic3DViewPanel::colorConfiguratorRequested, this,
+              [safeWin, safePanel, safeInsp] {
+                if (!safeWin || !safePanel)
+                  return;
+                auto *shell = safeWin->workbenchShell();
+                auto *v3d = qobject_cast<seismic::Seismic3DView *>(safePanel->parentWidget());
+                const bool floating = v3d && v3d->isFloating();
+                if (!floating && shell && shell->isInspectorVisible() && safeInsp) {
+                  shell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::PropertiesTab);
+                  safeInsp->setTargetPanel(safePanel);
+                } else {
+                  safePanel->openColorPopover();
+                }
+              });
+    }
+  }
 
   if (m_impl->m_statusController) {
     m_impl->m_statusController->setActiveView(viewTypeId, activeInstanceId, activeChannel);

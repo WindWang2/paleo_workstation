@@ -469,20 +469,6 @@
     "reason": "DESIGN 数据符号例外：矢量符号编辑器的默认颜色，写入 QGIS renderer。"
   },
   {
-    "file": "src/ui/seismic3d/seismic3dcolormap.cpp",
-    "rule": "rgb",
-    "source": "cmap.setStops({stop(0.0f, QColor(10, 10, 30)), stop(0.35f, QColor(183, 28, 28)),",
-    "count": 2,
-    "reason": "DESIGN 数据符号例外：地震振幅/属性色带预设（包含白色中点），主题不得改写数值映射。"
-  },
-  {
-    "file": "src/ui/seismic3d/seismic3dcolormap.cpp",
-    "rule": "rgb",
-    "source": "stop(0.7f, QColor(251, 192, 45)), stop(1.0f, QColor(255, 255, 255))});",
-    "count": 2,
-    "reason": "DESIGN 数据符号例外：地震振幅/属性色带预设（包含白色中点），主题不得改写数值映射。"
-  },
-  {
     "file": "src/ui/seismic3d/seismic3dtf.cpp",
     "rule": "rgb",
     "source": "stop(0.34f, QColor(120, 160, 210), 0.0f),",
@@ -586,13 +572,6 @@
     "source": "return QColor(128, 128, 128);",
     "count": 1,
     "reason": "DESIGN 数据符号例外：透明度色带使用固定灰白棋盘作合成参照，灰色为无停靠点的插值值。"
-  },
-  {
-    "file": "src/ui/seismic3d/seismic3dviewpanel_controls.cpp",
-    "rule": "hex",
-    "source": "lines << QStringLiteral(\"0.00 #1976d2\\n0.50 #ffffff\\n1.00 #dc2626\");",
-    "count": 3,
-    "reason": "DESIGN 数据符号例外：井轨迹配色与色带编辑示例字符串，保存为数据样式。"
   },
   {
     "file": "src/ui/seismic3d/seismic3dviewpanel.cpp",

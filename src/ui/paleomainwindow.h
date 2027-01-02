@@ -206,7 +206,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
                               const QString &titleOverride = {},
                               paleo::docking::DockSide splitSide = paleo::docking::DockSide::Center,
                               const QString &splitAnchorId = {});
-    void openAssetWithView(const QString &assetId, const QString &viewTypeId);
+    Q_INVOKABLE void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     bool openPaleogeographicMapForEditing(const QString &assetId = {});
     void openReferenceOverlayDialog();
     void openSplitMap2DView(const QString &title = {});

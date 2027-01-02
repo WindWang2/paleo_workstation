@@ -1,6 +1,7 @@
 // 层：视图
 // 综合图道·曲线充填与符号（CurveTrack 1-4 根合并 / SymbolTrack）——自 wellcompositetrack.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositetrack.h"
+#include "trackcurves_vista.h"
 #include "depthtools.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/common/curvescale.h"
@@ -150,94 +151,7 @@ QString CurveTrack::trackToolTip(double depth) const
 
 void CurveTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double currentDepth)
 {
-  painter.save();
-  painter.setClipRect(headerRect);
-
-  painter.fillRect(headerRect, PaleoTheme::tokens(PaleoTheme::Theme::Light).surfaceAlt);
-  painter.setPen(PaleoTheme::tokens(PaleoTheme::Theme::Light).border);
-  painter.drawLine(headerRect.topRight(), headerRect.bottomRight());
-  painter.drawLine(headerRect.bottomLeft(), headerRect.bottomRight());
-
-  // 主标题
-  painter.setPen(PaleoTheme::tokens(PaleoTheme::Theme::Light).text);
-  QFont fTitle = painter.font();
-  fTitle.setPointSize(PaleoTheme::tokens().bodyPt);
-  fTitle.setBold(true);
-  painter.setFont(fTitle);
-  painter.drawText(QRectF(headerRect.left() + 2, headerRect.top() + 2, headerRect.width() - 4, 16),
-                   Qt::AlignCenter, title());
-
-  if (m_curves.isEmpty() && !m_windowStatus.isEmpty()) {
-    painter.setPen(PaleoTheme::tokens(PaleoTheme::Theme::Light).textMuted);
-    QFont statusFont = painter.font();
-    statusFont.setPointSize(PaleoTheme::tokens().labelPt);
-    statusFont.setBold(false);
-    painter.setFont(statusFont);
-    const QRectF statusRect = headerRect.adjusted(4, 20, -4, -2);
-    const auto status = painter.fontMetrics().elidedText(m_windowStatus, Qt::ElideRight, statusRect.width());
-    painter.drawText(statusRect, Qt::AlignHCenter | Qt::AlignTop, status);
-  }
-
-  // 绘制 1 至 4 根曲线的标头（色标、刻度范围 [min-max] 及实时光标读数）
-  const int count = m_curves.size();
-  if (count > 0)
-  {
-    const qreal slotH = (headerRect.height() - 20) / static_cast<qreal>(count);
-    QFont fCurve = painter.font();
-    fCurve = PaleoTheme::monoFont(fCurve.pointSize());
-    fCurve.setStyleHint(QFont::TypeWriter);
-    fCurve.setPointSize(PaleoTheme::tokens().labelPt);
-    fCurve.setBold(false);
-    painter.setFont(fCurve);
-
-    for (int i = 0; i < count; ++i)
-    {
-      const auto &c = m_curves.at(i);
-      const qreal ySlot = headerRect.top() + 18 + i * slotH;
-      const QRectF rowRect(headerRect.left() + 3, ySlot, headerRect.width() - 6, slotH);
-
-      // 色标线
-      painter.setPen(QPen(c.color, 2.0, c.penStyle));
-      painter.drawLine(QPointF(rowRect.left() + 2, rowRect.center().y()),
-                       QPointF(rowRect.left() + 16, rowRect.center().y()));
-
-      // 曲线名与量程分列，窄道并排、行高够时上下排，互不重叠。
-      painter.setPen(c.color);
-      const QString nameUnit = c.unit.isEmpty() ? c.name : QStringLiteral("%1(%2)").arg(c.name, c.unit);
-      const auto formatVal = [](float v) {
-        if (!std::isfinite(v)) return QStringLiteral("NaN");
-        if (std::abs(v) >= 10000.0f || (std::abs(v) < 0.01f && v != 0.0f))
-          return QString::number(v, 'g', 3);
-        if (std::abs(v) >= 100.0f)
-          return QString::number(static_cast<int>(std::round(v)));
-        return QString::number(v, 'f', 1);
-      };
-      QString scaleText = QStringLiteral("%1-%2").arg(formatVal(c.minScale), formatVal(c.maxScale));
-      if (currentDepth > 0.0 && !c.isEmpty())
-      {
-        const float val = c.valueAtDepth(static_cast<float>(currentDepth));
-        scaleText = QStringLiteral("%1 [%2]").arg(formatVal(val), scaleText);
-      }
-      const QFontMetrics fm(painter.font());
-      const qreal textLeft = rowRect.left() + 20.0;
-      const qreal textWidth = qMax<qreal>(0.0, rowRect.right() - textLeft);
-      const bool stacked = rowRect.height() >= fm.lineSpacing() * 2.0;
-      const QRectF nameRect = stacked
-          ? QRectF(textLeft, rowRect.top(), textWidth, rowRect.height() * 0.5)
-          : QRectF(textLeft, rowRect.top(), textWidth * 0.5, rowRect.height());
-      const QRectF scaleRect = stacked
-          ? QRectF(textLeft, nameRect.bottom(), textWidth, qMax<qreal>(0.0, rowRect.bottom() - nameRect.bottom()))
-          : QRectF(nameRect.right(), rowRect.top(), textWidth * 0.5, rowRect.height());
-      const int nameBudget = qMax(0, static_cast<int>(nameRect.width()));
-      const int scaleBudget = qMax(0, static_cast<int>(scaleRect.width()));
-      painter.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
-                       fm.elidedText(nameUnit, Qt::ElideRight, nameBudget));
-      painter.drawText(scaleRect, Qt::AlignRight | Qt::AlignVCenter,
-                       fm.elidedText(scaleText, Qt::ElideLeft, scaleBudget));
-    }
-  }
-
-  painter.restore();
+  paintVistaCurveHeader(painter, *this, headerRect, currentDepth, m_windowStatus);
 }
 
 void CurveTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
@@ -252,15 +166,25 @@ void CurveTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
       std::isfinite(topDepth) && std::isfinite(bottomDepth) && bottomDepth >= topDepth)
   {
     const auto &paper = PaleoTheme::tokens(PaleoTheme::Theme::Light);
-    const int divisions = m_gridDensity == 1 ? 2 : (m_gridDensity == 2 ? 4 : 10);
     const bool antialias = painter.testRenderHint(QPainter::Antialiasing);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    for (int div = 1; div < divisions; ++div)
+    const bool useLogGrid = !m_curves.isEmpty() && m_curves.first().isLogarithmic &&
+                            m_curves.first().minScale > 0.0f && m_curves.first().maxScale > 0.0f;
+    if (useLogGrid)
     {
-      const bool minor = m_gridDensity == 3 && div != 5;
-      painter.setPen(QPen(minor ? paper.surfaceAlt : paper.border, 1.0));
-      const qreal x = bodyRect.left() + bodyRect.width() * div / divisions;
-      painter.drawLine(QPointF(x, bodyRect.top()), QPointF(x, bodyRect.bottom()));
+      paintVistaLogGrid(painter, bodyRect, m_curves.first().minScale,
+                        m_curves.first().maxScale, m_gridDensity);
+    }
+    else
+    {
+      const int divisions = m_gridDensity == 1 ? 2 : (m_gridDensity == 2 ? 4 : 10);
+      for (int div = 1; div < divisions; ++div)
+      {
+        const bool minor = m_gridDensity == 3 && div != 5;
+        painter.setPen(QPen(minor ? paper.surfaceAlt : paper.border, 1.0));
+        const qreal x = bodyRect.left() + bodyRect.width() * div / divisions;
+        painter.drawLine(QPointF(x, bodyRect.top()), QPointF(x, bodyRect.bottom()));
+      }
     }
     double majorStep = DepthTools::niceStepFor(pxPerMeter, 36.0);
     if (majorStep * pxPerMeter < 36.0)
@@ -280,6 +204,10 @@ void CurveTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
     }
     painter.setRenderHint(QPainter::Antialiasing, antialias);
   }
+
+  // ResForm Vista 充填层（基线/扩径/气层交会/侵入）绘制在曲线下方
+  if (m_fillMode != CurveFillMode::None && !m_curves.isEmpty())
+    paintVistaCurveFill(painter, *this, bodyRect, topDepth, bottomDepth, pxPerMeter);
 
   // 遍历绘制道内的 1 至 4 根曲线
   for (const auto &c : m_curves)
@@ -316,7 +244,11 @@ void CurveTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
       return begin > 0 ? begin - 1 : 0; // 窗口上缘多取一个样点
     };
 
-    if (c.mode == CurveDisplayMode::Continuous)
+    if (c.mode == CurveDisplayMode::Continuous && m_wrapAround)
+    {
+      paintVistaWrapContinuous(painter, c, bodyRect, topDepth, bottomDepth, pxPerMeter);
+    }
+    else if (c.mode == CurveDisplayMode::Continuous)
     {
       QVector<QPointF> polyPoints;
       polyPoints.reserve(1024);

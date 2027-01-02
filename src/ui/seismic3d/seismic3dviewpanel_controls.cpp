@@ -69,25 +69,28 @@ void Seismic3DViewPanel::buildUi() {
     btnSide_ = createToolBtn(tr("侧视"), tr("切换至侧视视角"));
     btnFit_ = createToolBtn(tr("复位"), tr("居中并重置相机视角"));
 
-    topLay->addWidget(btnIso_);
-    topLay->addWidget(btnTop_);
-    topLay->addWidget(btnFront_);
-    topLay->addWidget(btnSide_);
+    btnFrame_ = createToolBtn(tr("包围盒"), tr("显示/隐藏工区三维包围线框"), true, true);
+    btnInline_ = createToolBtn(tr("IL"), tr("显示/隐藏纵测线 (Inline) 切片"), true, true);
+    btnCrossline_ = createToolBtn(tr("XL"), tr("显示/隐藏横测线 (Crossline) 切片"), true, true);
+    btnTime_ = createToolBtn(tr("Z"), tr("显示/隐藏水平时间 (Time) 切片"), true, true);
+    // 原平铺按钮保留于对象树供 Agent/宿主同步，界面收口进「视角 ▾」与「图层 ▾」。
+    for (QToolButton *hidden : {btnIso_, btnTop_, btnFront_, btnSide_,
+                                btnFrame_, btnInline_, btnCrossline_, btnTime_}) {
+        hidden->setParent(topBar_);
+        hidden->hide();
+    }
+
+    btnViewMenu_ = createToolBtn(tr("视角"), tr("预设视角与已保存相机书签"));
+    btnViewMenu_->setObjectName(QStringLiteral("btn3dViewMenu"));
+    btnViewMenu_->setPopupMode(QToolButton::InstantPopup);
+    viewMenu_ = new QMenu(this);
+    btnViewMenu_->setMenu(viewMenu_);
+    topLay->addWidget(btnViewMenu_);
     topLay->addWidget(btnFit_);
 
     auto *sep = new QFrame(topBar_);
     sep->setFrameShape(QFrame::VLine);
     topLay->addWidget(sep);
-
-    btnFrame_ = createToolBtn(tr("包围盒"), tr("显示/隐藏工区三维包围线框"), true, true);
-    btnInline_ = createToolBtn(tr("IL"), tr("显示/隐藏纵测线 (Inline) 切片"), true, true);
-    btnCrossline_ = createToolBtn(tr("XL"), tr("显示/隐藏横测线 (Crossline) 切片"), true, true);
-    btnTime_ = createToolBtn(tr("Z"), tr("显示/隐藏水平时间 (Time) 切片"), true, true);
-
-    topLay->addWidget(btnFrame_);
-    topLay->addWidget(btnInline_);
-    topLay->addWidget(btnCrossline_);
-    topLay->addWidget(btnTime_);
 
     qualityLabel_ = new QLabel(topBar_);
     qualityLabel_->setObjectName(QStringLiteral("seismic3DLodLabel"));
@@ -181,6 +184,12 @@ void Seismic3DViewPanel::buildUi() {
 
     // D3.x 显示控制行（colormap/透明度/值域/体渲染/截图/帧率/相机书签）
     buildDisplayBar();
+    rebuildViewMenu();
+    rebuildOverlayMenu();
+    syncPayloadChrome();
+    syncHudColorbar();
+    connect(viewport_, &Seismic3DViewportWidget::colorbarDoubleClicked, this,
+            &Seismic3DViewPanel::triggerColorConfigurator);
 
     // D3.2：切片面拖动 → 滑杆（重提取 + 广播 changed 信号联动 2D）
     connect(viewport_, &Seismic3DViewportWidget::sliceDragged, this,
@@ -219,16 +228,26 @@ void Seismic3DViewPanel::buildUi() {
 // ---- D3.x 显示控制行 ----
 // #554：按控件族机械拆分（构建+接线一体，可独立调用；入栏顺序不变）。
 void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
-    auto *bottomBar = new QWidget(this);
-    PaleoTheme::styleSurfaceContainer(bottomBar, PaleoTheme::SurfaceRole::Surface);
-    auto *bottomLay = new QHBoxLayout(bottomBar);
     const auto &t = PaleoTheme::tokens();
-    bottomLay->setContentsMargins(t.spacingSm, 3, t.spacingSm, 3);
+    bottomSliceBar_ = new QWidget(this);
+    bottomSliceBar_->setObjectName(QStringLiteral("seismic3DBottomSliceBar"));
+    bottomSliceBar_->setMinimumWidth(0);
+    bottomSliceBar_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    PaleoTheme::styleSurfaceContainer(bottomSliceBar_, PaleoTheme::SurfaceRole::Surface);
+    auto *outerLay = new QVBoxLayout(bottomSliceBar_);
+    outerLay->setContentsMargins(0, 0, 0, 0);
+    outerLay->setSpacing(0);
+
+    // 标准宽 (>=540px)：单行三轴紧凑滑杆
+    standardSliceRow_ = new QWidget(bottomSliceBar_);
+    standardSliceRow_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto *bottomLay = new QHBoxLayout(standardSliceRow_);
+    bottomLay->setContentsMargins(t.spacingSm, t.spacingXs, t.spacingSm, t.spacingXs);
     bottomLay->setSpacing(t.spacingXs);
 
     const QFont monoFont = PaleoTheme::monoFont();
-    auto makeAxisLabel = [bottomBar](const QString &text, const QString &tip) {
-        auto *lbl = new QLabel(text, bottomBar);
+    auto makeAxisLabel = [](QWidget *parent, const QString &text, const QString &tip) {
+        auto *lbl = new QLabel(text, parent);
         QFont f = lbl->font();
         f.setWeight(QFont::Medium);
         lbl->setFont(f);
@@ -236,60 +255,109 @@ void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
         PaleoTheme::styleTextRole(lbl, PaleoTheme::TextRole::Normal);
         return lbl;
     };
-    auto addSep = [bottomBar, bottomLay]() {
-        auto *sep = new QFrame(bottomBar);
+    auto addSep = [bottomLay](QWidget *parent) {
+        auto *sep = new QFrame(parent);
         sep->setFrameShape(QFrame::VLine);
         bottomLay->addWidget(sep);
     };
 
-    // Inline
-    bottomLay->addWidget(makeAxisLabel(tr("IL:"), tr("纵测线 (Inline) 索引")));
-    inlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    bottomLay->addWidget(makeAxisLabel(standardSliceRow_, tr("IL:"), tr("纵测线 (Inline) 索引")));
+    inlineSlider_ = new QSlider(Qt::Horizontal, standardSliceRow_);
     inlineSlider_->setObjectName(QStringLiteral("inlineSlider"));
     inlineSlider_->setMinimumWidth(48);
-    inlineSpin_ = new QSpinBox(bottomBar);
+    inlineSpin_ = new QSpinBox(standardSliceRow_);
     inlineSpin_->setObjectName(QStringLiteral("inlineSpin"));
     inlineSpin_->setFont(monoFont);
     paleo::ui::fitWidthAtLeast(inlineSpin_, 64);
     bottomLay->addWidget(inlineSlider_, 1);
     bottomLay->addWidget(inlineSpin_);
 
-    addSep();
+    addSep(standardSliceRow_);
 
-    // Crossline
-    bottomLay->addWidget(makeAxisLabel(tr("XL:"), tr("横测线 (Crossline) 索引")));
-    xlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    bottomLay->addWidget(makeAxisLabel(standardSliceRow_, tr("XL:"), tr("横测线 (Crossline) 索引")));
+    xlineSlider_ = new QSlider(Qt::Horizontal, standardSliceRow_);
     xlineSlider_->setObjectName(QStringLiteral("xlineSlider"));
     xlineSlider_->setMinimumWidth(48);
-    xlineSpin_ = new QSpinBox(bottomBar);
+    xlineSpin_ = new QSpinBox(standardSliceRow_);
     xlineSpin_->setObjectName(QStringLiteral("xlineSpin"));
     xlineSpin_->setFont(monoFont);
     paleo::ui::fitWidthAtLeast(xlineSpin_, 64);
     bottomLay->addWidget(xlineSlider_, 1);
     bottomLay->addWidget(xlineSpin_);
 
-    addSep();
+    addSep(standardSliceRow_);
 
-    // Time
-    bottomLay->addWidget(makeAxisLabel(tr("Z:"), tr("水平时间切片采样索引")));
-    timeSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    bottomLay->addWidget(makeAxisLabel(standardSliceRow_, tr("Z:"), tr("水平时间切片采样索引")));
+    timeSlider_ = new QSlider(Qt::Horizontal, standardSliceRow_);
     timeSlider_->setObjectName(QStringLiteral("timeSlider"));
     timeSlider_->setMinimumWidth(48);
-    timeSpin_ = new QSpinBox(bottomBar);
+    timeSpin_ = new QSpinBox(standardSliceRow_);
     timeSpin_->setObjectName(QStringLiteral("timeSpin"));
     timeSpin_->setFont(monoFont);
     paleo::ui::fitWidthAtLeast(timeSpin_, 64);
-    timeMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), bottomBar);
+    timeMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), standardSliceRow_);
     timeMsLabel_->setObjectName(QStringLiteral("timeMsLabel"));
     timeMsLabel_->setFont(monoFont);
     PaleoTheme::styleTextRole(timeMsLabel_, PaleoTheme::TextRole::Muted);
-    timeMsLabel_->setFixedWidth(timeMsLabel_->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + timeMsLabel_->fontMetrics().averageCharWidth()); // #881
+    timeMsLabel_->setFixedWidth(
+        timeMsLabel_->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) +
+        timeMsLabel_->fontMetrics().averageCharWidth());
     bottomLay->addWidget(timeSlider_, 1);
     bottomLay->addWidget(timeSpin_);
     bottomLay->addWidget(timeMsLabel_);
+    outerLay->addWidget(standardSliceRow_);
 
-    // 三列滑块 + 三个数值框的单行底栏同样包进 PaleoToolRow，避免硬撑窗格宽。
-    mainLay->addWidget(new PaleoToolRow(bottomBar, this));
+    // 窄分屏紧凑态 (<540px)：分段轴胶囊 + 单一共享滑杆，零横向滚动条
+    compactSliceRow_ = new QWidget(bottomSliceBar_);
+    compactSliceRow_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    compactSliceRow_->setObjectName(QStringLiteral("compactSliceRow"));
+    auto *cLay = new QHBoxLayout(compactSliceRow_);
+    cLay->setContentsMargins(t.spacingSm, t.spacingXs, t.spacingSm, t.spacingXs);
+    cLay->setSpacing(t.spacingXs);
+    btnCompactIl_ = createToolBtn(QStringLiteral("IL"), tr("切换调整纵测线"), true, true);
+    btnCompactIl_->setObjectName(QStringLiteral("btnCompactAxisIl"));
+    btnCompactXl_ = createToolBtn(QStringLiteral("XL"), tr("切换调整横测线"), true, false);
+    btnCompactXl_->setObjectName(QStringLiteral("btnCompactAxisXl"));
+    btnCompactZ_ = createToolBtn(QStringLiteral("Z"), tr("切换调整时间切片"), true, false);
+    btnCompactZ_->setObjectName(QStringLiteral("btnCompactAxisZ"));
+    cLay->addWidget(btnCompactIl_);
+    cLay->addWidget(btnCompactXl_);
+    cLay->addWidget(btnCompactZ_);
+    compactSlider_ = new QSlider(Qt::Horizontal, compactSliceRow_);
+    compactSlider_->setObjectName(QStringLiteral("compactSliceSlider"));
+    compactSlider_->setMinimumWidth(48);
+    compactSpin_ = new QSpinBox(compactSliceRow_);
+    compactSpin_->setObjectName(QStringLiteral("compactSliceSpin"));
+    compactSpin_->setFont(monoFont);
+    paleo::ui::fitWidthAtLeast(compactSpin_, 60);
+    compactMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), compactSliceRow_);
+    compactMsLabel_->setFont(monoFont);
+    PaleoTheme::styleTextRole(compactMsLabel_, PaleoTheme::TextRole::Muted);
+    compactMsLabel_->setVisible(false);
+    cLay->addWidget(compactSlider_, 1);
+    cLay->addWidget(compactSpin_);
+    cLay->addWidget(compactMsLabel_);
+    compactSliceRow_->setVisible(false);
+    outerLay->addWidget(compactSliceRow_);
+
+    const auto switchCompactAxis = [this](int axis) {
+        compactAxis_ = axis;
+        syncCompactSliceControls();
+    };
+    connect(btnCompactIl_, &QToolButton::clicked, this, [switchCompactAxis] { switchCompactAxis(0); });
+    connect(btnCompactXl_, &QToolButton::clicked, this, [switchCompactAxis] { switchCompactAxis(1); });
+    connect(btnCompactZ_, &QToolButton::clicked, this, [switchCompactAxis] { switchCompactAxis(2); });
+    connect(compactSlider_, &QSlider::valueChanged, this, [this](int val) {
+        QSlider *dst = compactAxis_ == 0 ? inlineSlider_ : (compactAxis_ == 1 ? xlineSlider_ : timeSlider_);
+        if (dst && dst->value() != val)
+            dst->setValue(val);
+    });
+    connect(compactSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
+        if (compactSlider_ && compactSlider_->value() != val)
+            compactSlider_->setValue(val);
+    });
+
+    mainLay->addWidget(bottomSliceBar_);
 }
 
 void Seismic3DViewPanel::ensureMemoryHintBar() {
@@ -320,18 +388,18 @@ void Seismic3DViewPanel::ensureMemoryHintBar() {
 }
 
 void Seismic3DViewPanel::buildDisplayBar() {
-    auto *toolsMenu = new QMenu(this);
-    displayBar_ = new QWidget(toolsMenu);
-    PaleoTheme::styleSurfaceContainer(displayBar_, PaleoTheme::SurfaceRole::Surface);
+    // 隐藏容器持有兼容旧对象的子控件（Agent 桥接与既有对象树断言依赖）
+    displayBar_ = new QWidget(this);
+    displayBar_->hide();
     auto *panelLay = new QVBoxLayout(displayBar_);
     const auto &t = PaleoTheme::tokens();
-    panelLay->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
-    panelLay->setSpacing(t.spacingXs);
+    panelLay->setContentsMargins(0, 0, 0, 0);
+    panelLay->setSpacing(0);
 
-    auto makeRow = [panelLay, &t]() {
+    auto makeRow = [panelLay]() {
         auto *row = new QHBoxLayout();
         row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(t.spacingXs);
+        row->setSpacing(0);
         panelLay->addLayout(row);
         return row;
     };
@@ -346,45 +414,92 @@ void Seismic3DViewPanel::buildDisplayBar() {
     buildSweepControls(sweepLay, displayBar_);      // D7.4 扫掠
     buildViewControls(viewLay, displayBar_);        // D3.10/D3.6/D3.7 帧率/书签/截图
 
-    auto *wa = new QWidgetAction(toolsMenu);
-    wa->setDefaultWidget(displayBar_);
-    toolsMenu->addAction(wa);
-
-    btnToolsMenu_ = createToolBtn(tr("工具"), tr("显示参数、传递函数、体渲染、斜剖面/栅栏、扫掠动画与视角书签"));
+    btnToolsMenu_ = createToolBtn(tr("色彩/振幅"),
+                                  tr("打开 Petrel 风格直方图、色标控制点、不透明度曲线、扫掠与视角书签"));
     btnToolsMenu_->setObjectName(QStringLiteral("btn3dToolsMenu"));
-    btnToolsMenu_->setPopupMode(QToolButton::InstantPopup);
-    btnToolsMenu_->setMenu(toolsMenu);
+    connect(btnToolsMenu_, &QToolButton::clicked, this,
+            &Seismic3DViewPanel::triggerColorConfigurator);
 
-    // 将高频色标、解释层位菜单、截图与「工具 ▾」收口至单行 topBar_
+    btnSectionMenu_ = createToolBtn(tr("剖面"), tr("拾取斜剖面、栅栏剖面或清除任意剖面"));
+    btnSectionMenu_->setObjectName(QStringLiteral("btn3dSectionMenu"));
+    btnSectionMenu_->setPopupMode(QToolButton::InstantPopup);
+    sectionMenu_ = new QMenu(this);
+    QAction *actOblique = sectionMenu_->addAction(tr("斜剖面 (两点)"));
+    actOblique->setCheckable(true);
+    connect(actOblique, &QAction::toggled, btnOblique_, &QToolButton::setChecked);
+    connect(btnOblique_, &QToolButton::toggled, actOblique, &QAction::setChecked);
+    QAction *actFence = sectionMenu_->addAction(tr("栅栏剖面 (多点)"));
+    actFence->setCheckable(true);
+    connect(actFence, &QAction::toggled, btnFence_, &QToolButton::setChecked);
+    connect(btnFence_, &QToolButton::toggled, actFence, &QAction::setChecked);
+    sectionMenu_->addSeparator();
+    QAction *actClearSec = sectionMenu_->addAction(tr("清除任意剖面"));
+    connect(actClearSec, &QAction::triggered, btnSectionClear_, &QToolButton::click);
+    btnSectionMenu_->setMenu(sectionMenu_);
+
+    btnSliceBarToggle_ = createToolBtn(tr("切片栏"), tr("显示/隐藏底部切片步进栏"), true, true);
+    btnSliceBarToggle_->setObjectName(QStringLiteral("btn3dSliceBarToggle"));
+    connect(btnSliceBarToggle_, &QToolButton::toggled, this,
+            &Seismic3DViewPanel::setSliceBarVisibleFromHost);
+
+    btnHudToggle_ = createToolBtn(tr("图饰"), tr("显示/隐藏视口内三维轴标、色标尺与包围盒刻度"), true, true);
+    btnHudToggle_->setObjectName(QStringLiteral("btn3dHudToggle"));
+    connect(btnHudToggle_, &QToolButton::toggled, this,
+            &Seismic3DViewPanel::setHudVisibleFromHost);
+
+    // 单行精简顶栏：[视角 ▾][复位] | [色标带▾][色彩/振幅] | [体渲染][剖面 ▾] | [图层][切片栏][图饰][截图]
     if (auto *topLay = qobject_cast<QHBoxLayout *>(topBar_->layout())) {
         colorLay->removeWidget(cboColorMap_);
+        renderLay->removeWidget(btnStack_);
         renderLay->removeWidget(btnOverlay_);
         viewLay->removeWidget(btnShot_);
-        auto *sep = new QFrame(topBar_);
-        sep->setFrameShape(QFrame::VLine);
-        topLay->addWidget(sep);
+
         cboColorMap_->setParent(topBar_);
-        cboColorMap_->setToolTip(tr("三维切片色标"));
+        cboColorMap_->setToolTip(tr("三维切片色标（Petrel 双极性振幅与属性色带）"));
         topLay->addWidget(cboColorMap_);
+        topLay->addWidget(btnToolsMenu_);
+
+        auto *sep2 = new QFrame(topBar_);
+        sep2->setFrameShape(QFrame::VLine);
+        topLay->addWidget(sep2);
+
+        btnStack_->setParent(topBar_);
+        topLay->addWidget(btnStack_);
+        topLay->addWidget(btnSectionMenu_);
+
+        auto *sep3 = new QFrame(topBar_);
+        sep3->setFrameShape(QFrame::VLine);
+        topLay->addWidget(sep3);
+
         btnOverlay_->setParent(topBar_);
+        btnOverlay_->setText(tr("图层"));
         topLay->addWidget(btnOverlay_);
+        topLay->addWidget(btnSliceBarToggle_);
+        topLay->addWidget(btnHudToggle_);
         btnShot_->setParent(topBar_);
         topLay->addWidget(btnShot_);
-        topLay->addWidget(btnToolsMenu_);
         topLay->addStretch(1);
         topLay->addWidget(qualityLabel_);
     }
+    Q_UNUSED(t);
 }
 
-// D3.5 colormap（默认引擎预烘焙 + 8 预设 + 自定义）+ D3.3 透明度/值域
+// D3.5 colormap（默认 Petrel 深肩红白蓝 + 8 预设 + 渐变预览 Swatch + 自定义）
 void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     cboColorMap_ = new QComboBox(bar);
     cboColorMap_->setObjectName(QStringLiteral("cbo3dColorMap"));
-    cboColorMap_->addItem(tr("默认（引擎）"));
-    cboColorMap_->addItems(Seismic3DColorMap::presetNames());
+    cboColorMap_->setIconSize(QSize(28, 11));
+    const qreal dpr = devicePixelRatioF();
+    const auto rwb = Seismic3DColorMap::preset(QStringLiteral("红白蓝"));
+    cboColorMap_->addItem(Seismic3DColorMap::swatchIcon(rwb, dpr), tr("默认 (Petrel 红白蓝)"));
+    for (const QString &name : Seismic3DColorMap::presetNames()) {
+        cboColorMap_->addItem(Seismic3DColorMap::swatchIcon(Seismic3DColorMap::preset(name), dpr),
+                              name);
+    }
     cboColorMap_->addItem(tr("自定义…"));
+    cboColorMap_->setProperty("paleo.cmapApplied", 0);
     lay->addWidget(cboColorMap_);
-    btnCmapEdit_ = createToolBtn(tr("编辑…"), tr("自定义 colormap 控制点（位置→颜色）"));
+    btnCmapEdit_ = createToolBtn(tr("编辑…"), tr("打开直方图与色标控制点编辑器"));
     lay->addWidget(btnCmapEdit_);
     auto *lblAlpha = new QLabel(tr("透明度:"), bar);
     PaleoTheme::styleMutedCaption(lblAlpha);
@@ -419,55 +534,20 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
         if (idx <= 0) {
             customCmapActive_ = false;
             cboColorMap_->setProperty("paleo.cmapApplied", idx);
-            // 默认：恢复引擎预烘焙 rgba（缓存里保留的原始副本重传）
-            for (int slot = 0; slot < 3; ++slot)
-                if (cachedReady_[static_cast<std::size_t>(slot)])
-                    recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
+            recolorizeAllReadySlices();
+            syncHudColorbar();
+            emit displayConfigChanged();
             return;
         }
         cmap_ = Seismic3DColorMap::preset(cboColorMap_->itemText(idx));
         customCmapActive_ = true;
         cboColorMap_->setProperty("paleo.cmapApplied", idx);
-        for (int slot = 0; slot < 3; ++slot)
-            if (cachedReady_[static_cast<std::size_t>(slot)])
-                recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
+        recolorizeAllReadySlices();
+        syncHudColorbar();
+        emit displayConfigChanged();
     });
     connect(btnCmapEdit_, &QToolButton::clicked, this, [this]() {
-        // QWidgetAction 内按钮不会自动收起父 QMenu；先关闭「工具」弹出面板，
-        // 避免 Qt::Popup 抓取与模态对话框争抢焦点。
-        if (btnToolsMenu_ && btnToolsMenu_->menu())
-            btnToolsMenu_->menu()->close();
-        // 控制点编辑：每行 "位置 颜色(#RRGGBB)"，0=负峰 1=正峰
-        PaleoDialog dlg(this);
-        dlg.setHeaderTitle(tr("自定义 colormap 控制点（位置 0..1，颜色 #RRGGBB）"));
-        auto *edit = new QTextEdit(&dlg);
-        edit->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt));
-        QStringList lines;
-        for (const auto &stop : cmap_.stops())
-            lines << QStringLiteral("%1 %2").arg(stop.pos, 0, 'f', 2)
-                         .arg(QColor(stop.color).name());
-        if (lines.isEmpty())
-            lines << QStringLiteral("0.00 #1976d2\n0.50 #ffffff\n1.00 #dc2626");
-        edit->setPlainText(lines.join(QLatin1Char('\n')));
-        dlg.contentLayout()->addWidget(edit, 1);
-        if (dlg.exec() != QDialog::Accepted)
-            return;
-        QVector<Seismic3DColorStop> stops;
-        const auto rows = edit->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-        for (const QString &row : rows) {
-            const auto parts = row.simplified().split(QRegularExpression(QStringLiteral("[ ,\\t]+")), Qt::SkipEmptyParts);
-            if (parts.size() != 2)
-                continue;
-            bool okP = false;
-            const double pos = parts[0].toDouble(&okP);
-            const QColor c(parts[1]);
-            if (okP && c.isValid() && pos >= 0.0 && pos <= 1.0)
-                stops.push_back({float(pos), c.rgba()});
-        }
-        if (stops.size() >= 2)
-            applyCustomColorStops(stops);
-        else
-            showInlineWarning(tr("自定义色标至少需要两个合法控制点（位置 0..1，颜色 #RRGGBB），画面未改"));
+        triggerColorConfigurator();
     });
     connect(sliderAlpha_, &QSlider::valueChanged, this, [this](int v) {
         setSliceAlpha(v / 100.0f);

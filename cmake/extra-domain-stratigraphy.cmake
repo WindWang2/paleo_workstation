@@ -107,15 +107,21 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/wellcomposite/wellcompositetrack.cpp
   src/ui/wellcomposite/trackcolumns.cpp
   src/ui/wellcomposite/trackcurves.cpp
+  src/ui/wellcomposite/trackcurves_vista.cpp
+  src/ui/wellcomposite/trackvista_interp.cpp
+  src/ui/wellcomposite/trackvista_array.cpp
   src/ui/wellcomposite/trackcompound.cpp
   src/ui/wellcomposite/wellcompositecanvas.cpp
   src/ui/wellcomposite/compositeheader.cpp
   src/ui/wellcomposite/compositebody.cpp
   src/ui/wellcomposite/wellcompositepanel.cpp
   src/ui/wellcomposite/wellcompositeview.cpp
+  src/ui/wellcomposite/wellheaderbanner.cpp
+  src/ui/wellcomposite/wellcompositeinspectorwidget.cpp
   src/ui/wellcomposite/panelsetup.cpp
   src/ui/wellcomposite/paneldata.cpp
   src/ui/wellcomposite/paneltracks.cpp
+  src/ui/wellcomposite/panelvista.cpp
   src/ui/wellcomposite/panelfacieschrome.cpp
   src/ui/wellcomposite/paneldepth.cpp
   src/ui/wellcomposite/paneledit.cpp
@@ -127,6 +133,7 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/wellcomposite/trackops.cpp
   src/ui/wellcomposite/standardcurvetracks.cpp
   src/ui/wellcomposite/defaultlayout.cpp
+  src/ui/wellcomposite/vistatemplates.cpp
   src/ui/wellcomposite/wellcompositestore.cpp
   src/ui/wellcomposite/hiddentrackbar.cpp
   src/ui/wellcomposite/trackconfigdialog.cpp
@@ -152,6 +159,8 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/wellcomposite/editstack.h
   src/ui/wellcomposite/wellcompositepanel.h
   src/ui/wellcomposite/wellcompositeview.h
+  src/ui/wellcomposite/wellheaderbanner.h
+  src/ui/wellcomposite/wellcompositeinspectorwidget.h
   src/ui/wellcomposite/multiwellview.h
   src/ui/wellcomposite/stratassignment.h
   src/ui/wellcomposite/wellcompositecanvas.h

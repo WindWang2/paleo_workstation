@@ -747,7 +747,7 @@ void WorkbenchContextToolbar::clearCachedViewTools(const QString &viewInstanceId
   m_cachedViewTools.erase(it);
   if (w && m_viewToolsStack) {
     m_viewToolsStack->removeWidget(w);
-    w->deleteLater();
+    w->hide(); w->setParent(nullptr); w->deleteLater();
   }
   if (m_viewToolsStack && m_viewToolsStack->count() == 0)
     m_viewToolsStack->setVisible(false);
@@ -971,23 +971,19 @@ bool WorkbenchContextToolbar::isEditToolsVisible() const {
 void WorkbenchContextToolbar::syncEditCapsule() {
   if (!m_editCapsule)
     return;
+  const bool is3dView = m_viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kSeismic3D);
+  m_editCapsule->setVisible(!is3dView);
+  if (is3dView) return;
   if (m_readOnly) {
-    m_editCapsule->setText(tr("只读"));
-    m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
+    m_editCapsule->setText(tr("只读")); m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
     m_editCapsule->setInteractive(false);
     m_editCapsule->setToolTip(tr("工程只读，不能切换编辑状态"));
   } else {
-    // 胶囊点击转发 edit.mode；edit.mode 不可用（未选可编辑图层等）且当前未在编辑时，
-    // 胶囊退化为状态指示：不可点击，提示原因，避免「点了没反应」或显示与实际不符。
+    // 胶囊点击转发 edit.mode；不可用时退化为状态指示，避免「点了没反应」。
     const QAction *mode = m_editModeBtn ? m_editModeBtn->defaultAction() : nullptr;
     const bool canToggle = m_editing || (mode && mode->isEnabled());
-    if (m_editing) {
-      m_editCapsule->setText(tr("编辑中"));
-      m_editCapsule->setKind(ChromeCapsule::Kind::Warning);
-    } else {
-      m_editCapsule->setText(tr("浏览"));
-      m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
-    }
+    m_editCapsule->setText(m_editing ? tr("编辑中") : tr("浏览"));
+    m_editCapsule->setKind(m_editing ? ChromeCapsule::Kind::Warning : ChromeCapsule::Kind::Neutral);
     m_editCapsule->setInteractive(canToggle);
     if (canToggle)
       m_editCapsule->setToolTip(m_editing ? tr("点击退出编辑模式") : tr("点击进入编辑模式"));
@@ -996,5 +992,9 @@ void WorkbenchContextToolbar::syncEditCapsule() {
     else
       m_editCapsule->setToolTip(tr("当前没有可编辑的图层"));
   }
+}
+WorkbenchContextToolbar::~WorkbenchContextToolbar() {
+  for (const auto &w : std::as_const(m_cachedViewTools)) if (w) QObject::disconnect(w, nullptr, this, nullptr);
+  QObject::disconnect(m_trackerActiveConn); QObject::disconnect(m_trackerUnregConn);
 }
 } // namespace paleo::chrome

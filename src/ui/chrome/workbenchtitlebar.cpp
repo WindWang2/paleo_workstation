@@ -296,6 +296,7 @@ void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBr
   if (m_layoutPresets.isEmpty()) {
     const QList<QPair<QString, QString>> defaults = {
         {QStringLiteral("preset.well_seismic_joint"), tr("井震联合解释")},
+        {QStringLiteral("preset.seismic_3d_triple"), tr("三维地震三联解释")},
         {QStringLiteral("preset.paleo_multi_evidence"), tr("古地理多证据编图")},
         {QStringLiteral("preset.crosswell_stratigraphy"), tr("连井地层对比")},
     };

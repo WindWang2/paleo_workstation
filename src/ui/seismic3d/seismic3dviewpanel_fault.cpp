@@ -27,6 +27,7 @@ void Seismic3DViewPanel::showWorldFaultSurface(const FaultSceneMesh &mesh)
     viewport_->camera().SetYaw(yaw);
     viewport_->camera().SetPitch(24.0f);
     viewport_->camera().SetDistance(viewport_->camera().Distance() * 0.72f);
+    syncPayloadChrome();
     viewport_->update();
 }
 

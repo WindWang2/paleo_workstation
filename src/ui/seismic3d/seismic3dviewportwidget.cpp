@@ -6,6 +6,7 @@
 #include <QToolTip>
 
 #include "../paleotheme_tokens.h"
+#include "seismic3dcolormap.h"
 
 #include <algorithm>
 #include <array>
@@ -25,42 +26,16 @@ SgySliceImage bakePropertyRgba(const SgySliceImage &image) {
     const std::size_t n = static_cast<std::size_t>(std::max(0, image.width) * std::max(0, image.height));
     if (image.rgba.size() == n * 4 || image.values.size() != n || n == 0)
         return image;
+    const auto stats = SeismicAmplitudeStats::compute({&image.values}, /*bipolar=*/false);
+    const auto [lo, hi] = stats.rangeForMode(AmplitudeClipMode::P99);
     SgySliceImage baked = image;
-    float lo = 0.0f, hi = 1.0f;
-    bool any = false;
-    for (float v : baked.values) {
-        if (!std::isfinite(v))
-            continue;
-        if (!any) {
-            lo = hi = v;
-            any = true;
-        } else {
-            lo = std::min(lo, v);
-            hi = std::max(hi, v);
-        }
-    }
-    const float span = (hi > lo) ? (hi - lo) : 1.0f;
-    baked.rgba.resize(n * 4);
-    for (std::size_t i = 0; i < n; ++i) {
-        const float v = baked.values[i];
-        unsigned char *px = baked.rgba.data() + i * 4;
-        if (!std::isfinite(v)) {
-            px[0] = px[1] = px[2] = px[3] = 0;
-            continue;
-        }
-        const float t = std::clamp((v - lo) / span, 0.0f, 1.0f);
-        px[0] = static_cast<unsigned char>(40 + t * 200);
-        px[1] = static_cast<unsigned char>(80 + (1.0f - std::fabs(t - 0.5f) * 2.0f) * 80);
-        px[2] = static_cast<unsigned char>(180 - t * 150);
-        px[3] = 255;
-    }
-    if (!any) {
-        baked.valueMin = 0.0f;
-        baked.valueMax = 1.0f;
-    } else if (baked.valueMax <= baked.valueMin) {
-        baked.valueMin = lo;
-        baked.valueMax = hi;
-    }
+    baked.valueMin = stats.minVal;
+    baked.valueMax = stats.maxVal;
+    Seismic3DColorMap::preset(QStringLiteral("彩虹谱"))
+        .colorizeSlicePhysical(baked, lo, hi, 1.0f, false, 0.0f, 1.0f);
+    for (std::size_t i = 0; i < n; ++i)
+        if (!std::isfinite(baked.values[i]))
+            baked.rgba[i * 4 + 3] = 0;
     return baked;
 }
 
@@ -254,7 +229,8 @@ void Seismic3DViewportWidget::paintGL() {
         fpsClock_.restart();
     }
     const bool needFaultOverlay = faultFit_.valid && (faultMesh_.showBoundsBox || faultMesh_.useDepthColormap || !faultMesh_.title.isEmpty());
-    const bool needOverlay = fpsVisible_ || wellLabelsVisible_ || needFaultOverlay;
+    const bool needHud = hudVisible_ || (!volume_ || !volume_->IsLoaded());
+    const bool needOverlay = fpsVisible_ || wellLabelsVisible_ || needFaultOverlay || needHud;
     if (needOverlay) {
         // 标注是屏幕叠加层，不继承地震切片的深度/裁剪状态。
         glDisable(GL_DEPTH_TEST);
@@ -263,6 +239,8 @@ void Seismic3DViewportWidget::paintGL() {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         QPainter p(this);
         p.setFont(PaleoTheme::monoFont(PaleoTheme::tokens().labelPt));
+        if (needHud)
+            renderHudOverlay(&p, view, proj);
         if (needFaultOverlay)
             drawFaultSceneOverlay(&p, rect(), view, proj, faultMesh_, faultFit_);
         if (wellLabelsVisible_ && volume_ && volume_->IsLoaded()) {
@@ -330,6 +308,8 @@ void Seismic3DViewportWidget::setVolume(std::shared_ptr<SgyVolume> volume) {
     activeSectionPath_.clear();
     sectionPickPoints_.clear();
     sectionHoverValid_ = false;
+    hasPropertyContent_ = false;
+    propertyStats_ = {};
     sliceRenderer_.ResetForVolumeChange(); // D.13/D.14：槽位/堆叠层/暂存层按体而异，换体作废
     clearFaultSceneMesh(); // #1630：换体或清空工程时清掉旧三维断层曲面、包围盒与 faultFit_ 投影状态
     initialFitDone_ = false;
@@ -398,7 +378,7 @@ bool Seismic3DViewportWidget::updatePropertySlice(
         return false;
     agentBridge().reportUnsupported(QStringLiteral("property_content"));
     agentBridge().ensurePayload(slot, Seismic3DViewportAgentBridge::PayloadKind::Property);
-    const SgySliceImage baked = bakePropertyRgba(image);
+    const SgySliceImage baked = bakePropertyRgbaForViewport(image, axes);
     {
         PendingPropertySlice rec; // PW-098：上下文重建重放源
         rec.slot = slot; rec.type = type; rec.index = index; rec.axes = axes; rec.image = image;
@@ -435,7 +415,7 @@ bool Seismic3DViewportWidget::updatePropertyStackLayer(
     const SgySliceImage &image) {
     if (layerIdx < 0 || layerIdx >= SeismicSliceRenderer::kMaxStackLayers)
         return false;
-    const SgySliceImage baked = bakePropertyRgba(image);
+    const SgySliceImage baked = bakePropertyRgbaForViewport(image, axes);
     {
         PendingPropertySlice rec; // PW-098
         rec.stack = true; rec.stackLayer = layerIdx; rec.index = kIndex; rec.axes = axes; rec.image = image;
@@ -550,6 +530,8 @@ void Seismic3DViewportWidget::mousePressEvent(QMouseEvent *event) {
         return;
     }
     if (event->button() == Qt::LeftButton && !(event->modifiers() & Qt::ShiftModifier)) {
+        if (tryHandleTriadClick(event->position()))
+            return;
         // 任意位置默认旋转；移动切片必须显式按住 Alt，不抢占剖面上的旋转。
         dragMode_ = DragMode::Rotate;
         if (event->modifiers() & Qt::AltModifier) {
@@ -588,6 +570,7 @@ void Seismic3DViewportWidget::mouseMoveEvent(QMouseEvent *event) {
         return;
     }
     if (dragMode_ == DragMode::None) {
+        updateColorbarHover(event->position());
         // 仅 Alt 手势提示切片移动，普通悬停不再误示为拖面。
         const auto hit = (event->modifiers() & Qt::AltModifier) && !sliceRenderer_.IsStackVisible()
             ? pickSliceAt(event->position()) : SeismicSliceSlot::Line;
@@ -705,12 +688,19 @@ void Seismic3DViewportWidget::keyPressEvent(QKeyEvent *event) {
     event->accept();
 }
 
-void Seismic3DViewportWidget::mouseDoubleClickEvent(QMouseEvent * /*event*/) {
+void Seismic3DViewportWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     // D7.2 拾取模式：双击提交栅栏（次击的重复点已由 mousePress 去重）
     if (sectionPickActive_) {
         if (sectionPickPoints_.size() >= 2) commitSectionPath();
         else notifySectionPickTooShort();
         return;
+    }
+    if (hudVisible_ && (volume_ || hasPropertyContent_) && faultMesh_.positions.empty()) {
+        const bool expanded = width() >= 540 || colorbarHovered_;
+        if (seismic3DColorbarHitRect(rect(), expanded).contains(event->position().toPoint())) {
+            emit colorbarDoubleClicked();
+            return;
+        }
     }
     fitToBounds();
 }

@@ -35,6 +35,7 @@
 #include <QLabel>
 #include <QFrame>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QTimer>
 
 #include "../../qgis/qgisuiutils.h"
@@ -55,6 +56,7 @@ Seismic3DViewPanel::Seismic3DViewPanel(QWidget *parent)
 
 void Seismic3DViewPanel::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    updateBottomSliceBarMode();
     // D3.9：看门狗只在真显示后计时（dock 初始隐藏，GL 要等首个 show 才建）。
     // 每次可见期重置重试预算——藏过再显给满额。
     if (!fallbackActive_ && !viewport_->isGlReady() && glWatchTimer_ &&
@@ -193,6 +195,7 @@ void Seismic3DViewPanel::onInlineSliderChanged(int val) {
         }
     }
     requestSliceUpdate(SeismicSliceSlot::Inline, SgySliceType::Inline, val);
+    syncCompactSliceControls();
     agentBridge().noteRequestedChanged();
     emit inlineChanged(val);
 }
@@ -206,6 +209,7 @@ void Seismic3DViewPanel::onCrosslineSliderChanged(int val) {
         }
     }
     requestSliceUpdate(SeismicSliceSlot::Crossline, SgySliceType::Xline, val);
+    syncCompactSliceControls();
     agentBridge().noteRequestedChanged();
     emit crosslineChanged(val);
 }
@@ -213,6 +217,7 @@ void Seismic3DViewPanel::onCrosslineSliderChanged(int val) {
 void Seismic3DViewPanel::onTimeSliderChanged(int val) {
     updateTimeMsLabel(val);
     requestSliceUpdate(SeismicSliceSlot::Time, SgySliceType::Time, val);
+    syncCompactSliceControls();
     agentBridge().noteRequestedChanged();
     emit timeChanged(val);
 }
@@ -287,13 +292,12 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                 guard->slotCoarse_[si] = provisional || lodAtDispatch != 0; // A2：粗层产物标记（精化需重取）
                 guard->agentBridge().noteCacheAdopted(si, index, lodAtDispatch,
                                                       provisional || lodAtDispatch != 0);
+                guard->updateVolumeStatsFromCachedSlices(int(si));
                 if (guard->tfActive_) {
-                    // D7.1：TF 模式直传 values（渲染器 LUT 取色），CPU 零重烘焙
                     guard->viewport_->updateSlice(slot, type, index, *image);
-                } else if (guard->customCmapActive_)
+                } else {
                     guard->recolorizeSlice(slot);
-                else
-                    guard->viewport_->updateSlice(slot, type, index, *image);
+                }
                 if (guard->fallbackActive_ && guard->fallback_) {
                     const QImage qimg(reinterpret_cast<const uchar *>(image->rgba.data()),
                                       image->width, image->height,
@@ -350,12 +354,11 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
             cachedReady_[si] = true;
             slotCoarse_[si] = false;
             agentBridge().noteCacheAdopted(int(si), index, activeLod_, vol->IsRuleBased());
+            updateVolumeStatsFromCachedSlices(int(si));
             if (tfActive_)
-                viewport_->updateSlice(slot, type, index, image); // D7.1 值直传
-            else if (customCmapActive_)
-                recolorizeSlice(slot);
-            else
                 viewport_->updateSlice(slot, type, index, image);
+            else
+                recolorizeSlice(slot);
             if (fallbackActive_ && fallback_) {
                 const QImage qimg(reinterpret_cast<const uchar *>(image.rgba.data()),
                                   image.width, image.height,
@@ -393,20 +396,21 @@ bool Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
         return viewport_->updateSlice(slot, type0, cachedIndex_[si], cachedSlices_[si]);
     }
     SgySliceImage img = cachedSlices_[si]; // values 保真副本
-    if (!tfActive_ && customCmapActive_) {
-        cmap_.colorizeSlice(img, 1.0f, 1.45f);
-        // D3.3 值域裁剪：|v|/absMax 带外 → alpha 0（着色器 discard）
-        if (rangeMinFrac_ > 0.0f || rangeMaxFrac_ < 1.0f) {
-            const float absMax = std::max(std::abs(img.valueMin), std::abs(img.valueMax));
-            if (absMax > 1e-8f) {
-                for (std::size_t i = 0; i < img.values.size(); ++i) {
-                    const float v = img.values[i];
-                    const float a = std::abs(v) / absMax;
-                    if (!std::isfinite(v) || a < rangeMinFrac_ || a > rangeMaxFrac_)
-                        img.rgba[i * 4 + 3] = 0; // 带外透明（着色器 discard）
-                }
-            }
+    if (!tfActive_) {
+        const Seismic3DColorMap activeMap = effectiveColorMap();
+        float cMin = clipMin_;
+        float cMax = clipMax_;
+        if (clipMode_ == AmplitudeClipMode::PerSliceMax) {
+            const float absMax = std::max({std::abs(img.valueMin), std::abs(img.valueMax), 1e-8f});
+            cMin = -absMax;
+            cMax = absMax;
+        } else if (!volumeStats_.valid) {
+            const float absMax = std::max({std::abs(img.valueMin), std::abs(img.valueMax), 1e-8f});
+            cMin = -absMax;
+            cMax = absMax;
         }
+        activeMap.colorizeSlicePhysical(img, cMin, cMax, gain_, polarityFlipped_,
+                                        rangeMinFrac_, rangeMaxFrac_);
     }
     if (fallbackActive_ && fallback_) {
         const QImage qimg(reinterpret_cast<const uchar *>(img.rgba.data()),
@@ -427,9 +431,17 @@ void Seismic3DViewPanel::setColorMap(const Seismic3DColorMap &cmap) {
     agentBridge().noteUserField(QStringLiteral("color"));
     cmap_ = cmap;
     customCmapActive_ = true;
-    for (int slot = 0; slot < 3; ++slot)
-        if (cachedReady_[static_cast<std::size_t>(slot)])
-            recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
+    if (cboColorMap_) {
+        const QSignalBlocker block(cboColorMap_);
+        int idx = cboColorMap_->findText(cmap.name());
+        if (idx < 0)
+            idx = 0;
+        cboColorMap_->setCurrentIndex(idx);
+        cboColorMap_->setProperty("paleo.cmapApplied", idx);
+    }
+    recolorizeAllReadySlices();
+    syncHudColorbar();
+    emit displayConfigChanged();
 }
 
 void Seismic3DViewPanel::setSliceAlpha(float alpha) {
@@ -472,25 +484,20 @@ bool Seismic3DViewPanel::applyTransferFunction() {
     // 与 btnTfEdit_ 入口同守卫：回落「均匀半透明」预设。
     if (tfActive_ && !tf_.isValid())
         tf_ = Seismic3DTransferFunction::preset(QStringLiteral("均匀半透明"));
+    viewport_->setAmplitudeWindow(clipMin_, clipMax_, gain_, polarityFlipped_,
+                                  clipMode_ != AmplitudeClipMode::PerSliceMax && volumeStats_.valid);
     bool ok = viewport_->setTransferFunction(tf_.buildLutRgba(), tfActive_);
     for (int slot = 0; slot < 3; ++slot) {
         if (!cachedReady_[static_cast<std::size_t>(slot)])
             continue;
         const SeismicSliceSlot s = static_cast<SeismicSliceSlot>(slot);
         if (tfActive_) {
-            // 值纹理直传（渲染器按 LUT 取色）
             const SgySliceType type = slot == 0 ? SgySliceType::Inline
                                   : (slot == 1 ? SgySliceType::Xline : SgySliceType::Time);
             ok = viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
                                         cachedSlices_[static_cast<std::size_t>(slot)]) && ok;
-        } else if (customCmapActive_) {
-            ok = recolorizeSlice(s) && ok;
         } else {
-            // 引擎预烘焙 rgba 副本仍在缓存里
-            const SgySliceType type = slot == 0 ? SgySliceType::Inline
-                                  : (slot == 1 ? SgySliceType::Xline : SgySliceType::Time);
-            ok = viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
-                                        cachedSlices_[static_cast<std::size_t>(slot)]) && ok;
+            ok = recolorizeSlice(s) && ok;
         }
     }
     for (int layer = 0; layer < SeismicSliceRenderer::kMaxStackLayers; ++layer) {
@@ -501,6 +508,8 @@ bool Seismic3DViewPanel::applyTransferFunction() {
     }
     if (cachedLineReady_ && cachedLinePath_.size() >= 2)
         ok = viewport_->updateLineSlice(cachedLinePath_, cachedLineImage_) && ok; // D7.2 重喂
+    syncHudColorbar();
+    emit displayConfigChanged();
     return ok;
 }
 
@@ -833,9 +842,23 @@ void Seismic3DViewPanel::saveCameraBookmark(const QString &name) {
     bm.name = name;
     bm.state = viewport_->camera().state();
     camBookmarks_.append(bm);
-    cboCamBookmark_->addItem(name);
+    if (cboCamBookmark_)
+        cboCamBookmark_->addItem(name);
+    rebuildViewMenu();
     // QSettings 持久化（全局列表——相机视角跨工区可复用）
     persistCameraBookmarks();
+    emit displayConfigChanged();
+}
+
+void Seismic3DViewPanel::removeCameraBookmark(int index) {
+    if (index < 0 || index >= camBookmarks_.size())
+        return;
+    camBookmarks_.removeAt(index);
+    if (cboCamBookmark_ && index < cboCamBookmark_->count())
+        cboCamBookmark_->removeItem(index);
+    rebuildViewMenu();
+    persistCameraBookmarks();
+    emit displayConfigChanged();
 }
 
 void Seismic3DViewPanel::applyCameraBookmark(int index) {

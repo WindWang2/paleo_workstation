@@ -265,7 +265,7 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))
     prepareMappingReferenceDock();
   paleo::mainwindow_internal::applyPageDockPolicy(
-      pageId, {m_impl->m_leftDock, m_impl->m_dataListDock, m_impl->m_wellSectionDock,
+      pageId, {m_impl->m_leftDock, m_impl->m_dataListDock, nullptr,
                m_impl->m_previewMaximized, m_impl->m_rightDock, m_impl->m_inspectorDock}, this);
 
   if (pageId == QLatin1String("correlation"))

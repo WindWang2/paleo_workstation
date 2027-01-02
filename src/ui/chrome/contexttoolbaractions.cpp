@@ -120,10 +120,10 @@ void PaleoMainWindow::setupContextToolbar(DataPage *data, PredictPage *predict,
   };
 
   QAction *wellSectionAct = nullptr;
-  if (m_impl->m_wellSectionDock)
+  if (m_impl->m_wellSectionPanel)
     wellSectionAct = commandAction(placed("view.wellSection"), "view.wellSection",
                                    [this](const QVariantMap &) {
-      WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
+      if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
     });
   (void)bottomAction(findChild<QWidget *>(QStringLiteral("attributeTablePanel")),
                      "view.attributeTable", [this] {
@@ -237,7 +237,7 @@ void PaleoMainWindow::bindSeismicViewCommands()
   });
   bindCommand(QStringLiteral("view.seismic2d"), [this](const QVariantMap &) {
     syncSeismicVolumeToDocks(true);
-    WorkspaceDockDocuments::open(this, m_impl->m_seismicSectionDock);
+    if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismicSectionDock"));
   });
 }
 

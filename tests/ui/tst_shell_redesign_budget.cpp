@@ -35,7 +35,6 @@
 #include "ui/wellcomposite/wellcompositepanel.h"
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/wellsectionview.h"
-#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/datatableview.h"
 #include "ui/workspace/imagerefview.h"
 #include "ui/workspace/map2dview.h"

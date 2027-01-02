@@ -35,7 +35,7 @@ struct WellCompositeViewHooks {
   std::function<void(class WellCompositeView *)> onViewCreated;
 };
 
-// 多实例单井综合柱状图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
+// 多实例单井综合柱状图视图（实现 IPaleoView，可嵌入原生 DockHost 分屏与主标签页）。
 // 直接复用既有 WellCompositePanel，提供深度读数广播、只读/编辑会话适配与联动频道接入。
 class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeView final
     : public QWidget,

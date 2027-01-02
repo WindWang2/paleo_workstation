@@ -9,6 +9,7 @@
 #include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 
+#include "faults/faultmanagerpanel.h"
 #include "notifications/paleonotify.h"
 #include "pages/mappingworkbenchpage.h"
 #include "seismicsection/seismicsectiondockwidget.h"
@@ -17,9 +18,10 @@
 #include "services/workspace/viewdescriptor.h"
 #include "workflow/seismicsectionobjectcontroller.h"
 #include "wellcomposite/wellcompositepanel.h"
+#include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
+#include "seismic3d/seismic3dview.h"
 #include "workbench/clusterpatchinspector.h"
-#include "workspace/compositeviewtab.h"
 #include "workspacedockdocuments.h"
 
 #include <QCoreApplication>
@@ -120,14 +122,6 @@ bool PaleoMainWindow::resolveCompositePaneClose(const QString & /*paneId*/, QWid
   return true;
 }
 
-bool PaleoMainWindow::resolveCompositeTabClose(const QString &docId) {
-  const QString prefix = QStringLiteral("composite:");
-  if (!docId.startsWith(prefix) || !m_impl->m_workspaceDocuments)
-    return true;
-  auto *tab = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->documentContent(docId));
-  return !tab || tab->canCloseAllPanes();
-}
-
 bool PaleoMainWindow::canRestoreSeismicSectionTab(const QString &sectionId) const {
   const QString sid = sectionId.trimmed();
   if (sid.isEmpty() || !m_impl->m_viewRegistry ||
@@ -160,13 +154,21 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
   };
   const auto panelDocumentFor = [this](const QString &id) -> QPair<QWidget *, QString> {
     if (id == QLatin1String("seismic3dDock"))
-      return {findChild<QWidget *>(QStringLiteral("seismic3dPanel")), tr("三维地震视口 (3D)")};
+      return {m_impl->m_seismic3dView ? static_cast<QWidget *>(m_impl->m_seismic3dView) : findChild<QWidget *>(QStringLiteral("seismic3dPanel")), tr("三维地震视口 (3D)")};
+    if (id == QLatin1String("wellSectionDock"))
+      return {m_impl->m_wellSectionView ? static_cast<QWidget *>(m_impl->m_wellSectionView) : static_cast<QWidget *>(m_impl->m_wellSectionPanel), tr("连井剖面")};
+    if (id == QLatin1String("seismicSectionDock"))
+      return {m_impl->m_seismicSectionDock ? m_impl->m_seismicSectionDock->contentWidget() : nullptr, tr("地震剖面 / 井震综合")};
     if (id == QLatin1String("mapBookDock"))
       return {findChild<QWidget *>(QStringLiteral("mapBookPanel")), tr("地图册")};
     if (id == QLatin1String("faciesMappingDock"))
       return {findChild<QWidget *>(QStringLiteral("faciesMappingPanel")), tr("相图合成")};
     if (id == QLatin1String("propertyModelDock"))
       return {findChild<QWidget *>(QStringLiteral("propertyModelPanel")), tr("属性建模")};
+    if (id == QLatin1String("faultPanelDock"))
+      return {m_impl->m_faultPanel, tr("断层解释")};
+    if (id == QLatin1String("errorHistoryDock"))
+      return {m_impl->m_errorHistoryPanel.data(), tr("错误历史")};
     return {nullptr, {}};
   };
   const auto canOpen0 = host.canOpenDocument;
@@ -181,15 +183,28 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
   };
   host.openDocument = [this, isSeismicDoc, panelDocumentFor, open0](const QString &id) {
     const auto panelDoc = panelDocumentFor(id);
-    if (panelDoc.first != nullptr && m_impl->m_workspaceDocuments)
-      return m_impl->m_workspaceDocuments->adoptDocument(id, panelDoc.first, panelDoc.second, false);
+    if (panelDoc.first != nullptr && m_impl->m_workspaceDocuments) {
+      const bool ok = m_impl->m_workspaceDocuments->adoptDocument(id, panelDoc.first, panelDoc.second, false);
+      if (ok) {
+        if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(panelDoc.first))
+          m_impl->m_workspaceDocuments->setDocumentViewType(id, view->viewTypeId());
+        if (m_impl->m_workbenchShell) {
+          paleo::workspace_shell::hideEmbeddedViewChrome(panelDoc.first);
+          if (auto *dock = m_impl->m_seismicSectionDock; dock && panelDoc.first == dock->contentWidget())
+            dock->setEmbeddedStatusBarVisible(false);
+        }
+      }
+      return ok;
+    }
     if (isSeismicDoc(id))
       return openSeismicSectionTabDocument(id);
     return open0 ? open0(id) : false;
   };
   host.mayClose = [this, close0](const QString &id) {
-    if (id.startsWith(QLatin1String("composite:")))
-      return resolveCompositeTabClose(id);
-    return close0 ? close0(id) : true;
+    if (close0 && !close0(id))
+      return false;
+    if (!id.startsWith(QLatin1String("well_section:")) && m_impl->m_workspaceDocuments)
+      return resolveCompositePaneClose(id, m_impl->m_workspaceDocuments->documentContent(id));
+    return true;
   };
 }

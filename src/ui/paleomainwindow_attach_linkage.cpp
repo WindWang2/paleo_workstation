@@ -18,7 +18,6 @@
 #include "pages/datapage.h"
 #include "pages/datalist.h"
 #include "ui/host/ipaleoview.h"
-#include "workspace/compositeviewtab.h"
 #include "workspace/map2dview.h"
 #include "workspace/mapcanvaslinkageadapter.h"
 #include "workspacedockdocuments.h"
@@ -97,8 +96,6 @@ void PaleoMainWindow::attachDataListLinkage(DataPage *dataPage)
     }
     if (!m_impl->m_workspaceDocuments) return;
     QWidget *content = m_impl->m_workspaceDocuments->documentContent(targetDocId);
-    if (auto *comp = qobject_cast<CompositeViewTab *>(content))
-      content = comp->paneContent(comp->focusedPaneId());
     if (auto *view = dynamic_cast<IPaleoView *>(content)) {
       const auto r = view->addOverlayItem(item);
       if (!r && !r.message().isEmpty()) {
@@ -116,7 +113,6 @@ void PaleoMainWindow::attachDataListLinkage(DataPage *dataPage)
       if (modelWellId > 0) {
         if (auto *dl = findChild<DataListPanel *>()) dl->notifyModelWellChartRequested(modelWellId, wellName);
       } else if (m_impl->m_previewTabs && !entityId.isEmpty()) {
-        showPage(QStringLiteral("data"));
         m_impl->m_previewTabs->openAsset(entityId);
       }
     } else if (mode == QLatin1String("map_locate")) {
@@ -124,7 +120,7 @@ void PaleoMainWindow::attachDataListLinkage(DataPage *dataPage)
         m_impl->m_selection->setSelection({entityId}, QStringLiteral("tree"));
       showPage(QStringLiteral("compose"));
     } else if (mode == QLatin1String("well_section")) {
-      if (m_impl->m_wellSectionDock) WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
+      if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
     } else if (mode == QLatin1String("correlation")) {
       if (!entityId.isEmpty() && m_impl->m_selection)
         m_impl->m_selection->setSelection({entityId}, QStringLiteral("tree"));

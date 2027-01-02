@@ -26,7 +26,7 @@ struct Seismic3DViewHooks {
   std::function<void(class Seismic3DView *)> onViewCreated;
 };
 
-// 多实例三维地震视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
+// 多实例三维地震视图（实现 IPaleoView，可嵌入原生 DockHost 分屏与主标签页）。
 // 直接复用既有 Seismic3DViewPanel，提供 IL/XL/Z 读数广播、联动频道注册及状态持久化。
 class PALEO_DOMAIN_UI_SEISMIC_EXPORT Seismic3DView final
     : public QWidget,

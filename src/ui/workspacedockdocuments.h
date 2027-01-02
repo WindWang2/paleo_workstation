@@ -191,6 +191,7 @@ private:
     bool dirty = false;
     bool readOnly = false;
     bool inDockHost = false;
+    QPointer<QWidget> homeParent;
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;

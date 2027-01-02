@@ -80,7 +80,7 @@ void PaleoMainWindow::wireErrorHubStatus()
 
 QAction *PaleoMainWindow::errorHistoryAction() const
 {
-  return m_impl->m_errorHistoryPanelDock ? m_impl->m_errorHistoryPanelDock->toggleViewAction() : nullptr;
+  return nullptr; // 错误历史不再是 QDockWidget，入口统一走命令 view.errorHistory
 }
 
 // 方向64：错误呈现接线。幂等（已接则忽略）。
@@ -97,13 +97,8 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
     return;
   }
   auto *panel = new ErrorHistoryPanel(hub, this);
-  m_impl->m_errorHistoryPanelDock = new PaleoDockWidget(tr("错误历史"), this);
-  m_impl->m_errorHistoryPanelDock->setObjectName(QStringLiteral("errorHistoryDock"));
-  m_impl->m_errorHistoryPanelDock->setWidget(panel);
-  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_errorHistoryPanelDock);
-  m_impl->m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
-  if (m_impl->m_workspaceDocuments)
-    m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_errorHistoryPanelDock);
+  panel->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
+  m_impl->m_errorHistoryPanel = panel;
 }
 
 void PaleoMainWindow::showErrorHistory()
@@ -118,13 +113,12 @@ void PaleoMainWindow::showErrorHistory()
       return;
     }
   }
-  if (!m_impl->m_errorHistoryPanelDock)
+  if (!m_impl->m_errorHistoryPanel)
     return;
-  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode()) {
-    WorkspaceDockDocuments::open(this, m_impl->m_errorHistoryPanelDock);
+  if (m_impl->m_workspaceDocuments &&
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("errorHistoryDock")))
     return;
-  }
-  m_impl->m_errorHistoryPanelDock->show();
-  m_impl->m_errorHistoryPanelDock->raise();
-  m_impl->m_errorHistoryPanelDock->activateWindow();
+  m_impl->m_errorHistoryPanel->show();
+  m_impl->m_errorHistoryPanel->raise();
+  m_impl->m_errorHistoryPanel->activateWindow();
 }

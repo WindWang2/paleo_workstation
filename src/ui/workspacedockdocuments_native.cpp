@@ -276,6 +276,7 @@ bool WorkspaceDockDocuments::nativeAdoptDocument(const QString &name, QWidget *c
   nextGeneration(content);
   Document document;
   document.content = content;
+  document.homeParent = (!owned && content->parentWidget() != m_dockHost) ? content->parentWidget() : nullptr;
   document.lastFocus = content->focusWidget();
   document.owned = owned;
   document.baseTitle = title.isEmpty() ? name : title;
@@ -419,7 +420,7 @@ bool WorkspaceDockDocuments::nativeCloseDocument(const QString &name, bool askHo
   if (!document.dock) {
     if (document.content) {
       if (document.owned) { document.content->setParent(nullptr); document.content->deleteLater(); }
-      else { document.content->setParent(nullptr); document.content->hide(); }
+      else { document.content->setParent(document.homeParent ? document.homeParent.data() : nullptr); document.content->hide(); }
     }
   } else {
     document.dock->setProperty("workspaceCentralDocument", false);
@@ -457,7 +458,7 @@ void WorkspaceDockDocuments::nativeCloseAll()
     if (!doc.dock) {
       if (doc.content) {
         if (doc.owned) { doc.content->setParent(nullptr); doc.content->deleteLater(); }
-        else { doc.content->setParent(nullptr); doc.content->hide(); }
+        else { doc.content->setParent(doc.homeParent ? doc.homeParent.data() : nullptr); doc.content->hide(); }
       }
     } else {
       doc.dock->setProperty("workspaceCentralDocument", false);

@@ -28,7 +28,6 @@
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
 #include "pages/datalist.h"
-#include "workspace/compositeviewtab.h"
 #include "workspace/map2dview.h"
 #include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
@@ -153,12 +152,12 @@ void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *
   syncStandaloneFenceFootprint(win->linkageHub(), fence);
 }
 
-void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win, PaleoDockWidget *dock,
+void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win, QWidget *hostView,
                                            WellSectionPanel *panel, WellSectionMapBand *band,
                                            const std::function<void()> &refreshDataTreeAndFootprints,
                                            WorkspaceDockDocuments *docs)
 {
-  if (!win || !dock) return;
+  if (!win || !hostView) return;
   const QPointer<WellSectionPanel> safePanel(panel);
   const QPointer<WellSectionMapBand> safeBand(band);
   const auto clearDockFootprint = [win, safeBand] {
@@ -167,16 +166,9 @@ void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win, PaleoDockWidget
     if (safeBand)
       safeBand->setSectionPath({});
   };
-  QObject::connect(dock, &QDockWidget::visibilityChanged, win,
-                   [win, safePanel, safeBand, clearDockFootprint, refreshDataTreeAndFootprints](bool visible) {
-                     if (visible) syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
-                     else clearDockFootprint();
-                     if (refreshDataTreeAndFootprints)
-                       refreshDataTreeAndFootprints();
-                   });
-  QObject::connect(dock, &QObject::destroyed, win, clearDockFootprint);
+  QObject::connect(hostView, &QObject::destroyed, win, clearDockFootprint);
   if (!docs) return;
-  // 原生 DockHost 中原 dock 始终隐藏：活动足迹随文档打开/激活发布，随文档关闭清除。
+  // 原生 DockHost 中活动足迹随文档打开/激活发布，随文档关闭清除。
   const auto published = std::make_shared<bool>(false);
   const auto syncNative = [win, docs, safePanel, safeBand, published, refreshDataTreeAndFootprints](bool activated) {
     if (!docs->isNativeDockMode() || !docs->isDocumentOpen(QStringLiteral("wellSectionDock"))) return;
@@ -535,7 +527,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     if (band)
       band->flashWell(id);
   });
-  wireWellSectionDockFootprintLifecycle(this, m_impl->m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); }, m_impl->m_workspaceDocuments);
+  wireWellSectionDockFootprintLifecycle(this, m_impl->m_wellSectionView, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); }, m_impl->m_workspaceDocuments);
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,
@@ -736,7 +728,6 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
   if (!m_impl->m_workspaceDocuments)
     return true;
   const QString wsPrefix = QStringLiteral("well_section:");
-  const QString compPrefix = QStringLiteral("composite:");
   auto resolveView = [&](WellSectionView *view, const QString &docId, const QString &fallbackSid) {
     if (!view || !view->isDirty())
       return true;
@@ -759,17 +750,10 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
   };
   for (const QString &docId : m_impl->m_workspaceDocuments->documentNames()) {
     QWidget *content = m_impl->m_workspaceDocuments->documentContent(docId);
-    if (docId.startsWith(wsPrefix)) {
-      if (!resolveView(qobject_cast<WellSectionView *>(content), docId, docId.mid(wsPrefix.size())))
+    if (auto *wsView = qobject_cast<WellSectionView *>(content)) {
+      const QString fallback = docId.startsWith(wsPrefix) ? docId.mid(wsPrefix.size()) : QString();
+      if (!resolveView(wsView, docId, fallback))
         return false;
-    } else if (docId.startsWith(compPrefix)) {
-      if (auto *tab = qobject_cast<CompositeViewTab *>(content)) {
-        for (const QString &paneId : tab->currentLayout().leafInstanceIds()) {
-          auto *wsView = qobject_cast<WellSectionView *>(tab->paneContent(paneId));
-          if (!resolveView(wsView, QString(), QString()))
-            return false;
-        }
-      }
     }
   }
   return true;
@@ -780,21 +764,11 @@ void PaleoMainWindow::applyWellSectionEditDiscards()
   m_impl->m_wellSectionEditsDirty = false;
   if (!m_impl->m_workspaceDocuments)
     return;
-  const QString wsPrefix = QStringLiteral("well_section:");
-  const QString compPrefix = QStringLiteral("composite:");
   for (const QString &docId : m_impl->m_workspaceDocuments->documentNames()) {
     QWidget *content = m_impl->m_workspaceDocuments->documentContent(docId);
-    if (docId.startsWith(wsPrefix)) {
-      if (auto *v = qobject_cast<WellSectionView *>(content))
-        v->setEditsDirty(false);
+    if (auto *v = qobject_cast<WellSectionView *>(content)) {
+      v->setEditsDirty(false);
       m_impl->m_workspaceDocuments->setDocumentDirty(docId, false);
-    } else if (docId.startsWith(compPrefix)) {
-      if (auto *tab = qobject_cast<CompositeViewTab *>(content)) {
-        for (const QString &paneId : tab->currentLayout().leafInstanceIds()) {
-          if (auto *v = qobject_cast<WellSectionView *>(tab->paneContent(paneId)))
-            v->setEditsDirty(false);
-        }
-      }
     }
   }
 }
@@ -808,8 +782,7 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
   QSet<QString> openSectionIds;
   for (WellSectionView *v : findChildren<WellSectionView *>())
     if (v && !v->boundSectionId().isEmpty()) openSectionIds.insert(v->boundSectionId());
-  if ((m_impl->m_wellSectionDock && m_impl->m_wellSectionDock->isVisible()) ||
-      (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock"))))
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock")))
     openSectionIds.insert(QStringLiteral("default"));
 
   auto *hub = linkageHub();
@@ -983,7 +956,6 @@ void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
             [this] { m_impl->m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
   }
   if (m_impl->m_workspaceDocuments) {
-    if (m_impl->m_wellSectionDock) m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_wellSectionDock);
     connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, [this](const QString &) { syncWellSectionViewVisualStates(); });
     connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
       if (docId == QLatin1String("wellSectionDock") || docId.startsWith(QLatin1String("well_section:"))) {

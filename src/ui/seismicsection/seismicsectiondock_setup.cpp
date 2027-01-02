@@ -154,7 +154,7 @@ void insertDisplayOptions(QWidget *parent, QWidget *bar) {
 } // namespace
 
 void SeismicSectionDockWidget::setupUi() {
-    auto *container = new QWidget(this);
+    QWidget *container = createWorkbenchContentWidget();
     auto *mainLay = new QVBoxLayout(container);
     mainLay->setContentsMargins(0, 0, 0, 0);
     mainLay->setSpacing(0);
@@ -382,7 +382,7 @@ void SeismicSectionDockWidget::setupUi() {
     // ==========================================
     // 3. Bottom Status Bar (Monospace Readout)
     // ==========================================
-    auto *statusBar = new QWidget(container);
+    auto *statusBar = m_statusBarRow = new QWidget(container);
     statusBar->setMinimumHeight(24);
     PaleoTheme::styleSurfaceContainer(statusBar, PaleoTheme::SurfaceRole::SurfaceAlt);
     auto *statusLay = new QHBoxLayout(statusBar);

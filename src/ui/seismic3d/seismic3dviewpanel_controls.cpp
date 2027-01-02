@@ -508,6 +508,7 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
     lay->addWidget(btnSectionClear_);
     // D7.3 解释 overlay：层位面/井轨迹/井名标注 checkable 菜单
     btnOverlay_ = createToolBtn(tr("解释"), tr("层位面/井轨迹/井名标注的 3D 叠显与显隐"));
+    btnOverlay_->setObjectName(QStringLiteral("btn3dOverlayMenu"));
     overlayMenu_ = new QMenu(this);
     btnOverlay_->setPopupMode(QToolButton::InstantPopup);
     btnOverlay_->setMenu(overlayMenu_);
@@ -687,6 +688,7 @@ void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
     lay->addWidget(btnCamSave_);
     lay->addWidget(btnCamDel_);
     btnShot_ = createToolBtn(tr("截图"), tr("导出当前三维视口为 PNG"));
+    btnShot_->setObjectName(QStringLiteral("btn3dScreenshot"));
     lay->addWidget(btnShot_);
     connect(chkFps_, &QCheckBox::toggled, viewport_, &Seismic3DViewportWidget::setFpsVisible);
     connect(btnShot_, &QToolButton::clicked, this, [this]() {

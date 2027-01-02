@@ -53,6 +53,7 @@ class PaleoLayoutDesignerShell;
 class PaleoUndoGroupRouter; // #748
 namespace seismic {
 class SeismicSectionDockWidget;
+class Seismic3DView;
 class Seismic3DViewPanel;
 class SeismicTaskService;
 }
@@ -74,6 +75,10 @@ class WellCompositeDerivedSink;
 }
 class WorkspaceDockDocuments;
 class WorkspaceStatusBarController;
+namespace paleo::workspace_shell {
+// 工作台壳内工具统一由顶部情境工具行承载：隐藏主视图自带的重复顶栏。
+void hideEmbeddedViewChrome(QWidget *view);
+}
 class OpenViewsPanel;
 class ViewInteractionBanner;
 class ViewOutlineHost;
@@ -163,7 +168,7 @@ struct PaleoMainWindow::Impl {
   QPointer<paleo::document::DocumentSession> m_documentSession;
   SeismicSectionTool *m_sectionCaptureTool = nullptr;
   QMetaObject::Connection m_sectionCaptureConn;
-  PaleoDockWidget *m_wellSectionDock = nullptr;
+  class WellSectionView *m_wellSectionView = nullptr;
   WellSectionPanel *m_wellSectionPanel = nullptr;
   WellSectionWorkflow *m_wellSectionWf = nullptr;
   bool m_lithoSyncConnected = false; // #213：岩性选择→预测服务推送已接线
@@ -226,9 +231,9 @@ struct PaleoMainWindow::Impl {
   bool m_profileReplayQueued = false; // 层位切换后的页面档案重放去抖旗标
   seismic::SeismicSectionDockWidget *m_seismicSectionDock = nullptr;
   PaleoUndoGroupRouter *m_undoRouter = nullptr; // #748，QObject 子对象
+  seismic::Seismic3DView *m_seismic3dView = nullptr;
   seismic::Seismic3DViewPanel *m_seismic3dPanel = nullptr;
   QToolButton *m_statusErrorBtn = nullptr;
-  QDockWidget *m_faultPanelDock = nullptr;
   paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
   seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;
   PreviewDocService *m_sharedPreviewDoc = nullptr;   // A-W1 组装根共享实例
@@ -257,7 +262,7 @@ struct PaleoMainWindow::Impl {
   paleo::fault::FaultInterpretationController *m_propModelFaults = nullptr;
   PropertyModelPanel *m_propModelPanel = nullptr;
   NotificationCenter *m_notifications = nullptr;
-  QDockWidget *m_errorHistoryPanelDock = nullptr;
+  QPointer<QWidget> m_errorHistoryPanel; // 仅无 bottomTabs 的精简壳持有；常规壳归底部页签
   PaleoMapBookPanel *m_mapBookPanel = nullptr;
   PaleoMapBookController *m_mapBookCtl = nullptr;
   bool m_propModelRunning = false;

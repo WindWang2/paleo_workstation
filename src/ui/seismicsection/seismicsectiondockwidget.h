@@ -28,6 +28,9 @@ struct PaleoUndoTarget;
 namespace paleo::fault {
 class FaultInterpretationController;
 }
+namespace paleo::workspace {
+class ViewLinkageHub;
+}
 
 namespace seismic {
 
@@ -54,6 +57,15 @@ public:
     ~SeismicSectionDockWidget() override;
 
     SeismicSectionCanvas *canvas() const { return m_canvas; }
+    // 工作区原生视图内容控件（实现 IPaleoView；脱离 QDockWidget 提升后仍可定位与归位）。
+    QWidget *contentWidget() const { return m_contentWidget; }
+    // 内容视图接入多视图联动总线（光标 / 定位 / 层位上下文）；nullptr = 不联动。
+    void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
+    // 总线在场且当前剖面带道坐标：图上光标由总线按道坐标投影，旧的控制器通道让位。
+    bool followsMapCursorViaHub() const;
+    // 工作台壳内坐标读数归统一状态栏：隐藏自带底栏，仅在有任务进度时露出进度条。
+    void setEmbeddedStatusBarVisible(bool visible);
+    bool isEmbeddedStatusBarVisible() const { return m_embeddedStatusBarVisible; }
     // L2：Agent 显示接缝对象（构造即装配；视图层 adapter 经此读写主剖面）。
     SeismicSectionAgentDisplay *agentDisplay() const { return m_agentDisplay; }
 
@@ -232,6 +244,9 @@ signals:
   void attrVolumeReady(const seismic::SeismicTaskService::AttributeVolumePreview &preview,
                        bool ok, const QString &message);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private slots:
     void onZoomChanged(double zoom);
     void onTraceHovered(int traceIndex, double twtMs, double depthM, float amplitude, double mapX, double mapY);
@@ -260,6 +275,8 @@ private:
     void loadBookmarksFromSettings();
     QString volumeSettingsKey() const;
 
+    QPointer<QWidget> m_contentWidget;
+    QWidget *createWorkbenchContentWidget();
     SeismicSectionCanvas *m_canvas = nullptr;
     // ---- L2 Agent 显示接缝（实现在 seismicsectiondock_agentdisplay.cpp）----
     friend class SeismicSectionAgentDisplay;
@@ -340,6 +357,9 @@ private:
     QToolButton *m_btnBookmarkDel = nullptr;        // D2.12
 
     // Status bar widgets
+    QWidget *m_statusBarRow = nullptr;
+    bool m_embeddedStatusBarVisible = true;
+    void syncStatusBarRow();
     QLabel *m_lblCoordinates = nullptr;
     QProgressBar *m_progressBar = nullptr;
 

@@ -2,6 +2,7 @@
 #include "ui/seismicsection/seismicsectionobjectdockwiring.h"
 
 #include "domain/seismic/seismicsectionintersection.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "ui/notifications/paleonotify.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
@@ -216,14 +217,22 @@ void wireCanvasSignals(QWidget *dialogParent,
                      (void)ctl->addZone(sec->id, zone);
                    });
   QObject::connect(ctl, &SeismicSectionObjectController::sectionCursorHighlightChanged, canvas,
-                   [canvas](bool visible, double traceFrac, double) {
-                     canvas->setMapSyncCursor(visible, traceFrac);
+                   [canvas, secDock](bool visible, double traceFrac, double) {
+                     // 同一图上光标只由一条通道驱动，避免与联动总线互相覆盖而闪烁。
+                     if (!secDock->followsMapCursorViaHub())
+                       canvas->setMapSyncCursor(visible, traceFrac);
                    });
   QObject::connect(ctl, &SeismicSectionObjectController::sectionPositionFocused, canvas,
                    [dialogParent, canvas, secDock](const QString &, double traceFrac, double, const QString &) {
                      canvas->setMapSyncCursor(true, traceFrac);
                      canvas->centerOnTraceFrac(traceFrac);
-                     if (secDock && dialogParent) WorkspaceDockDocuments::open(dialogParent, secDock);
+                     if (secDock && dialogParent) {
+                       if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+                               dialogParent, QStringLiteral("workspaceDockDocuments"));
+                           docs && docs->openDocument(QStringLiteral("seismicSectionDock")))
+                         return;
+                       WorkspaceDockDocuments::open(dialogParent, secDock);
+                     }
                    });
 }
 
@@ -267,7 +276,10 @@ void wireSeismicSectionObjectDock(
                    [dialogParent, secDock, focusSectionOnMap](const SeismicSectionObject &sec) {
                      if (focusSectionOnMap) focusSectionOnMap(sec);
                      if (!secDock) return;
-                     WorkspaceDockDocuments::open(dialogParent, secDock);
+                     if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+                             dialogParent, QStringLiteral("workspaceDockDocuments"));
+                         !docs || !docs->openDocument(QStringLiteral("seismicSectionDock")))
+                       WorkspaceDockDocuments::open(dialogParent, secDock);
                      auto vol = secDock->volume();
                      if (!vol) return;
                      if (sec.profile.kind == SectionKind::Inline && sec.profile.lineIndex >= 0) {

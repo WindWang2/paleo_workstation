@@ -443,7 +443,6 @@ public:
     void wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host);
     void ensureWorkspaceViewFactoriesRegistered();
     bool resolveCompositePaneClose(const QString &paneId, QWidget *content);
-    bool resolveCompositeTabClose(const QString &docId);
     bool canRestoreSeismicSectionTab(const QString &sectionId) const;
     bool openSeismicSectionTabDocument(const QString &docId);
     void resetProjectScopedTaskUi();

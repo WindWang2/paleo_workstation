@@ -325,8 +325,8 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             *route = line;
             *routeHorizon =
                 m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
-            dock->show();
-            dock->raise();
+            if (m_impl->m_workspaceDocuments)
+              m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismicSectionDock"));
           });
   connect(dock, &seismic::SeismicSectionDockWidget::sectionExtractionFinished,
           this, [dock, report](bool ok, const QString &error) {

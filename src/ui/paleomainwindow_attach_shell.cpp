@@ -7,7 +7,6 @@
 #include "workspacefocus.h"
 #include "workspacedockdocuments.h"
 #include "ui/host/ipaleoview.h"
-#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
 #include "ui/workspace/workspacestatusbar.h"
@@ -121,8 +120,6 @@ bool settleActiveViewOnProjectSave(WorkspaceDockDocuments *docs, QStatusBar *bar
   if (docs)
   {
     QWidget *cur = docs->currentDocumentContent();
-    if (auto *comp = qobject_cast<CompositeViewTab *>(cur))
-      cur = comp->paneContent(comp->focusedPaneId());
     if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(cur))
     {
       hasAutoSavedObjectView =

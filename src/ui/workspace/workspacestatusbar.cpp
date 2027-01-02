@@ -89,11 +89,12 @@ QString formatStatusMetrics(const ViewStatusReadout &readout) {
   return text;
 }
 
-bool claimsSelectionOrDocument(const QString &viewTypeId) {
+bool prefersLiveReadout(const QString &viewTypeId) {
   return viewTypeId == QLatin1String(ViewTypeIds::kCrossplot) ||
          viewTypeId == QLatin1String(ViewTypeIds::kTable) ||
          viewTypeId == QLatin1String(ViewTypeIds::kOffice) ||
-         viewTypeId == QLatin1String(ViewTypeIds::kImageGeoref);
+         viewTypeId == QLatin1String(ViewTypeIds::kImageGeoref) ||
+         viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection);
 }
 
 QString metricsFromLiveView(const QString &viewInstanceId) {
@@ -346,10 +347,10 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
       QString text;
       // 「已选 0 行」/「只读 / 文档视图」不能盖掉视图里已经有的读数；
       // 井/剖面等无占位文案的视图直接取实时读数，避免标签一直隐藏。
-      if (claimsSelectionOrDocument(viewTypeId) || placeholder.isEmpty()) {
+      if (prefersLiveReadout(viewTypeId) || placeholder.isEmpty()) {
         text = metricsFromLiveView(viewInstanceId);
       }
-      if (text.isEmpty() && sameView && claimsSelectionOrDocument(viewTypeId) &&
+      if (text.isEmpty() && sameView && prefersLiveReadout(viewTypeId) &&
           !previousMetrics.isEmpty() && previousMetrics != placeholder) {
         text = previousMetrics;
       }

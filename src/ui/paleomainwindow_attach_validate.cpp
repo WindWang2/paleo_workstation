@@ -53,9 +53,9 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
     // 地图定位，不强行换剖面。
     connect(threeWay, &ThreeWayLocator::bottomTabFocusRequested, this,
             [this](const QString &tabId) {
-              if (tabId == QLatin1String("correlation") && m_impl->m_wellSectionDock)
+              if (tabId == QLatin1String("correlation") && m_impl->m_workspaceDocuments)
               {
-                WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
+                m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
               }
             });
     connect(threeWay, &ThreeWayLocator::correlationFocusRequested, this,

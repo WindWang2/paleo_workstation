@@ -1656,13 +1656,10 @@ class TestUiShell : public QObject
                              m_ctx->processingSvc(), m_ctx->store(),
                              m_ctx->editingSvc(), m_ctx->layoutSvc(),
                              m_ctx->taskSvc());
-      auto *dock =
-          m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
       auto *panel =
           m_win->findChild<QWidget *>(QStringLiteral("wellSectionPanel"));
-      QVERIFY(dock);
       QVERIFY(panel);
-      QVERIFY(dock->isAncestorOf(panel)); // dock 内层有 scrollHost 包装
+      QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock")));
       m_win->show();
       QTest::qWait(10);
       auto *act =
@@ -1686,33 +1683,19 @@ class TestUiShell : public QObject
       QVERIFY(m_ctx->projectSvc()->createProject(project.filePath("well-section.qgz")));
       const auto closeProject = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
       m_win->showPage(QStringLiteral("constraint"));
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *workspace = m_win->findChild<QStackedWidget *>("workspaceStack");
-      QVERIFY(tabs && workspace);
-      QWidget *view = dock->widget();
-      QVERIFY(view);
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->isNativeDockMode());
       act->trigger();
-      const int sectionTab = tabs->currentIndex();
-      QCOMPARE(tabs->tabData(sectionTab).toMap().value("dockDocument").toString(), dock->objectName());
-      QCOMPARE(workspace->currentWidget(), view);
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("wellSectionDock")));
+      QWidget *view = docs->documentContent(QStringLiteral("wellSectionDock"));
+      QVERIFY(view && (view == panel || view->isAncestorOf(panel)));
       QVERIFY(panel->isVisible());
-
-      int mapTab = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QStringLiteral("compose"))
-          mapTab = index;
-      QVERIFY(mapTab >= 0);
-      tabs->setCurrentIndex(mapTab);
-      QVERIFY(workspace->currentWidget() != view);
-      QVERIFY(!panel->isVisible());
-      m_win->showPage(QStringLiteral("data")); // W4 D6：数据管理页没有固定面，中央区保持当前标签
-      QCOMPARE(tabs->currentIndex(), mapTab);
-      tabs->setCurrentIndex(sectionTab); // 停靠文档属于画布页：点它切回 compose 页并显示
-      QCOMPARE(m_win->currentPage(), QStringLiteral("compose"));
-      QCOMPARE(workspace->currentWidget(), view);
+      QVERIFY(docs->activateOpenView(QString(), QStringLiteral("compose")));
+      m_win->showPage(QStringLiteral("data"));
+      QVERIFY(docs->openDocument(QStringLiteral("wellSectionDock")));
       QVERIFY(panel->isVisible());
-      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, sectionTab)));
-      QCOMPARE(dock->widget(), view);
+      QVERIFY(docs->closeDocument(QStringLiteral("wellSectionDock"), false));
+      QVERIFY(view->parentWidget() != nullptr);
     }
 
     // 页作用域工具面（用户裁决）：数字化/编辑工具只属于编图链三页
@@ -2876,8 +2859,8 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("compose"));QCOMPARE(workspace->currentIndex(),0);
     }
 
-    // PR-0.4：三维地震视口已退场旧 QDockWidget，直接作为工作台标签（seismic3dDock）打开；
-    // W1-1 的浮动重挂载禁令改由面板属性 workspaceAllowFloatingPromotion=false 约束。
+    // 三维地震视口（Seismic3DView）作为原生 DockHost 文档打开，可浮动为独立窗口；
+    // 换顶层窗口会重建 GL 上下文，相机由 prepareForReparent / finishReparent 保护。
     void seismic3dDocumentSurvivesReparent()
     {
       if (QGuiApplication::platformName() == QLatin1String("offscreen"))
@@ -2885,15 +2868,17 @@ class TestUiShell : public QObject
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic3d-reparent.qgz")));
+      // 工程打开是异步的：先泵事件让 projectOpened/会话恢复/布局还原落定，
+      // 再模拟用户操作——否则恢复冲刷会重排 DockHost 布局，吞掉随后收养的文档。
+      QCoreApplication::processEvents();
       m_win->showPage(QStringLiteral("compose"));
       m_win->resize(1400, 900);
       m_win->show();
+      QCoreApplication::processEvents();
       QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("seismic3dDock")));
       auto *panel = m_win->seismic3dPanel();
-      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
       auto *documents = m_win->findChild<WorkspaceDockDocuments *>(QStringLiteral("workspaceDockDocuments"));
-      QVERIFY(panel && panel->viewport() && stack && tabs && documents);
+      QVERIFY(panel && panel->viewport() && documents);
       const QString sgy = QFINDTESTDATA("../testdata/segy/synthetic_4x5.sgy");
       QVERIFY(!sgy.isEmpty());
       auto volume = std::make_shared<seismic::SgyVolume>();
@@ -2939,25 +2924,30 @@ class TestUiShell : public QObject
 
       auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
       QVERIFY(open3d);
-      const int count = tabs->count();
       open3d->trigger();
       QCoreApplication::processEvents();
       QVERIFY(documents->isDocumentOpen(docId));
-      QCOMPARE(tabs->count(), count + 1);
+      QVERIFY(documents->isDocumentInDockHost(docId));
       QWidget *content = documents->documentContent(docId);
       QVERIFY(content && (content == panel || content->isAncestorOf(panel)));
-      QCOMPARE(stack->currentWidget(), content);
       QVERIFY(waitForGl());
       const seismic::SeismicCameraController::CameraState tabCamera = setCamera();
       QTest::qWait(80);
       capture("workbench tab baseline");
 
-      // 三维视口禁止浮动提升：拒绝后仍留在中央标签，相机不变。
-      QVERIFY(!documents->floatDocument(docId));
-      QCoreApplication::processEvents();
-      QVERIFY(!documents->isDocumentFloating(docId));
-      QCOMPARE(stack->currentWidget(), content);
+      // 浮动为独立窗口再归位：GL 上下文重建后仍出图，相机不变。
+      QVERIFY(documents->floatDocument(docId));
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      QVERIFY(documents->isDocumentFloating(docId));
       QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+      capture("floating window");
+      QVERIFY(documents->redockDocument(docId));
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      QVERIFY(!documents->isDocumentFloating(docId));
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+      capture("redocked");
 
       // 关闭标签只摘除、不销毁面板；重新打开后相机状态保留。
       QVERIFY(documents->closeDocument(docId, false));
@@ -2974,24 +2964,24 @@ class TestUiShell : public QObject
       m_ctx->projectSvc()->closeProject();
     }
 
-    // W1-1 无 GL 部分：offscreen/ctest 也能验证三维视口作为工作台标签的
-    // 打开/关闭所有权、禁止浮动提升与相机状态保留；原生 GL 像素断言留在上面的槽。
+    // 无 GL 部分：offscreen/ctest 也能验证三维视口文档的打开/浮动/归位/关闭所有权
+    // 与相机状态保留；原生 GL 像素断言留在上面的槽。
     void seismic3dReparentOwnershipWithoutGl()
     {
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic3d-ownership.qgz")));
+      // 工程打开是异步的：先泵事件让 projectOpened/会话恢复/布局还原落定，
+      // 再模拟用户操作——否则恢复冲刷会重排 DockHost 布局，吞掉随后收养的文档。
+      QCoreApplication::processEvents();
       m_win->showPage(QStringLiteral("compose"));
       m_win->resize(1400, 900);
       m_win->show();
+      QCoreApplication::processEvents();
       QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("seismic3dDock")));
       auto *panel = m_win->seismic3dPanel();
-      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
       auto *documents = m_win->findChild<WorkspaceDockDocuments *>(QStringLiteral("workspaceDockDocuments"));
-      QVERIFY(panel && panel->viewport() && stack && tabs && documents);
-      const QVariant allowFloat = panel->property("workspaceAllowFloatingPromotion");
-      QVERIFY(allowFloat.isValid() && !allowFloat.toBool());
+      QVERIFY(panel && panel->viewport() && documents);
 
       const auto sameCamera = [](const seismic::SeismicCameraController::CameraState &left,
                                  const seismic::SeismicCameraController::CameraState &right) {
@@ -3008,36 +2998,37 @@ class TestUiShell : public QObject
         return state;
       };
       const QString docId = QStringLiteral("seismic3dDock");
-      const int count = tabs->count();
 
-      // ribbon 动作把三维视口作为中央标签打开
+      // ribbon 动作把三维视口打开进 DockHost
       auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
       QVERIFY(open3d);
       open3d->trigger();
       QCoreApplication::processEvents();
       QVERIFY(documents->isDocumentOpen(docId));
-      QCOMPARE(tabs->count(), count + 1);
+      QVERIFY(documents->isDocumentInDockHost(docId));
       QWidget *content = documents->documentContent(docId);
       QVERIFY(content && (content == panel || content->isAncestorOf(panel)));
-      QCOMPARE(stack->currentWidget(), content);
       QVERIFY(panel->isVisible());
       const auto tabCamera = setCamera();
       QCoreApplication::processEvents();
 
-      // 禁止浮动提升：floatDocument 拒绝，标签与相机保持
-      QVERIFY(!documents->floatDocument(docId));
+      // 浮动为独立窗口再归位：内容与相机保持
+      QVERIFY(documents->floatDocument(docId));
+      QCoreApplication::processEvents();
+      QVERIFY(documents->isDocumentFloating(docId));
+      QCOMPARE(documents->documentContent(docId), content);
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+      QVERIFY(documents->redockDocument(docId));
       QCoreApplication::processEvents();
       QVERIFY(!documents->isDocumentFloating(docId));
       QVERIFY(documents->isDocumentOpen(docId));
-      QCOMPARE(stack->currentWidget(), content);
       QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
 
-      // 关闭标签回填：面板不被销毁，重新打开仍是同一内容，相机保持
-      const int promoted = tabs->currentIndex();
-      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, promoted)));
+      // 关闭后归位主窗：面板不被销毁，重新打开仍是同一内容，相机保持
+      QVERIFY(documents->closeDocument(docId, false));
       QCoreApplication::processEvents();
       QVERIFY(!documents->isDocumentOpen(docId));
-      QCOMPARE(tabs->count(), count);
+      QVERIFY(content->parentWidget() != nullptr);
       QCOMPARE(m_win->seismic3dPanel(), panel);
       QVERIFY(documents->openDocument(docId));
       QCoreApplication::processEvents();
@@ -3188,33 +3179,19 @@ class TestUiShell : public QObject
       m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
-      auto *seismic = m_win->findChild<QDockWidget *>("seismicSectionDock");
-      QVERIFY(tabs && well && seismic);
-      WorkspaceDockDocuments::open(m_win, well);
-      WorkspaceDockDocuments::open(m_win, seismic);
-      int seismicIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("seismicSectionDock"))
-          seismicIndex = index;
-      QVERIFY(seismicIndex >= 0);
-      tabs->setCurrentIndex(seismicIndex);
-
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->isNativeDockMode());
+      QVERIFY(docs->openDocument(QStringLiteral("wellSectionDock")));
+      QVERIFY(docs->openDocument(QStringLiteral("seismicSectionDock")));
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("wellSectionDock")));
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("seismicSectionDock")));
       m_ctx->projectSvc()->closeProject();
       QCoreApplication::processEvents();
       QVERIFY(m_ctx->projectSvc()->openProject(path));
-      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 3, 5000);
-      int wellIndex = -1;
-      seismicIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index) {
-        const QString id = tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString();
-        if (id == QStringLiteral("wellSectionDock")) wellIndex = index;
-        if (id == QStringLiteral("seismicSectionDock")) seismicIndex = index;
-      }
-      QVERIFY(wellIndex >= 0 && seismicIndex >= 0);
-      QCOMPARE(tabs->currentIndex(), seismicIndex);
+      QTRY_VERIFY_WITH_TIMEOUT(docs->isDocumentOpen(QStringLiteral("wellSectionDock")) &&
+                                   docs->isDocumentOpen(QStringLiteral("seismicSectionDock")),
+                               5000);
+      QCOMPARE(docs->currentDocumentId(), QStringLiteral("seismicSectionDock"));
       m_ctx->projectSvc()->closeProject();
     }
 
@@ -3317,34 +3294,20 @@ class TestUiShell : public QObject
       m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
-      auto *seismic = m_win->findChild<QDockWidget *>("seismicSectionDock");
-      QVERIFY(tabs && well && seismic);
-      WorkspaceDockDocuments::open(m_win, well);
-      WorkspaceDockDocuments::open(m_win, seismic);
-      int seismicIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("seismicSectionDock"))
-          seismicIndex = index;
-      QVERIFY(seismicIndex >= 0);
-      tabs->setCurrentIndex(seismicIndex);
-
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->isNativeDockMode());
+      QVERIFY(docs->openDocument(QStringLiteral("wellSectionDock")));
+      QVERIFY(docs->openDocument(QStringLiteral("seismicSectionDock")));
       m_ctx->projectSvc()->closeProject();
       QCoreApplication::processEvents();
       QVERIFY(m_ctx->projectSvc()->openProject(path));
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
       QVERIFY(preview);
       preview->openProjectDashboard();
-      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 3, 5000);
-      seismicIndex = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-            QStringLiteral("seismicSectionDock"))
-          seismicIndex = index;
-      QVERIFY(seismicIndex >= 0);
-      QCOMPARE(tabs->currentIndex(), seismicIndex);
+      QTRY_VERIFY_WITH_TIMEOUT(docs->isDocumentOpen(QStringLiteral("seismicSectionDock")) &&
+                                   docs->isDocumentOpen(QStringLiteral("wellSectionDock")),
+                               5000);
+      QCOMPARE(docs->currentDocumentId(), QStringLiteral("seismicSectionDock"));
       QVERIFY(preview->tabCount() > 0);
       m_ctx->projectSvc()->closeProject();
     }
@@ -3358,24 +3321,15 @@ class TestUiShell : public QObject
       m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
-      QVERIFY(tabs && well);
-      WorkspaceDockDocuments::open(m_win, well);
-      QVERIFY([tabs] {
-        for (int index = 0; index < tabs->count(); ++index)
-          if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-              QStringLiteral("wellSectionDock"))
-            return true;
-        return false;
-      }());
-
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->openDocument(QStringLiteral("wellSectionDock")));
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("wellSectionDock")));
       m_ctx->projectSvc()->closeProject();
       QCoreApplication::processEvents();
       QVERIFY(m_ctx->projectSvc()->openProject(path));
       m_ctx->projectSvc()->closeProject();
       QCoreApplication::processEvents();
-      QCOMPARE(tabs->count(), 0);
+      QVERIFY(!docs->isDocumentOpen(QStringLiteral("wellSectionDock")));
     }
 
     void restored3dDocumentHasVolume()
@@ -3411,55 +3365,25 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("sections.qgz")));
       m_win->showPage(QStringLiteral("compose"));
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
-      QVERIFY(tabs && stack);
-      const int map = tabs->currentIndex();
-      QWidget *mapPage = stack->currentWidget();
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->isNativeDockMode());
       m_win->show();
-      for (const auto &[actionName, dockName] : {
+      for (const auto &[actionName, docName] : {
                qMakePair("ribbonActionSeismic2D", "seismicSectionDock"),
                qMakePair("ribbonWellSectionAction", "wellSectionDock")}) {
         auto *action = m_win->findChild<QAction *>(QLatin1String(actionName));
-        auto *dock = m_win->findChild<QDockWidget *>(QLatin1String(dockName));
-        QVERIFY(action && dock && dock->widget());
-        QWidget *view = dock->widget();
-        const int count = tabs->count();
+        QVERIFY(action);
+        const QString docId = QLatin1String(docName);
         action->trigger();
-        QCOMPARE(stack->currentWidget(), view);
-        QCOMPARE(tabs->count(), count + 1);
-        const int section = tabs->currentIndex();
-        tabs->setCurrentIndex(map);
-        QCOMPARE(stack->currentWidget(), mapPage);
+        QVERIFY(docs->isDocumentOpen(docId));
+        QWidget *view = docs->documentContent(docId);
+        QVERIFY(view && dynamic_cast<paleo::workspace::IPaleoView *>(view) != nullptr);
+        QVERIFY(docs->activateOpenView(QString(), QStringLiteral("compose")));
         action->trigger();
-        QCOMPARE(tabs->currentIndex(), section);
-        QCOMPARE(stack->currentWidget(), view);
-        QCOMPARE(tabs->count(), count + 1);
-        QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, section)));
-        QCOMPARE(dock->widget(), view);
-        QCOMPARE(tabs->count(), count);
-        tabs->setCurrentIndex(map);
+        QCOMPARE(docs->currentDocumentId(), docId);
+        QVERIFY(docs->closeDocument(docId, false));
+        QVERIFY(view->parentWidget() != nullptr);
       }
-      auto *section = m_win->findChild<QDockWidget *>("wellSectionDock");
-      auto *open = m_win->findChild<QAction *>("ribbonWellSectionAction");
-      section->show();
-      QWidget *view = section->widget();
-      m_win->showPage(QStringLiteral("correlation"));
-      open->trigger();
-      const int promoted = tabs->currentIndex();
-      QCOMPARE(stack->currentWidget(), view);
-      m_win->showPage(QStringLiteral("data"));
-      tabs->setCurrentIndex(promoted);
-      QCoreApplication::processEvents();
-      QCOMPARE(stack->currentWidget(), view);
-      QVERIFY(section->isHidden());
-      auto *scroll = qobject_cast<QScrollArea *>(view);
-      QWidget *editor = scroll && scroll->widget() ? scroll->widget() : view;
-      QWidget *focus = m_win->focusWidget();
-      QVERIFY(focus == editor || editor->isAncestorOf(focus));
-      section->toggleViewAction()->trigger();
-      QCOMPARE(section->widget(), view);
-      QVERIFY(!section->isHidden());
       m_ctx->projectSvc()->closeProject();
     }
 
@@ -3577,16 +3501,13 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("locator-tab.qgz")));
       m_win->showPage(QStringLiteral("compose"));
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      auto *dock = m_win->findChild<QDockWidget *>("wellSectionDock");
-      QVERIFY(tabs && dock && dock->widget());
-      QWidget *view = dock->widget();
+      QCoreApplication::processEvents();
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(docs && docs->isNativeDockMode());
       emit m_win->findChild<ThreeWayLocator *>()->bottomTabFocusRequested(QStringLiteral("correlation"));
       QCoreApplication::processEvents();
-      QCOMPARE(tabs->tabData(tabs->currentIndex()).toMap().value(QStringLiteral("dockDocument")).toString(),
-               QStringLiteral("wellSectionDock"));
-      QCOMPARE(m_win->findChild<QStackedWidget *>("workspaceStack")->currentWidget(), view);
-      QVERIFY(dock->isHidden());
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("wellSectionDock")));
+      QCOMPARE(docs->activeViewId(), QStringLiteral("wellSectionDock"));
       m_ctx->projectSvc()->closeProject();
     }
 
@@ -3646,28 +3567,22 @@ class TestUiShell : public QObject
       m_win->show();
       auto *dock = m_win->findChild<seismic::SeismicSectionDockWidget *>("seismicSectionDock");
       auto *open = m_win->findChild<QAction *>("ribbonActionSeismic2D");
-      auto *manager = m_win->findChild<PaleoDockManager *>("dockLayoutManager");
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      QVERIFY(dock && open && manager && tabs);
+      auto *docs = m_win->workspaceDocuments();
+      QVERIFY(dock && open && docs && docs->isNativeDockMode());
       auto *horizons = dock->findChild<QToolButton *>("sectionHorizonToggle");
       QVERIFY(horizons);
       dock->showHorizonConnections();
       QVERIFY(horizons->isChecked());
-      for (bool shown : {true, false}) {
-        dock->setVisible(shown);
-        open->trigger();
-        QVERIFY(dock->isHidden());
-        QVERIFY(!dock->isAncestorOf(horizons));
-        horizons->setChecked(false);
-        dock->showHorizonConnections();
-        QVERIFY(!horizons->isChecked()); // An explicit user hide is preserved on later connections.
-        const auto state = m_win->saveState();
-        const auto intent = manager->captureIntent();
-        QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, tabs->currentIndex())));
-        dock->setVisible(!shown);
-        QVERIFY(manager->restoreLayout(state, &intent));
-        QCOMPARE(!dock->isHidden(), shown);
-      }
+      open->trigger();
+      QVERIFY(docs->isDocumentOpen(QStringLiteral("seismicSectionDock")));
+      QVERIFY(dock->isHidden());
+      QVERIFY(!dock->isAncestorOf(horizons));
+      horizons->setChecked(false);
+      dock->showHorizonConnections();
+      QVERIFY(!horizons->isChecked()); // An explicit user hide is preserved on later connections.
+      QVERIFY(docs->closeDocument(QStringLiteral("seismicSectionDock"), false));
+      QVERIFY(dock->isAncestorOf(horizons));
+      QVERIFY(dock->isHidden());
       m_ctx->projectSvc()->closeProject();
     }
 

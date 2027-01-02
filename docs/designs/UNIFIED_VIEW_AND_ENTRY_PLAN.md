@@ -1,6 +1,6 @@
 # 统一视图底层框架与功能进入渠道规范（4 批回归方案）
 
-日期：2027-01-02。基线：`master` @ `83e54dd0`。状态：批 1 执行中。
+日期：2027-01-02。基线：`master` @ `020821c0`（批 1 PR #1769 已合入）。状态：批 2 执行中。
 
 本文固化系统所有功能的**唯一主进入渠道**（消除重复按钮与多义右键项），并定义**统一视图底层框架单轨契约**及 4 批渐进收敛路线。
 
@@ -46,7 +46,7 @@ ViewOpenRequest
 
 | 批次 | 范围 | 验收标准 |
 | --- | --- | --- |
-| **批 1（当前）** | 落实 A1/A2/A3 入口收敛；废弃空壳 `surface:data` 常驻标签；移除 `PALEO_LEGACY_TAB_STACK` 双轨；建立统一 `PaleoMainWindow::openWorkspaceView` 装配入口；地质场景预设直落原生 `DockHost` 分屏 | 外壳与菜单去重断言通过；活动栏不抢夺中央焦点；2×2 原生分屏预算达标；受影响 CTest 与源码门禁通过 |
-| **批 2** | 删除 `CompositeViewTab` 源码与全部调用；移除 `seismicSectionDock` / `wellSectionDock` / `seismic3dDock` 单例 `QDockWidget` 偷控件升格路径，全面经 `IPaleoView` 工厂打开 | 无 `CompositeViewTab` 引用；单/多实例剖面、三维视口生命周期统一 |
+| **批 1（已合入 #1769）** | 落实 A1/A2/A3 入口收敛；废弃空壳 `surface:data` 常驻标签；移除 `PALEO_LEGACY_TAB_STACK` 双轨；建立统一 `PaleoMainWindow::openWorkspaceView` 装配入口；地质场景预设直落原生 `DockHost` 分屏 | 外壳与菜单去重断言通过；活动栏不抢夺中央焦点；2×2 原生分屏预算达标；受影响 CTest 与源码门禁通过 |
+| **批 2（当前）** | 删除 `CompositeViewTab` 源码与全部调用；退役 `m_wellSectionDock` 停靠栏，停止 `m_seismicSectionDock` 停靠偷控件升格，将 `seismic3dDock` / `wellSectionDock` / `seismicSectionDock` 主视图统一收口为 `IPaleoView` 并补齐 `WorkspaceDockDocuments` 非托管视图 `homeParent` 归位 | 无 `CompositeViewTab` 生产引用；单/多实例剖面、连井、三维视口生命周期统一且关闭不丢失父对象 |
 | **批 3** | `DataPreviewTabs` 的 `preview:*` 页、`surface:compose` 与 `surface:correlation` 全面 `IPaleoView` 化；删除 `classifyActiveView` 字符串猜测表 | 活跃视图类型、工具栏、大纲与联动频道全部直接来自 `IPaleoView` 契约 |
 | **批 4** | 全视图激活、Reparent、脏关闭否决、Undo/Redo 路由、联动频道同步与布局持久化回归压测与真机视觉核查 | 全量相关测试与源码门禁绿灯，缺陷清零 |

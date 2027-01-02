@@ -3145,8 +3145,7 @@ private slots:
     auto *canvas = controller.canvas();
     auto *workspace = window.findChild<QStackedWidget *>("workspaceStack"); QVERIFY(workspace);
     auto *mapDocument = workspace->currentWidget(); QVERIFY(mapDocument->isAncestorOf(canvas));
-    auto *section = window.findChild<QDockWidget *>("wellSectionDock"); QVERIFY(section && section->widget());
-    auto *sectionDocument = section->widget();
+    auto *sectionDocument = window.findChild<QWidget *>("wellSectionPanel"); QVERIFY(sectionDocument);
     auto *openSection = window.findChild<QAction *>("ribbonWellSectionAction"); QVERIFY(openSection);
     auto *ribbonNew = window.findChild<QAction *>("ribbonNewMap");
     auto *sourceStart = page->findChild<QPushButton *>("baseMapStart");

@@ -37,7 +37,7 @@ struct Map2DViewHooks {
     std::function<void(const QString &kind)> onNewSourceSinkLayerRequested;
 };
 
-// 多实例 2D 地图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
+// 多实例 2D 地图视图（实现 IPaleoView，可嵌入原生 DockHost 分屏与主标签页）。
 // 仅依赖 src/qgis/map2dviewhost.h 无头接口，不直接包含任何 qgs*.h。
 class PALEO_DOMAIN_UI_WELLS_EXPORT Map2DView final
     : public QWidget,
